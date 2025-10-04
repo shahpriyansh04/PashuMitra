@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,17 +6,106 @@ import {
   TouchableOpacity,
   Alert,
   Linking,
+  Animated,
+  ScrollView,
+  Dimensions,
+  Image,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as Speech from 'expo-speech';
+import { useFocusEffect } from '@react-navigation/native';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { Camera, X, ExternalLink } from 'lucide-react-native';
+import { Camera, X, ExternalLink, Volume2, VolumeX, Phone, FileText } from 'lucide-react-native';
+
+const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
 export default function ARScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraActive, setCameraActive] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState<any>(null);
+  const [analysisStep, setAnalysisStep] = useState(0);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [scanningAnimation] = useState(new Animated.Value(0));
+  const [calling, setCalling] = useState(false);
+  const [logging, setLogging] = useState(false);
+  const [logComplete, setLogComplete] = useState(false);
+  const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const cameraRef = React.useRef<CameraView>(null);
+
+  const analysisSteps = [
+    "Initializing AI camera...",
+    "Detecting animal in frame...",
+    "Analyzing visual symptoms...",
+    "Examining comb and wattles...",
+    "Checking for behavioral patterns...",
+    "Processing disease indicators...",
+    "Generating diagnosis..."
+  ];
+
+  const diseaseInfo = {
+    animal: 'Chicken',
+    disease: 'Avian Influenza',
+    confidence: 87,
+    description: "The chicken's comb and wattles appear swollen and purple, which can indicate Avian Influenza, a highly contagious viral infection. Check the bird's temperature, provide supportive vitamins, and isolate it immediately to prevent spreading the disease.",
+    symptoms: [
+      'Swollen purple comb and wattles',
+      'Mild eye irritation and discharge',
+      'Lethargic behavior and reduced activity',
+      'Reduced feed and water intake',
+      'Respiratory distress signs'
+    ],
+    recommendations: [
+      'Isolate the affected chicken immediately',
+      'Monitor body temperature every 2 hours',
+      'Provide supportive care with electrolytes',
+      'Consult veterinarian within 24 hours',
+      'Disinfect the housing area thoroughly',
+      'Monitor other birds for similar symptoms',
+    ],
+    severity: 'High',
+  };
+
+  useEffect(() => {
+    if (analyzing) {
+      // Start scanning animation
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(scanningAnimation, {
+            toValue: 1,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+          Animated.timing(scanningAnimation, {
+            toValue: 0,
+            duration: 1000,
+            useNativeDriver: true,
+          }),
+        ])
+      ).start();
+    } else {
+      scanningAnimation.setValue(0);
+    }
+  }, [analyzing]);
+
+  // Reset state when user navigates away from AR tab
+  useFocusEffect(
+    React.useCallback(() => {
+      return () => {
+        // This runs when the screen loses focus
+        setCameraActive(false);
+        setAnalysis(null);
+        setAnalyzing(false);
+        setAnalysisStep(0);
+        setCalling(false);
+        setLogging(false);
+        setLogComplete(false);
+        setCapturedImage(null);
+        Speech.stop();
+      };
+    }, [])
+  );
 
   const handleOpenCamera = async () => {
     if (!permission?.granted) {
@@ -33,35 +122,105 @@ export default function ARScreen() {
 
   const handleScan = () => {
     setAnalyzing(true);
+    setAnalysisStep(0);
+    setAnalysis(null);
 
+    // Step through analysis phases
+    const runAnalysisStep = (step: number) => {
+      if (step < analysisSteps.length) {
+        setAnalysisStep(step);
+        setTimeout(() => runAnalysisStep(step + 1), 800);
+      } else {
+        // Capture the camera frame just before showing results
+        if (cameraRef.current) {
+          cameraRef.current.takePictureAsync({
+            quality: 0.8,
+            base64: false,
+            skipProcessing: true,
+          }).then((photo) => {
+            setCapturedImage(photo.uri);
+          }).catch((error) => {
+            console.log('Error capturing image:', error);
+          });
+        }
+
+        // Analysis complete, show results
+        setAnalysis(diseaseInfo);
+        setAnalyzing(false);
+        
+        // Voice narration of the diagnosis
+        if (voiceEnabled) {
+          setTimeout(() => {
+            Speech.speak(diseaseInfo.description, {
+              language: 'en',
+              pitch: 1.0,
+              rate: 0.8,
+            });
+          }, 500);
+        }
+      }
+    };
+
+    runAnalysisStep(0);
+  };
+
+  const toggleVoice = () => {
+    if (voiceEnabled) {
+      Speech.stop();
+    }
+    setVoiceEnabled(!voiceEnabled);
+  };
+
+  const handleCloseAnalysis = () => {
+    setAnalysis(null);
+    // Don't stop speech here - let it continue running
+  };
+
+  const handleCloseCard = () => {
+    setAnalysis(null);
+    // Voice continues - only card closes
+  };
+
+  const handleCallVet = () => {
+    // Stop everything and show calling state
+    Speech.stop();
+    setAnalysis(null);
+    setCalling(true);
+    
+    // Show calling animation for 3 seconds
     setTimeout(() => {
-      setAnalysis({
-        animal: 'Chicken',
-        disease: 'Avian Influenza',
-        confidence: 87,
-        symptoms: [
-          'Swollen purple comb',
-          'Mild eye irritation',
-          'Lethargic behavior',
-          'Reduced feed intake',
-        ],
-        recommendations: [
-          'Isolate the affected chicken immediately',
-          'Monitor body temperature every 2 hours',
-          'Provide supportive care with electrolytes',
-          'Consult veterinarian within 24 hours',
-          'Disinfect the housing area thoroughly',
-          'Monitor other birds for similar symptoms',
-        ],
-        severity: 'High',
-      });
-      setAnalyzing(false);
+      setCalling(false);
+      Alert.alert("📞 Call Connected", "Connected to Dr. Rajesh Kumar\nVeterinary Emergency Services\n+91 98765 43210");
+    }, 3000);
+  };
+
+  const handleLogReport = () => {
+    // Stop everything and show logging state
+    Speech.stop();
+    setAnalysis(null);
+    setLogging(true);
+    
+    // Show loader for 2 seconds, then success
+    setTimeout(() => {
+      setLogging(false);
+      setLogComplete(true);
+      
+      // Show success message for 2 seconds then hide
+      setTimeout(() => {
+        setLogComplete(false);
+      }, 2500);
     }, 2000);
   };
 
   const handleCloseCamera = () => {
     setCameraActive(false);
     setAnalysis(null);
+    setAnalyzing(false);
+    setCalling(false);
+    setLogging(false);
+    setLogComplete(false);
+    setCapturedImage(null);
+    Speech.stop(); // Stop any ongoing speech
   };
 
   const handleFrameVR = () => {
@@ -91,12 +250,46 @@ export default function ARScreen() {
   if (cameraActive) {
     return (
       <View style={styles.cameraContainer}>
-        <CameraView style={styles.camera} facing="back">
-          <View style={styles.cameraOverlay}>
+        {/* Camera or Static Image Background */}
+        {analysis && capturedImage ? (
+          <View style={styles.staticImageContainer}>
+            <Image 
+              source={{ uri: capturedImage }} 
+              style={styles.staticImage}
+              resizeMode="cover"
+            />
+            <View style={styles.staticImageOverlay} />
+          </View>
+        ) : (
+          <CameraView ref={cameraRef} style={styles.camera} facing="back" />
+        )}
+        
+        {/* UI Overlay - Always on top */}
+        <View style={styles.cameraOverlay}>
+          {/* Top UI Controls - Always visible */}
+          <View style={styles.topControls}>
             <TouchableOpacity style={styles.closeButton} onPress={handleCloseCamera}>
               <X size={28} color="#ffffff" />
             </TouchableOpacity>
 
+            <View style={styles.statusIndicator}>
+              <View style={[styles.statusDot, { backgroundColor: analyzing ? '#f59e0b' : analysis ? '#ef4444' : '#10b981' }]} />
+              <Text style={styles.statusText}>
+                {analyzing ? 'ANALYZING' : analysis ? 'DISEASE DETECTED' : 'READY TO SCAN'}
+              </Text>
+            </View>
+
+            <TouchableOpacity style={styles.voiceButton} onPress={toggleVoice}>
+              {voiceEnabled ? (
+                <Volume2 size={24} color="#ffffff" />
+              ) : (
+                <VolumeX size={24} color="#ffffff" />
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {/* Scanning Area - only show when not analyzing and no analysis */}
+          {!analyzing && !analysis && (
             <View style={styles.scanArea}>
               <View style={styles.cornerTopLeft} />
               <View style={styles.cornerTopRight} />
@@ -104,55 +297,93 @@ export default function ARScreen() {
               <View style={styles.cornerBottomRight} />
               <Text style={styles.scanText}>Position animal within frame</Text>
             </View>
+          )}
 
-            <View style={styles.cameraControls}>
+          {/* Analyzing Area with animation */}
+          {analyzing && (
+            <View style={styles.scanArea}>
+              <View style={styles.cornerTopLeft} />
+              <View style={styles.cornerTopRight} />
+              <View style={styles.cornerBottomLeft} />
+              <View style={styles.cornerBottomRight} />
+              
+              <Animated.View 
+                style={[
+                  styles.scanningLine,
+                  {
+                    transform: [{
+                      translateY: scanningAnimation.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, 200],
+                      })
+                    }]
+                  }
+                ]} 
+              />
+              
+              <View style={styles.analysisProgress}>
+                <Text style={styles.analysisStepText}>{analysisSteps[analysisStep]}</Text>
+                <View style={styles.progressBar}>
+                  <View style={[styles.progressFill, { width: `${((analysisStep + 1) / analysisSteps.length) * 100}%` }]} />
+                </View>
+              </View>
+            </View>
+          )}
+
+          {/* Bottom Controls */}
+          {!analysis && (
+            <View style={styles.bottomControls}>
               <Button
-                title={analyzing ? 'Analyzing...' : 'Scan for Disease'}
+                title={analyzing ? "Analyzing..." : 'Scan for Disease'}
                 onPress={handleScan}
                 loading={analyzing}
                 size="large"
               />
             </View>
-          </View>
-        </CameraView>
+          )}
+        </View>
 
+        {/* AR-style Detection Results Overlay - Outside camera overlay for proper z-index */}
         {analysis && (
-          <View style={styles.analysisPanel}>
-            <View style={styles.analysisHeader}>
-              <Text style={styles.analysisTitle}>Disease Detection Results</Text>
-              <TouchableOpacity onPress={() => setAnalysis(null)}>
-                <X size={24} color="#111827" />
-              </TouchableOpacity>
+          <>
+            {/* Target Lock Animation */}
+            <View style={styles.targetLock}>
+              <View style={styles.lockCorner} />
+              <View style={[styles.lockCorner, styles.lockCornerTopRight]} />
+              <View style={[styles.lockCorner, styles.lockCornerBottomLeft]} />
+              <View style={[styles.lockCorner, styles.lockCornerBottomRight]} />
+              <View style={styles.lockCenter}>
+                <Text style={styles.lockText}>TARGET LOCKED</Text>
+              </View>
             </View>
 
-            <View style={[
-              styles.severityBadge,
-              analysis.severity === 'High' && styles.severityHigh,
-              analysis.severity === 'Medium' && styles.severityMedium,
-              analysis.severity === 'Low' && styles.severityLow,
-            ]}>
-              <Text style={styles.severityText}>Severity: {analysis.severity}</Text>
+            {/* Floating Info Cards */}
+            <View style={styles.arInfoContainer}>
+              {/* Main Disease Card */}
+              <View style={styles.arDiseaseCard}>
+                <View style={styles.arCardHeader}>
+                  <Text style={styles.arDiseaseTitle}>{analysis.disease}</Text>
+                  <TouchableOpacity style={styles.arCloseButton} onPress={handleCloseAnalysis}>
+                    <X size={18} color="#ffffff" />
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.arConfidence}>Confidence: {analysis.confidence}%</Text>
+                <Text style={styles.arDescription}>{analysis.description}</Text>
+              </View>
+
+              {/* Action Buttons */}
+              <View style={styles.arActionButtons}>
+                <TouchableOpacity style={styles.arActionButton} onPress={handleCallVet}>
+                  <Phone size={20} color="#ffffff" />
+                  <Text style={styles.arActionText}>Emergency Call</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.arActionButton} onPress={handleLogReport}>
+                  <FileText size={20} color="#ffffff" />
+                  <Text style={styles.arActionText}>Log Report</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-
-            <Text style={styles.diseaseTitle}>{analysis.disease}</Text>
-            <Text style={styles.confidence}>Confidence: {analysis.confidence}%</Text>
-
-            <Text style={styles.sectionLabel}>Observed Symptoms:</Text>
-            {analysis.symptoms.map((symptom: string, index: number) => (
-              <View key={index} style={styles.symptomItem}>
-                <View style={styles.symptomDot} />
-                <Text style={styles.symptomText}>{symptom}</Text>
-              </View>
-            ))}
-
-            <Text style={styles.sectionLabel}>Recommended Actions:</Text>
-            {analysis.recommendations.map((rec: string, index: number) => (
-              <View key={index} style={styles.recommendationItem}>
-                <Text style={styles.recommendationNumber}>{index + 1}.</Text>
-                <Text style={styles.recommendationText}>{rec}</Text>
-              </View>
-            ))}
-          </View>
+          </>
         )}
       </View>
     );
@@ -170,7 +401,7 @@ export default function ARScreen() {
         />
       </View>
 
-      <View style={styles.content}>
+      <ScrollView style={styles.scrollContainer} contentContainerStyle={styles.content}>
         <Card style={styles.featureCard}>
           <View style={styles.iconContainer}>
             <Camera size={64} color="#2563eb" />
@@ -217,7 +448,7 @@ export default function ARScreen() {
           <Text style={styles.infoStep}>3. Tap "Scan for Disease"</Text>
           <Text style={styles.infoStep}>4. Get instant analysis and recommendations</Text>
         </Card>
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -239,12 +470,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#e5e7eb',
   },
+  scrollContainer: {
+    flex: 1,
+  },
   frameButton: {
     alignSelf: 'flex-start',
   },
   content: {
-    flex: 1,
     padding: 16,
+    paddingBottom: 40,
   },
   featureCard: {
     alignItems: 'center',
@@ -315,14 +549,75 @@ const styles = StyleSheet.create({
   camera: {
     flex: 1,
   },
-  cameraOverlay: {
+  staticImageContainer: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    position: 'relative',
+  },
+  staticImage: {
+    width: '100%',
+    height: '100%',
+    opacity: 0.8, // Slightly transparent
+  },
+  staticImageOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.3)', // Dark overlay for depth
+  },
+  blurOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    backdropFilter: 'blur(8px)',
+    zIndex: 1,
+  },
+  staticOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    zIndex: 1,
+  },
+  blurEffect: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backdropFilter: 'blur(15px)',
+  },
+  cameraOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'transparent', // Remove background color that was causing transparency
   },
   closeButton: {
     position: 'absolute',
     top: 50,
     right: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  voiceButton: {
+    position: 'absolute',
+    top: 50,
+    left: 20,
     width: 48,
     height: 48,
     borderRadius: 24,
@@ -389,113 +684,196 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 8,
   },
-  cameraControls: {
+  scanningLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 2,
+    backgroundColor: '#10b981',
+    shadowColor: '#10b981',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  // New AR-style components
+  topControls: {
+    position: 'absolute',
+    top: 50,
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  statusIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 8,
+  },
+  statusText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  analysisProgress: {
+    position: 'absolute',
+    bottom: -60,
+    left: -20,
+    right: -20,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    padding: 16,
+    borderRadius: 12,
+  },
+  analysisStepText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  progressBar: {
+    height: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: '#10b981',
+  },
+  bottomControls: {
     position: 'absolute',
     bottom: 40,
     left: 20,
     right: 20,
   },
-  analysisPanel: {
+  targetLock: {
     position: 'absolute',
-    right: 0,
-    top: 100,
-    bottom: 0,
-    width: '90%',
-    backgroundColor: '#ffffff',
-    borderTopLeftRadius: 24,
-    borderBottomLeftRadius: 24,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: -2, height: 0 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 10,
+    top: '30%',
+    left: '15%',
+    width: '70%',
+    height: '40%',
   },
-  analysisHeader: {
+  lockCorner: {
+    position: 'absolute',
+    width: 30,
+    height: 30,
+    borderColor: '#ef4444',
+    borderWidth: 3,
+    borderRightWidth: 3,
+    borderBottomWidth: 3,
+  },
+  lockCornerTopRight: {
+    top: 0,
+    right: 0,
+    borderLeftWidth: 0,
+    borderBottomWidth: 0,
+  },
+  lockCornerBottomLeft: {
+    bottom: 0,
+    left: 0,
+    borderRightWidth: 0,
+    borderTopWidth: 0,
+  },
+  lockCornerBottomRight: {
+    bottom: 0,
+    right: 0,
+    borderLeftWidth: 0,
+    borderTopWidth: 0,
+  },
+  lockCenter: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    transform: [{ translateX: -50 }, { translateY: -10 }],
+    backgroundColor: 'rgba(239, 68, 68, 0.9)',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  lockText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  arInfoContainer: {
+    position: 'absolute',
+    bottom: 40,
+    left: 20,
+    right: 20,
+    zIndex: 20,
+  },
+  arDiseaseCard: {
+    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: '#ef4444',
+    zIndex: 21,
+  },
+  arCardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
-  },
-  analysisTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  severityBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    marginBottom: 16,
-  },
-  severityHigh: {
-    backgroundColor: '#fee2e2',
-  },
-  severityMedium: {
-    backgroundColor: '#fed7aa',
-  },
-  severityLow: {
-    backgroundColor: '#fef3c7',
-  },
-  severityText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  diseaseTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#ef4444',
-    marginBottom: 4,
-  },
-  confidence: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginBottom: 20,
-  },
-  sectionLabel: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#111827',
-    marginTop: 16,
-    marginBottom: 12,
-  },
-  symptomItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
     marginBottom: 8,
   },
-  symptomDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#ef4444',
-    marginTop: 7,
-    marginRight: 12,
-  },
-  symptomText: {
-    flex: 1,
-    fontSize: 14,
-    color: '#374151',
-    lineHeight: 20,
-  },
-  recommendationItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 10,
-  },
-  recommendationNumber: {
-    fontSize: 14,
+  arDiseaseTitle: {
+    fontSize: 18,
     fontWeight: '700',
-    color: '#2563eb',
-    marginRight: 8,
-    minWidth: 20,
+    color: '#ef4444',
   },
-  recommendationText: {
-    flex: 1,
+  arCloseButton: {
+    padding: 12,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    minWidth: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  arConfidence: {
     fontSize: 14,
-    color: '#374151',
+    color: '#10b981',
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  arDescription: {
+    fontSize: 14,
+    color: '#ffffff',
     lineHeight: 20,
+  },
+  arActionButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    zIndex: 22,
+  },
+  arActionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(37, 99, 235, 0.9)',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    gap: 8,
+    zIndex: 23,
+    minHeight: 48,
+  },
+  arActionText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#ffffff',
   },
 });
