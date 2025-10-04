@@ -10,6 +10,7 @@ import {
   ScrollView,
   Dimensions,
   Image,
+  TextInput,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Speech from 'expo-speech';
@@ -32,6 +33,12 @@ export default function ARScreen() {
   const [logging, setLogging] = useState(false);
   const [logComplete, setLogComplete] = useState(false);
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [showAnalysisCard, setShowAnalysisCard] = useState(true);
+  const [showLogForm, setShowLogForm] = useState(false);
+  const [selectedChickenId, setSelectedChickenId] = useState('');
+  const [logNote, setLogNote] = useState('');
+  const [showLogSuccess, setShowLogSuccess] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
   const cameraRef = React.useRef<CameraView>(null);
 
   const analysisSteps = [
@@ -102,6 +109,12 @@ export default function ARScreen() {
         setLogging(false);
         setLogComplete(false);
         setCapturedImage(null);
+        setShowAnalysisCard(true);
+        setShowLogForm(false);
+        setShowLogSuccess(false);
+        setShowDropdown(false);
+        setSelectedChickenId('');
+        setLogNote('');
         Speech.stop();
       };
     }, [])
@@ -134,7 +147,7 @@ export default function ARScreen() {
         // Capture the camera frame just before showing results
         if (cameraRef.current) {
           cameraRef.current.takePictureAsync({
-            quality: 0.8,
+            quality: 0.5, // Lower quality for faster processing
             base64: false,
             skipProcessing: true,
           }).then((photo) => {
@@ -147,6 +160,7 @@ export default function ARScreen() {
         // Analysis complete, show results
         setAnalysis(diseaseInfo);
         setAnalyzing(false);
+        setShowAnalysisCard(true); // Show the card when analysis completes
         
         // Voice narration of the diagnosis
         if (voiceEnabled) {
@@ -172,13 +186,8 @@ export default function ARScreen() {
   };
 
   const handleCloseAnalysis = () => {
-    setAnalysis(null);
-    // Don't stop speech here - let it continue running
-  };
-
-  const handleCloseCard = () => {
-    setAnalysis(null);
-    // Voice continues - only card closes
+    setShowAnalysisCard(false);
+    // Only hide the card - keep analysis, voice, static image, and other states
   };
 
   const handleCallVet = () => {
@@ -195,21 +204,34 @@ export default function ARScreen() {
   };
 
   const handleLogReport = () => {
-    // Stop everything and show logging state
-    Speech.stop();
-    setAnalysis(null);
+    // Pre-fill the log note with analysis description
+    if (analysis) {
+      setLogNote(analysis.description);
+    }
+    setShowLogForm(true);
+  };
+
+  const handleSubmitLog = () => {
+    setShowLogForm(false);
     setLogging(true);
     
     // Show loader for 2 seconds, then success
     setTimeout(() => {
       setLogging(false);
-      setLogComplete(true);
+      setShowLogSuccess(true);
       
-      // Show success message for 2 seconds then hide
+      // Show success message for 2.5 seconds then hide
       setTimeout(() => {
-        setLogComplete(false);
+        setShowLogSuccess(false);
       }, 2500);
     }, 2000);
+  };
+
+  const handleCloseLogForm = () => {
+    setShowLogForm(false);
+    setShowDropdown(false);
+    setSelectedChickenId('');
+    setLogNote('');
   };
 
   const handleCloseCamera = () => {
@@ -220,6 +242,12 @@ export default function ARScreen() {
     setLogging(false);
     setLogComplete(false);
     setCapturedImage(null);
+    setShowAnalysisCard(true);
+    setShowLogForm(false);
+    setShowLogSuccess(false);
+    setShowDropdown(false);
+    setSelectedChickenId('');
+    setLogNote('');
     Speech.stop(); // Stop any ongoing speech
   };
 
@@ -261,7 +289,13 @@ export default function ARScreen() {
             <View style={styles.staticImageOverlay} />
           </View>
         ) : (
-          <CameraView ref={cameraRef} style={styles.camera} facing="back" />
+          <CameraView 
+            ref={cameraRef} 
+            style={styles.camera} 
+            facing="back"
+            enableTorch={false}
+            zoom={0}
+          />
         )}
         
         {/* UI Overlay - Always on top */}
@@ -344,7 +378,7 @@ export default function ARScreen() {
         </View>
 
         {/* AR-style Detection Results Overlay - Outside camera overlay for proper z-index */}
-        {analysis && (
+        {analysis && showAnalysisCard && (
           <>
             {/* Target Lock Animation */}
             <View style={styles.targetLock}>
@@ -384,6 +418,108 @@ export default function ARScreen() {
               </View>
             </View>
           </>
+        )}
+
+        {/* Logging Form Overlay */}
+        {showLogForm && (
+          <View style={styles.logFormOverlay}>
+            <View style={styles.logFormContainer}>
+              <View style={styles.logFormHeader}>
+                <Text style={styles.logFormTitle}>Log Report</Text>
+                <TouchableOpacity style={styles.logFormClose} onPress={handleCloseLogForm}>
+                  <X size={20} color="#333" />
+                </TouchableOpacity>
+              </View>
+
+              {/* Chicken ID Dropdown */}
+              <View style={styles.logFormField}>
+                <Text style={styles.logFormLabel}>Select Chicken ID:</Text>
+                <View style={styles.dropdownContainer}>
+                  <TouchableOpacity 
+                    style={[styles.dropdown, showDropdown && styles.dropdownActive]}
+                    onPress={() => setShowDropdown(!showDropdown)}
+                  >
+                    <Text style={[styles.dropdownText, !selectedChickenId && styles.dropdownPlaceholder]}>
+                      {selectedChickenId || 'Select Chicken ID'}
+                    </Text>
+                    <Text style={[styles.dropdownArrow, showDropdown && styles.dropdownArrowUp]}>
+                      ▼
+                    </Text>
+                  </TouchableOpacity>
+                  
+                  {showDropdown && (
+                    <View style={styles.dropdownList}>
+                      {['PT001', 'PT002', 'PT003'].map((id) => (
+                        <TouchableOpacity 
+                          key={id}
+                          style={[
+                            styles.dropdownItem,
+                            selectedChickenId === id && styles.dropdownItemSelected
+                          ]}
+                          onPress={() => {
+                            setSelectedChickenId(id);
+                            setShowDropdown(false);
+                          }}
+                        >
+                          <Text style={[
+                            styles.dropdownItemText,
+                            selectedChickenId === id && styles.dropdownItemTextSelected
+                          ]}>
+                            {id}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              </View>
+
+              {/* Notes Field */}
+              <View style={styles.logFormField}>
+                <Text style={styles.logFormLabel}>Notes:</Text>
+                <TextInput
+                  style={styles.logFormTextInput}
+                  value={logNote}
+                  onChangeText={setLogNote}
+                  multiline
+                  numberOfLines={4}
+                  placeholder="Enter diagnosis notes..."
+                  placeholderTextColor="#999"
+                />
+              </View>
+
+              {/* Submit Button */}
+              <TouchableOpacity 
+                style={[
+                  styles.logSubmitButton,
+                  (!selectedChickenId || !logNote.trim()) && styles.logSubmitButtonDisabled
+                ]}
+                onPress={handleSubmitLog}
+                disabled={!selectedChickenId || !logNote.trim()}
+              >
+                <Text style={styles.logSubmitButtonText}>Add Log</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {/* Logging Animation */}
+        {logging && (
+          <View style={styles.loggingOverlay}>
+            <View style={styles.loggingContainer}>
+              <Text style={styles.loggingText}>Saving Report...</Text>
+            </View>
+          </View>
+        )}
+
+        {/* Log Success Animation */}
+        {showLogSuccess && (
+          <View style={styles.logSuccessOverlay}>
+            <View style={styles.logSuccessContainer}>
+              <Text style={styles.logSuccessIcon}>✓</Text>
+              <Text style={styles.logSuccessText}>Successfully Logged!</Text>
+            </View>
+          </View>
         )}
       </View>
     );
@@ -875,5 +1011,214 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#ffffff',
+  },
+  // Log Form Styles
+  logFormOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 30,
+  },
+  logFormContainer: {
+    backgroundColor: '#ffffff',
+    borderRadius: 20,
+    padding: 28,
+    margin: 20,
+    width: '90%',
+    maxWidth: 400,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 15,
+  },
+  logFormHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 24,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e5e7eb',
+  },
+  logFormTitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#1f2937',
+  },
+  logFormClose: {
+    padding: 8,
+    borderRadius: 20,
+    backgroundColor: '#f3f4f6',
+  },
+  logFormField: {
+    marginBottom: 20,
+  },
+  logFormLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: 8,
+  },
+  dropdownContainer: {
+    position: 'relative',
+    borderWidth: 2,
+    borderColor: '#d1d5db',
+    borderRadius: 12,
+    backgroundColor: '#ffffff',
+  },
+  dropdown: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: '#f9fafb',
+    borderRadius: 10,
+  },
+  dropdownActive: {
+    borderColor: '#3b82f6',
+    backgroundColor: '#eff6ff',
+  },
+  dropdownText: {
+    fontSize: 16,
+    color: '#1f2937',
+    fontWeight: '500',
+  },
+  dropdownPlaceholder: {
+    color: '#9ca3af',
+    fontWeight: '400',
+  },
+  dropdownArrow: {
+    fontSize: 14,
+    color: '#6b7280',
+    fontWeight: 'bold',
+  },
+  dropdownArrowUp: {
+    transform: [{ rotate: '180deg' }],
+  },
+  dropdownList: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
+    backgroundColor: '#ffffff',
+    borderWidth: 2,
+    borderColor: '#3b82f6',
+    borderTopWidth: 0,
+    borderRadius: 12,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    zIndex: 40,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  dropdownItem: {
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f3f4f6',
+  },
+  dropdownItemSelected: {
+    backgroundColor: '#3b82f6',
+  },
+  dropdownItemText: {
+    fontSize: 16,
+    color: '#1f2937',
+    fontWeight: '500',
+  },
+  dropdownItemTextSelected: {
+    color: '#ffffff',
+    fontWeight: '600',
+  },
+  logFormTextInput: {
+    borderWidth: 2,
+    borderColor: '#d1d5db',
+    borderRadius: 12,
+    padding: 16,
+    fontSize: 16,
+    backgroundColor: '#f9fafb',
+    textAlignVertical: 'top',
+    minHeight: 120,
+    color: '#1f2937',
+  },
+  logSubmitButton: {
+    backgroundColor: '#10b981',
+    borderRadius: 12,
+    padding: 18,
+    alignItems: 'center',
+    marginTop: 12,
+    shadowColor: '#10b981',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  logSubmitButtonDisabled: {
+    backgroundColor: '#d1d5db',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  logSubmitButtonText: {
+    color: '#ffffff',
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  // Logging Animation Styles
+  loggingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 25,
+  },
+  loggingContainer: {
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderRadius: 16,
+    padding: 24,
+    alignItems: 'center',
+  },
+  loggingText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333',
+  },
+  // Log Success Animation Styles
+  logSuccessOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 25,
+  },
+  logSuccessContainer: {
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderRadius: 16,
+    padding: 32,
+    alignItems: 'center',
+  },
+  logSuccessIcon: {
+    fontSize: 48,
+    color: '#22c55e',
+    marginBottom: 12,
+  },
+  logSuccessText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333',
   },
 });
