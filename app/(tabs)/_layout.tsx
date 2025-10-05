@@ -1,6 +1,6 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { View, TouchableOpacity, StyleSheet, Text } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Text, Alert } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
 import { router } from 'expo-router';
 import { Hop as Home, FileText, MessageCircle, Users, GraduationCap, Scan, FileCheck, Bell, Phone, LogOut, Plus } from 'lucide-react-native';
@@ -9,6 +9,30 @@ import { mockAlerts } from '@/data/mockData';
 function HeaderRight() {
   const { logout } = useAuth();
   const unreadAlerts = mockAlerts.filter((a) => !a.isRead).length;
+
+  const handleTherapyCall = async () => {
+    try {
+      const response = await fetch('https://375370ddd186.ngrok-free.app/start-therapy-call', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          phoneNumber: '+918850532989'
+        }),
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        Alert.alert('Call Initiated', 'Therapy call started successfully!');
+      } else {
+        Alert.alert('Error', 'Failed to start therapy call. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error starting therapy call:', error);
+      Alert.alert('Error', 'Network error. Please check your connection and try again.');
+    }
+  };
 
   return (
     <View style={styles.headerRight}>
@@ -31,7 +55,10 @@ function HeaderRight() {
         )}
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.iconButton}>
+      <TouchableOpacity 
+        style={styles.iconButton}
+        onPress={handleTherapyCall}
+      >
         <Phone size={24} color="#ffffff" />
       </TouchableOpacity>
 
