@@ -1,14 +1,25 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Tabs } from 'expo-router';
-import { View, TouchableOpacity, StyleSheet, Text, Alert } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Text, Alert, Modal, FlatList } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
+import { useLanguage, Language } from '@/context/LanguageContext';
 import { router } from 'expo-router';
-import { Hop as Home, FileText, MessageCircle, Users, GraduationCap, Scan, FileCheck, Bell, Phone, LogOut, Plus } from 'lucide-react-native';
+import { Hop as Home, FileText, MessageCircle, Users, GraduationCap, Scan, FileCheck, Bell, Phone, LogOut, Plus, Globe } from 'lucide-react-native';
 import { mockAlerts } from '@/data/mockData';
 
 function HeaderRight() {
   const { logout } = useAuth();
+  const { currentLanguage, setLanguage } = useLanguage();
+  const [showLanguageModal, setShowLanguageModal] = useState(false);
   const unreadAlerts = mockAlerts.filter((a) => !a.isRead).length;
+
+  const languages: Language[] = ['English', 'Hindi', 'Marathi', 'Punjabi', 'Malayalam', 'Bengali'];
+
+  const handleLanguageSelect = (language: Language) => {
+    setLanguage(language);
+    setShowLanguageModal(false);
+    Alert.alert('Language Changed', `Language changed to ${language}`);
+  };
 
   const handleTherapyCall = async () => {
     try {
@@ -24,12 +35,12 @@ function HeaderRight() {
 
       if (response.ok) {
         const result = await response.json();
-        Alert.alert('Call Initiated', 'Therapy call started successfully!');
+        Alert.alert('Call Initiated', 'Call started successfully!');
       } else {
-        Alert.alert('Error', 'Failed to start therapy call. Please try again.');
+        Alert.alert('Error', 'Failed to start call. Please try again.');
       }
     } catch (error) {
-      console.error('Error starting therapy call:', error);
+      console.error('Error starting call:', error);
       Alert.alert('Error', 'Network error. Please check your connection and try again.');
     }
   };
@@ -41,6 +52,13 @@ function HeaderRight() {
         onPress={() => router.push('/assistant')}
       >
         <MessageCircle size={24} color="#ffffff" />
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.iconButton}
+        onPress={() => setShowLanguageModal(true)}
+      >
+        <Globe size={24} color="#ffffff" />
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -71,6 +89,49 @@ function HeaderRight() {
       >
         <LogOut size={24} color="#ffffff" />
       </TouchableOpacity>
+
+      {/* Language Selection Modal */}
+      <Modal
+        visible={showLanguageModal}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowLanguageModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.languageModal}>
+            <Text style={styles.modalTitle}>Select Language</Text>
+            <FlatList
+              data={languages}
+              keyExtractor={(item) => item}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={[
+                    styles.languageOption,
+                    currentLanguage === item && styles.selectedLanguage
+                  ]}
+                  onPress={() => handleLanguageSelect(item)}
+                >
+                  <Text style={[
+                    styles.languageText,
+                    currentLanguage === item && styles.selectedLanguageText
+                  ]}>
+                    {item}
+                  </Text>
+                  {currentLanguage === item && (
+                    <Text style={styles.checkmark}>✓</Text>
+                  )}
+                </TouchableOpacity>
+              )}
+            />
+            <TouchableOpacity
+              style={styles.cancelButton}
+              onPress={() => setShowLanguageModal(false)}
+            >
+              <Text style={styles.cancelButtonText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -183,5 +244,62 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 10,
     fontWeight: '700',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  languageModal: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 20,
+    width: '80%',
+    maxHeight: '70%',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  languageOption: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  selectedLanguage: {
+    backgroundColor: '#dbeafe',
+  },
+  languageText: {
+    fontSize: 16,
+    color: '#374151',
+  },
+  selectedLanguageText: {
+    color: '#2563eb',
+    fontWeight: '600',
+  },
+  checkmark: {
+    color: '#2563eb',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  cancelButton: {
+    marginTop: 16,
+    paddingVertical: 12,
+    backgroundColor: '#f3f4f6',
+    borderRadius: 8,
+  },
+  cancelButtonText: {
+    textAlign: 'center',
+    fontSize: 16,
+    color: '#6b7280',
+    fontWeight: '600',
   },
 });

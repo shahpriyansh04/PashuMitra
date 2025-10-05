@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Modal } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { Card } from '@/components/Card';
 import { mockAnimals, mockSensorReadings, mockAlerts, mockVisitorLogs, mockDailyTasks, mockWeatherData } from '@/data/mockData';
 import { TriangleAlert as AlertTriangle, ThermometerSun, Droplets, CloudRain, Activity, CircleCheck as CheckCircle2, Circle, X } from 'lucide-react-native';
@@ -9,6 +10,7 @@ const { width } = Dimensions.get('window');
 
 export default function DashboardScreen() {
   const { user, farmDetails } = useAuth();
+  const { translations } = useLanguage();
   const [selectedAnimalId, setSelectedAnimalId] = useState<string | null>(null);
   const [showWeatherCharts, setShowWeatherCharts] = useState(false);
   const [tasks, setTasks] = useState(mockDailyTasks);
@@ -17,6 +19,70 @@ export default function DashboardScreen() {
   const unreadAlerts = mockAlerts.filter((a) => !a.isRead);
   const completedTasks = tasks.filter((t) => t.isCompleted).length;
   const latestWeather = mockWeatherData[mockWeatherData.length - 1];
+
+  // Translation mapping functions
+  const getTaskTitle = (taskTitle: string) => {
+    const taskMap: { [key: string]: string } = {
+      'Morning Health Inspection': translations.morningInspection,
+      'Water Quality Check': translations.waterQualityCheck,
+      'Feed Inventory Update': translations.feedInventoryUpdate,
+      'Equipment Sanitization': translations.equipmentSanitization,
+    };
+    return taskMap[taskTitle] || taskTitle;
+  };
+
+  const getTaskDescription = (taskDescription: string) => {
+    const descMap: { [key: string]: string } = {
+      'Check all birds for signs of illness or distress': translations.morningInspectionDesc,
+      'Test water pH and sanitizer levels': translations.waterQualityCheckDesc,
+      'Update feed stock levels and place order if needed': translations.feedInventoryUpdateDesc,
+      'Clean and disinfect feeders and waterers': translations.equipmentSanitizationDesc,
+    };
+    return descMap[taskDescription] || taskDescription;
+  };
+
+  const getVisitorPurpose = (purpose: string) => {
+    const purposeMap: { [key: string]: string } = {
+      'Feed Delivery': translations.deliveryPurpose,
+      'Veterinary Consultation': translations.vetVisitPurpose,
+      'Equipment Maintenance': translations.maintenancePurpose,
+      'Government Inspection': translations.inspectionPurpose,
+      'CCTV System Check': translations.cctvCheckPurpose,
+      'Routine Health Check': translations.routineHealthCheck,
+    };
+    return purposeMap[purpose] || purpose;
+  };
+
+  const getVisitorName = (name: string) => {
+    const nameMap: { [key: string]: string } = {
+      'Dr. Suresh (Veterinarian)': translations.drSuresh,
+      'Unknown': translations.unknown,
+    };
+    return nameMap[name] || name;
+  };
+
+  const getAlertTitle = (title: string) => {
+    const alertMap: { [key: string]: string } = {
+      'High Temperature Alert': translations.highTempAlert,
+      'Low Activity Alert': translations.activityAlert,
+      'Low Activity Detected': translations.lowActivityDetected,
+      'Health Monitoring Alert': translations.healthAlert,
+      'Vaccination Due': translations.vaccinationDue,
+    };
+    return alertMap[title] || title;
+  };
+
+  const getAlertMessage = (message: string) => {
+    const msgMap: { [key: string]: string } = {
+      'Body temperature elevated above normal range': translations.temperatureAlertMsg,
+      'Reduced movement detected for extended period': translations.activityAlertMsg,
+      'Irregular vital signs detected': translations.healthAlertMsg,
+      'Bird PT002 shows reduced motion. Recommend checking feed area for crowding.': translations.lowActivityMsg,
+      'Bird PT003 temperature at 42.8°C - significantly above normal. Immediate attention required.': translations.highTempMsg,
+      'Scheduled vaccination for batch B-102 is due today.': translations.vaccinationMsg,
+    };
+    return msgMap[message] || message;
+  };
 
   const toggleTaskCompletion = (taskId: string) => {
     setTasks(prevTasks => 
@@ -56,43 +122,43 @@ export default function DashboardScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
       <Card style={styles.summaryCard}>
-        <Text style={styles.welcomeText}>Welcome, {user?.name}</Text>
+        <Text style={styles.welcomeText}>{translations.welcome}, {user?.name}</Text>
         <Text style={styles.farmLocation}>{user?.pincode} • {farmDetails?.species.join(', ')}</Text>
 
         <View style={styles.summaryGrid}>
           <View style={styles.summaryItem}>
             <Text style={styles.summaryValue}>{totalAnimals}</Text>
-            <Text style={styles.summaryLabel}>Total Animals</Text>
+            <Text style={styles.summaryLabel}>{translations.totalAnimals}</Text>
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.summaryValue}>{mockAnimals.length}</Text>
-            <Text style={styles.summaryLabel}>Monitored</Text>
+            <Text style={styles.summaryLabel}>{translations.monitored}</Text>
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.summaryValue}>{unreadAlerts.length}</Text>
-            <Text style={styles.summaryLabel}>Active Alerts</Text>
+            <Text style={styles.summaryLabel}>{translations.activeAlerts}</Text>
           </View>
         </View>
       </Card>
 
       <TouchableOpacity onPress={() => setShowWeatherCharts(true)}>
         <Card style={styles.weatherCard}>
-          <Text style={styles.sectionTitle}>Weather Conditions</Text>
+          <Text style={styles.sectionTitle}>{translations.weatherConditions}</Text>
           <View style={styles.weatherGrid}>
             <View style={styles.weatherItem}>
               <ThermometerSun size={32} color="#f59e0b" />
               <Text style={styles.weatherValue}>{latestWeather.temperature}°C</Text>
-              <Text style={styles.weatherLabel}>Temperature</Text>
+              <Text style={styles.weatherLabel}>{translations.temperature}</Text>
             </View>
             <View style={styles.weatherItem}>
               <Droplets size={32} color="#3b82f6" />
               <Text style={styles.weatherValue}>{latestWeather.humidity}%</Text>
-              <Text style={styles.weatherLabel}>Humidity</Text>
+              <Text style={styles.weatherLabel}>{translations.humidity}</Text>
             </View>
             <View style={styles.weatherItem}>
               <CloudRain size={32} color="#06b6d4" />
               <Text style={styles.weatherValue}>{latestWeather.rainfall}mm</Text>
-              <Text style={styles.weatherLabel}>Rainfall</Text>
+              <Text style={styles.weatherLabel}>{translations.rainfall}</Text>
             </View>
           </View>
         </Card>
@@ -102,13 +168,13 @@ export default function DashboardScreen() {
         <Card style={styles.alertsCard}>
           <View style={styles.alertsHeader}>
             <AlertTriangle size={24} color="#ef4444" />
-            <Text style={styles.sectionTitle}>Active Alerts ({unreadAlerts.length})</Text>
+            <Text style={styles.sectionTitle}>{translations.activeAlerts} ({unreadAlerts.length})</Text>
           </View>
           {unreadAlerts.map((alert) => (
             <View key={alert.id} style={[styles.alertItem, styles[`alert${alert.severity}`]]}>
               <View style={styles.alertContent}>
-                <Text style={styles.alertTitle}>{alert.title}</Text>
-                <Text style={styles.alertMessage}>{alert.message}</Text>
+                <Text style={styles.alertTitle}>{getAlertTitle(alert.title)}</Text>
+                <Text style={styles.alertMessage}>{getAlertMessage(alert.message)}</Text>
                 <Text style={styles.alertTime}>
                   {new Date(alert.createdAt).toLocaleTimeString('en-US', {
                     hour: '2-digit',
@@ -122,8 +188,8 @@ export default function DashboardScreen() {
       )}
 
       <Card style={styles.animalsCard}>
-        <Text style={styles.sectionTitle}>IoT Sensor Analytics</Text>
-        <Text style={styles.sectionSubtitle}>Real-time animal health monitoring</Text>
+        <Text style={styles.sectionTitle}>{translations.healthMonitoring}</Text>
+        <Text style={styles.sectionSubtitle}>{translations.realTimeMonitoring}</Text>
 
         {mockAnimals.map((animal) => {
           const reading = mockSensorReadings.find((r) => r.animalId === animal.id);
@@ -140,7 +206,7 @@ export default function DashboardScreen() {
             >
               <View style={styles.animalHeader}>
                 <View>
-                  <Text style={styles.animalTag}>Ear Tag: {animal.earTagCode}</Text>
+                  <Text style={styles.animalTag}>{translations.earTag}: {animal.earTagCode}</Text>
                   <Text style={styles.animalInfo}>
                     {animal.breed} • {animal.ageGroup}
                   </Text>
@@ -151,7 +217,7 @@ export default function DashboardScreen() {
               {isExpanded && (
                 <View style={styles.vitalsList}>
                   <View style={styles.vitalItem}>
-                    <Text style={styles.vitalLabel}>Body Temperature</Text>
+                    <Text style={styles.vitalLabel}>{translations.bodyTemperature}</Text>
                     <Text
                       style={[
                         styles.vitalValue,
@@ -163,22 +229,22 @@ export default function DashboardScreen() {
                   </View>
 
                   <View style={styles.vitalItem}>
-                    <Text style={styles.vitalLabel}>Heart Rate</Text>
+                    <Text style={styles.vitalLabel}>{translations.heartRate}</Text>
                     <Text style={styles.vitalValue}>{reading.heartRate} BPM</Text>
                   </View>
 
                   <View style={styles.vitalItem}>
-                    <Text style={styles.vitalLabel}>Activity Steps</Text>
+                    <Text style={styles.vitalLabel}>{translations.activitySteps}</Text>
                     <Text style={styles.vitalValue}>{reading.activitySteps}</Text>
                   </View>
 
                   <View style={styles.vitalItem}>
-                    <Text style={styles.vitalLabel}>Resting Duration</Text>
+                    <Text style={styles.vitalLabel}>{translations.restingDuration}</Text>
                     <Text style={styles.vitalValue}>{reading.restingDuration} min</Text>
                   </View>
 
                   <View style={styles.vitalItem}>
-                    <Text style={styles.vitalLabel}>Activity Index</Text>
+                    <Text style={styles.vitalLabel}>{translations.activityIndex}</Text>
                     <View style={[styles.activityBadge, { backgroundColor: getActivityIndexColor(reading.activityIndex) }]}>
                       <Text style={styles.activityText}>{reading.activityIndex}</Text>
                     </View>
@@ -191,8 +257,8 @@ export default function DashboardScreen() {
       </Card>
 
       <Card style={styles.visitorsCard}>
-        <Text style={styles.sectionTitle}>CCTV & Visitor Logs</Text>
-        <Text style={styles.sectionSubtitle}>Recent farm activity</Text>
+        <Text style={styles.sectionTitle}>{translations.visitorLogs}</Text>
+        <Text style={styles.sectionSubtitle}>{translations.recentFarmActivity}</Text>
 
         {mockVisitorLogs.slice(0, 3).map((log) => (
           <View key={log.id} style={styles.visitorItem}>
@@ -201,9 +267,9 @@ export default function DashboardScreen() {
             </View>
             <View style={styles.visitorContent}>
               <Text style={styles.visitorName}>
-                {log.visitorName || 'Unknown'} {log.vehicleNumber && `(${log.vehicleNumber})`}
+                {getVisitorName(log.visitorName || 'Unknown')} {log.vehicleNumber && `(${log.vehicleNumber})`}
               </Text>
-              <Text style={styles.visitorPurpose}>{log.purpose}</Text>
+              <Text style={styles.visitorPurpose}>{getVisitorPurpose(log.purpose || '')}</Text>
               <Text style={styles.visitorTime}>
                 {new Date(log.entryTime).toLocaleString('en-US', {
                   month: 'short',
@@ -224,7 +290,7 @@ export default function DashboardScreen() {
 
       <Card style={styles.tasksCard}>
         <View style={styles.tasksHeader}>
-          <Text style={styles.sectionTitle}>Tasks for Today</Text>
+          <Text style={styles.sectionTitle}>{translations.dailyTasks}</Text>
           <Text style={styles.tasksProgress}>
             {completedTasks}/{tasks.length}
           </Text>
@@ -243,10 +309,10 @@ export default function DashboardScreen() {
             )}
             <View style={styles.taskContent}>
               <Text style={[styles.taskTitle, task.isCompleted && styles.taskTitleCompleted]}>
-                {task.taskTitle}
+                {getTaskTitle(task.taskTitle)}
               </Text>
               {task.taskDescription && (
-                <Text style={styles.taskDescription}>{task.taskDescription}</Text>
+                <Text style={styles.taskDescription}>{getTaskDescription(task.taskDescription)}</Text>
               )}
             </View>
           </TouchableOpacity>
@@ -254,15 +320,15 @@ export default function DashboardScreen() {
       </Card>
 
       <Card style={styles.suggestionsCard}>
-        <Text style={styles.sectionTitle}>Smart Suggestions</Text>
+        <Text style={styles.sectionTitle}>{translations.smartSuggestions}</Text>
         <View style={styles.suggestionItem}>
           <Text style={styles.suggestionText}>
-            Two birds show reduced motion. Recommend checking feed area for crowding.
+            {translations.suggestion1}
           </Text>
         </View>
         <View style={styles.suggestionItem}>
           <Text style={styles.suggestionText}>
-            Temperature rising above 28°C. Consider activating cooling systems in sheds.
+            {translations.suggestion2}
           </Text>
         </View>
       </Card>
@@ -276,7 +342,7 @@ export default function DashboardScreen() {
       >
         <View style={styles.modalContainer}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Weather Details</Text>
+            <Text style={styles.modalTitle}>{translations.weatherDetails}</Text>
             <TouchableOpacity 
               style={styles.modalCloseButton}
               onPress={() => setShowWeatherCharts(false)}
@@ -290,7 +356,7 @@ export default function DashboardScreen() {
             <View style={styles.chartSection}>
               <View style={styles.chartHeader}>
                 <ThermometerSun size={24} color="#f59e0b" />
-                <Text style={styles.chartTitle}>Temperature</Text>
+                <Text style={styles.chartTitle}>{translations.temperature}</Text>
               </View>
               <View style={styles.tempWeatherContainer}>
                 {/* Current Temperature Display */}
@@ -298,16 +364,16 @@ export default function DashboardScreen() {
                   <Text style={styles.currentTemp}>25°</Text>
                   <Text style={styles.tempUnit}>C | °F</Text>
                   <View style={styles.weatherDetails}>
-                    <Text style={styles.weatherDetailText}>Precipitation: 0%</Text>
-                    <Text style={styles.weatherDetailText}>Humidity: 90%</Text>
-                    <Text style={styles.weatherDetailText}>Wind: 5 km/h</Text>
+                    <Text style={styles.weatherDetailText}>{translations.precipitation}: 0%</Text>
+                    <Text style={styles.weatherDetailText}>{translations.humidity}: 90%</Text>
+                    <Text style={styles.weatherDetailText}>{translations.wind}: 5 km/h</Text>
                   </View>
                 </View>
 
                 {/* Tab Selection */}
                 <View style={styles.tempTabs}>
                   <View style={[styles.tempTab, styles.activeTab]}>
-                    <Text style={[styles.tempTabText, styles.activeTabText]}>Temperature</Text>
+                    <Text style={[styles.tempTabText, styles.activeTabText]}>{translations.temperature}</Text>
                   </View>
                 </View>
 
@@ -365,7 +431,7 @@ export default function DashboardScreen() {
             <View style={styles.chartSection}>
               <View style={styles.chartHeader}>
                 <Droplets size={24} color="#3b82f6" />
-                <Text style={styles.chartTitle}>Humidity Levels (14 Days)</Text>
+                <Text style={styles.chartTitle}>{translations.humidityLevels}</Text>
               </View>
               <View style={styles.areaChartContainer}>
                 <View style={styles.areaChart}>
@@ -397,7 +463,7 @@ export default function DashboardScreen() {
             <View style={styles.chartSection}>
               <View style={styles.chartHeader}>
                 <CloudRain size={24} color="#06b6d4" />
-                <Text style={styles.chartTitle}>Rainfall Distribution (14 Days)</Text>
+                <Text style={styles.chartTitle}>{translations.rainfallDistribution}</Text>
               </View>
               <View style={styles.columnChartContainer}>
                 <View style={styles.columnChart}>
@@ -420,7 +486,7 @@ export default function DashboardScreen() {
                     </View>
                   ))}
                 </View>
-                <Text style={styles.chartSubtitle}>Daily Rainfall (mm) - October 2025</Text>
+                <Text style={styles.chartSubtitle}>{translations.dailyRainfall}</Text>
               </View>
             </View>
           </ScrollView>
