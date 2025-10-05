@@ -296,9 +296,9 @@ export const mockWeatherData: WeatherData[] = [
 export const mockEducationModules: EducationModule[] = [
   {
     id: '1',
-    title: 'Animal Health Management',
-    description: 'Learn to identify common diseases and maintain optimal animal health',
-    youtubePlaylistUrl: 'https://www.youtube.com/playlist?list=PLExample1',
+    title: 'Chicken Farming Guide',
+    description: 'Complete guide to chicken farming from basics to advanced techniques',
+    youtubePlaylistUrl: 'https://youtube.com/playlist?list=PLixRg2CDCcQaAG0YaG2E6_8O1edXZC4og&si=PkxEXkCfbScBAILE',
   },
   {
     id: '2',
