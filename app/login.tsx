@@ -15,10 +15,10 @@ export default function LoginScreen() {
   const handleLogin = async () => {
     setError('');
 
-    if (!aadharOrPhone || !password) {
-      setError('Please enter both fields');
-      return;
-    }
+    // if (!aadharOrPhone || !password) {
+    //   setError('Please enter both fields');
+    //   return;
+    // }
 
     setLoading(true);
     const success = await login(aadharOrPhone, password);

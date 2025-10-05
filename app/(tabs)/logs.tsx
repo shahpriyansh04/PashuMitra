@@ -7,16 +7,18 @@ import {
   TouchableOpacity,
   Alert,
   TextInput,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
 import { Card } from '@/components/Card';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { useAuth } from '@/context/AuthContext';
 import { mockActivityLogs } from '@/data/mockData';
-import { Mic, Camera, FileText, List, FileDown, TrendingUp } from 'lucide-react-native';
+import { Mic, Camera, FileText, List, FileDown, TrendingUp, Eye } from 'lucide-react-native';
 
 type Tab = 'make' | 'view';
-type LogType = 'voice' | 'photo' | 'handwritten' | 'picklist' | 'manual';
+type LogType = 'voice' | 'photo' | 'handwritten' | 'picklist' | 'manual' | 'viewlogs';
 
 export default function LogsScreen() {
   const { user } = useAuth();
@@ -25,6 +27,9 @@ export default function LogsScreen() {
   const [activityType, setActivityType] = useState('');
   const [description, setDescription] = useState('');
   const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [transcribedText, setTranscribedText] = useState('');
+  const [savedLogs, setSavedLogs] = useState<any[]>([]);
 
   const activityOptions = [
     'Vehicle Entry',
@@ -36,13 +41,61 @@ export default function LogsScreen() {
     'Equipment Maintenance',
   ];
 
+  // Hardcoded logs for the View Logs section
+  const hardcodedLogs = [
+    {
+      id: '1',
+      type: 'text',
+      language: 'Hindi',
+      title: 'पशु स्वास्थ्य जांच',
+      description: 'सभी मुर्गियों की सुबह की स्वास्थ्य जांच पूरी की गई। कोई बीमारी के लक्षण नहीं मिले।',
+      timestamp: '2025-10-04T07:30:00Z',
+      logType: 'Manual'
+    },
+    {
+      id: '2',
+      type: 'photo',
+      language: 'English',
+      title: 'Vaccination Documentation',
+      description: 'Photo evidence of ND vaccine administration to batch B-102. All 150 birds completed.',
+      timestamp: '2025-10-03T14:15:00Z',
+      logType: 'Photo',
+      imageNote: '📸 Photo: Vaccination bottles and batch records',
+      imageUri: require('@/assets/images/vaccination.png')
+    },
+    {
+      id: '3',
+      type: 'text',
+      language: 'English',
+      title: 'Feed Delivery',
+      description: 'Truck KL-10-AB-5678 delivered 2 tons of starter feed. Quality checked and stored in shed C.',
+      timestamp: '2025-10-03T11:45:00Z',
+      logType: 'Voice'
+    },
+    {
+      id: '4',
+      type: 'text',
+      language: 'Hindi',
+      title: 'सफाई कार्य',
+      description: 'शेड A की पूरी सफाई और कीटाणुशोधन का काम सुबह 6 बजे से 9 बजे तक किया गया।',
+      timestamp: '2025-10-02T09:00:00Z',
+      logType: 'Manual'
+    }
+  ];
+
   const handleVoiceLog = () => {
-    setIsRecording(!isRecording);
-    if (!isRecording) {
-      Alert.alert('Recording', 'Voice recording started');
+    if (!isRecording && !isTranscribing) {
+      // Start recording
+      setIsRecording(true);
+    } else if (isRecording) {
+      // Stop recording and start transcribing
+      setIsRecording(false);
+      setIsTranscribing(true);
+      
+      // Simulate transcription process
       setTimeout(() => {
-        setIsRecording(false);
-        Alert.alert('Success', 'Voice log saved successfully');
+        setIsTranscribing(false);
+        setTranscribedText('शाम 5:30 बजे 3 आगंतुक आए जिन्होंने प्रवेश करने से पहले PPE किट पहना था');
       }, 2000);
     }
   };
@@ -139,6 +192,15 @@ export default function LogsScreen() {
               <Text style={styles.logTypeTitle}>Quick Entry</Text>
               <Text style={styles.logTypeDesc}>From common tasks</Text>
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.logTypeCard, styles.viewLogsCard]}
+              onPress={() => setLogType('viewlogs')}
+            >
+              <Eye size={40} color="#dc2626" />
+              <Text style={styles.logTypeTitle}>View Logs</Text>
+              <Text style={styles.logTypeDesc}>Browse past entries</Text>
+            </TouchableOpacity>
           </View>
         )}
 
@@ -148,18 +210,80 @@ export default function LogsScreen() {
             <Text style={styles.formSubtitle}>Language: English (Change in settings)</Text>
 
             <TouchableOpacity
-              style={[styles.voiceButton, isRecording && styles.voiceButtonActive]}
+              style={[
+                styles.voiceButton, 
+                isRecording && styles.voiceButtonActive,
+                isTranscribing && styles.voiceButtonTranscribing
+              ]}
               onPress={handleVoiceLog}
+              disabled={isTranscribing}
             >
-              <Mic size={48} color="#ffffff" />
-              <Text style={styles.voiceButtonText}>
-                {isRecording ? 'Recording... Tap to Stop' : 'Tap to Record'}
-              </Text>
+              {isTranscribing ? (
+                <>
+                  <ActivityIndicator size={48} color="#ffffff" />
+                  <Text style={styles.voiceButtonText}>Transcribing...</Text>
+                </>
+              ) : (
+                <>
+                  <Mic size={48} color="#ffffff" />
+                  <Text style={styles.voiceButtonText}>
+                    {isRecording ? 'Recording...' : 'Tap to Record'}
+                  </Text>
+                  {isRecording && (
+                    <Text style={styles.voiceButtonSubText}>
+                      Tap to Stop
+                    </Text>
+                  )}
+                </>
+              )}
             </TouchableOpacity>
+
+            {transcribedText !== '' && (
+              <View style={styles.transcriptionContainer}>
+                <Text style={styles.transcriptionLabel}>Transcribed Text:</Text>
+                <Text style={styles.transcriptionText}>{transcribedText}</Text>
+                <View style={styles.transcriptionActions}>
+                  <Button
+                    title="Save Log"
+                    onPress={() => {
+                      // Create new log entry
+                      const newLog = {
+                        id: `voice_${Date.now()}`,
+                        type: 'text',
+                        language: 'Hindi',
+                        title: 'आवाज़ से बना गया लॉग',
+                        description: transcribedText,
+                        timestamp: new Date().toISOString(),
+                        logType: 'Voice'
+                      };
+                      
+                      // Add to saved logs at the beginning (top)
+                      setSavedLogs(prev => [newLog, ...prev]);
+                      
+                      Alert.alert('Success', 'Voice log saved successfully');
+                      setTranscribedText('');
+                      setLogType(null);
+                    }}
+                    style={{ flex: 1, marginRight: 8 }}
+                  />
+                  <Button
+                    title="Record Again"
+                    onPress={() => setTranscribedText('')}
+                    variant="outline"
+                    style={{ flex: 1, marginLeft: 8 }}
+                  />
+                </View>
+              </View>
+            )}
 
             <Button
               title="Back to Options"
-              onPress={() => setLogType(null)}
+              onPress={() => {
+                setLogType(null);
+                setTranscribedText('');
+                setIsRecording(false);
+                setIsTranscribing(false);
+              }}
               variant="outline"
               style={styles.backButton}
             />
@@ -250,6 +374,89 @@ export default function LogsScreen() {
                 />
               </>
             )}
+
+            <Button
+              title="Back to Options"
+              onPress={() => setLogType(null)}
+              variant="outline"
+              style={styles.backButton}
+            />
+          </Card>
+        )}
+
+        {logType === 'viewlogs' && (
+          <Card style={styles.logFormCard}>
+            <Text style={styles.formTitle}>Browse Log Entries</Text>
+            <Text style={styles.formSubtitle}>Recent log entries from your farm</Text>
+
+            <ScrollView style={styles.logsList} showsVerticalScrollIndicator={false}>
+              {/* Show saved logs first (at the top) */}
+              {savedLogs.map((log) => (
+                <View key={log.id} style={styles.logEntryCard}>
+                  <View style={styles.logEntryHeader}>
+                    <View style={styles.logTypebadge}>
+                      <Text style={styles.logTypeBadgeText}>{log.logType}</Text>
+                    </View>
+                    <Text style={styles.logLanguageBadge}>{log.language}</Text>
+                  </View>
+                  
+                  <Text style={styles.logEntryTitle}>{log.title}</Text>
+                  <Text style={styles.logEntryDescription}>{log.description}</Text>
+                  
+                  <Text style={styles.logEntryTimestamp}>
+                    {new Date(log.timestamp).toLocaleString('en-IN', {
+                      year: 'numeric',
+                      month: 'short',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </Text>
+                </View>
+              ))}
+              
+              {/* Then show hardcoded logs */}
+              {hardcodedLogs.map((log) => (
+                <View key={log.id} style={styles.logEntryCard}>
+                  <View style={styles.logEntryHeader}>
+                    <View style={styles.logTypebadge}>
+                      <Text style={styles.logTypeBadgeText}>{log.logType}</Text>
+                    </View>
+                    <Text style={styles.logLanguageBadge}>{log.language}</Text>
+                  </View>
+                  
+                  <Text style={styles.logEntryTitle}>{log.title}</Text>
+                  <Text style={styles.logEntryDescription}>{log.description}</Text>
+                  
+                  {log.type === 'photo' && log.imageUri && (
+                    <View style={styles.photoContainer}>
+                      <Image 
+                        source={typeof log.imageUri === 'string' ? { uri: log.imageUri } : log.imageUri}
+                        style={styles.logImage}
+                        resizeMode="cover"
+                      />
+                      <Text style={styles.photoCaption}>{log.imageNote}</Text>
+                    </View>
+                  )}
+                  
+                  {log.type === 'photo' && log.imageNote && !log.imageUri && (
+                    <View style={styles.photoIndicator}>
+                      <Text style={styles.photoIndicatorText}>{log.imageNote}</Text>
+                    </View>
+                  )}
+                  
+                  <Text style={styles.logEntryTimestamp}>
+                    {new Date(log.timestamp).toLocaleString('en-IN', {
+                      year: 'numeric',
+                      month: 'short',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </Text>
+                </View>
+              ))}
+            </ScrollView>
 
             <Button
               title="Back to Options"
@@ -427,6 +634,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
+    justifyContent: 'space-between',
   },
   logTypeCard: {
     width: '48%',
@@ -439,6 +647,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+  },
+  viewLogsCard: {
+    width: '100%',
+    marginTop: 12,
+    flex: 1,
   },
   logTypeTitle: {
     fontSize: 16,
@@ -479,11 +692,21 @@ const styles = StyleSheet.create({
   voiceButtonActive: {
     backgroundColor: '#ef4444',
   },
+  voiceButtonTranscribing: {
+    backgroundColor: '#f59e0b',
+  },
   voiceButtonText: {
     color: '#ffffff',
     fontSize: 14,
     fontWeight: '600',
     marginTop: 8,
+    textAlign: 'center',
+  },
+  voiceButtonSubText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '400',
+    marginTop: 4,
     textAlign: 'center',
   },
   backButton: {
@@ -620,5 +843,118 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#9ca3af',
     marginTop: 4,
+  },
+  // New styles for View Logs section
+  logsList: {
+    flex: 1,
+    marginTop: 16,
+  },
+  logEntryCard: {
+    backgroundColor: '#f9fafb',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    flex: 1,
+  },
+  logEntryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  logLanguageBadge: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#6b7280',
+    backgroundColor: '#f3f4f6',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  logEntryTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  logEntryDescription: {
+    fontSize: 14,
+    color: '#374151',
+    lineHeight: 20,
+    marginBottom: 8,
+  },
+  photoIndicator: {
+    backgroundColor: '#dbeafe',
+    borderRadius: 8,
+    padding: 8,
+    marginBottom: 8,
+  },
+  photoIndicatorText: {
+    fontSize: 12,
+    color: '#1d4ed8',
+    fontStyle: 'italic',
+  },
+  photoContainer: {
+    marginVertical: 8,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#f3f4f6',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  logImage: {
+    width: '100%',
+    height: 150,
+    borderRadius: 8,
+    backgroundColor: '#f9fafb',
+  },
+  photoCaption: {
+    fontSize: 12,
+    color: '#1d4ed8',
+    fontStyle: 'italic',
+    padding: 10,
+    backgroundColor: '#dbeafe',
+    marginBottom: 4,
+  },
+  logEntryTimestamp: {
+    fontSize: 12,
+    color: '#9ca3af',
+    fontWeight: '500',
+    marginTop: 8,
+    paddingBottom: 4,
+  },
+  // Voice transcription styles
+  transcriptionContainer: {
+    marginTop: 20,
+    padding: 16,
+    backgroundColor: '#f0fdf4',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+  },
+  transcriptionLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#166534',
+    marginBottom: 8,
+  },
+  transcriptionText: {
+    fontSize: 16,
+    color: '#374151',
+    lineHeight: 24,
+    backgroundColor: '#ffffff',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+    fontStyle: 'italic',
+  },
+  transcriptionActions: {
+    flexDirection: 'row',
+    gap: 12,
   },
 });
