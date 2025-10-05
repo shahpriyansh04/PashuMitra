@@ -1,21 +1,36 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Dimensions, Modal } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
 import { Card } from '@/components/Card';
 import { mockAnimals, mockSensorReadings, mockAlerts, mockVisitorLogs, mockDailyTasks, mockWeatherData } from '@/data/mockData';
-import { TriangleAlert as AlertTriangle, ThermometerSun, Droplets, CloudRain, Activity, CircleCheck as CheckCircle2, Circle } from 'lucide-react-native';
+import { TriangleAlert as AlertTriangle, ThermometerSun, Droplets, CloudRain, Activity, CircleCheck as CheckCircle2, Circle, X } from 'lucide-react-native';
 
 const { width } = Dimensions.get('window');
 
 export default function DashboardScreen() {
   const { user, farmDetails } = useAuth();
   const [selectedAnimalId, setSelectedAnimalId] = useState<string | null>(null);
+  const [showWeatherCharts, setShowWeatherCharts] = useState(false);
+  const [tasks, setTasks] = useState(mockDailyTasks);
 
   const totalAnimals = farmDetails?.poultryFlockSize || farmDetails?.pigHerdSize || 0;
   const unreadAlerts = mockAlerts.filter((a) => !a.isRead);
-  const todayTasks = mockDailyTasks;
-  const completedTasks = todayTasks.filter((t) => t.isCompleted).length;
+  const completedTasks = tasks.filter((t) => t.isCompleted).length;
   const latestWeather = mockWeatherData[mockWeatherData.length - 1];
+
+  const toggleTaskCompletion = (taskId: string) => {
+    setTasks(prevTasks => 
+      prevTasks.map(task => 
+        task.id === taskId 
+          ? { 
+              ...task, 
+              isCompleted: !task.isCompleted,
+              completedAt: !task.isCompleted ? new Date().toISOString() : undefined
+            }
+          : task
+      )
+    );
+  };
 
   const getHealthStatusColor = (reading: typeof mockSensorReadings[0]) => {
     if (reading.bodyTemperature > 42 || reading.bodyTemperature < 38) return '#ef4444';
@@ -60,26 +75,28 @@ export default function DashboardScreen() {
         </View>
       </Card>
 
-      <Card style={styles.weatherCard}>
-        <Text style={styles.sectionTitle}>Weather Conditions</Text>
-        <View style={styles.weatherGrid}>
-          <View style={styles.weatherItem}>
-            <ThermometerSun size={32} color="#f59e0b" />
-            <Text style={styles.weatherValue}>{latestWeather.temperature}°C</Text>
-            <Text style={styles.weatherLabel}>Temperature</Text>
+      <TouchableOpacity onPress={() => setShowWeatherCharts(true)}>
+        <Card style={styles.weatherCard}>
+          <Text style={styles.sectionTitle}>Weather Conditions</Text>
+          <View style={styles.weatherGrid}>
+            <View style={styles.weatherItem}>
+              <ThermometerSun size={32} color="#f59e0b" />
+              <Text style={styles.weatherValue}>{latestWeather.temperature}°C</Text>
+              <Text style={styles.weatherLabel}>Temperature</Text>
+            </View>
+            <View style={styles.weatherItem}>
+              <Droplets size={32} color="#3b82f6" />
+              <Text style={styles.weatherValue}>{latestWeather.humidity}%</Text>
+              <Text style={styles.weatherLabel}>Humidity</Text>
+            </View>
+            <View style={styles.weatherItem}>
+              <CloudRain size={32} color="#06b6d4" />
+              <Text style={styles.weatherValue}>{latestWeather.rainfall}mm</Text>
+              <Text style={styles.weatherLabel}>Rainfall</Text>
+            </View>
           </View>
-          <View style={styles.weatherItem}>
-            <Droplets size={32} color="#3b82f6" />
-            <Text style={styles.weatherValue}>{latestWeather.humidity}%</Text>
-            <Text style={styles.weatherLabel}>Humidity</Text>
-          </View>
-          <View style={styles.weatherItem}>
-            <CloudRain size={32} color="#06b6d4" />
-            <Text style={styles.weatherValue}>{latestWeather.rainfall}mm</Text>
-            <Text style={styles.weatherLabel}>Rainfall</Text>
-          </View>
-        </View>
-      </Card>
+        </Card>
+      </TouchableOpacity>
 
       {unreadAlerts.length > 0 && (
         <Card style={styles.alertsCard}>
@@ -209,12 +226,16 @@ export default function DashboardScreen() {
         <View style={styles.tasksHeader}>
           <Text style={styles.sectionTitle}>Tasks for Today</Text>
           <Text style={styles.tasksProgress}>
-            {completedTasks}/{todayTasks.length}
+            {completedTasks}/{tasks.length}
           </Text>
         </View>
 
-        {todayTasks.map((task) => (
-          <TouchableOpacity key={task.id} style={styles.taskItem}>
+        {tasks.map((task) => (
+          <TouchableOpacity 
+            key={task.id} 
+            style={styles.taskItem}
+            onPress={() => toggleTaskCompletion(task.id)}
+          >
             {task.isCompleted ? (
               <CheckCircle2 size={24} color="#10b981" />
             ) : (
@@ -245,6 +266,166 @@ export default function DashboardScreen() {
           </Text>
         </View>
       </Card>
+
+      {/* Weather Charts Modal */}
+      <Modal
+        visible={showWeatherCharts}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowWeatherCharts(false)}
+      >
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Weather Details</Text>
+            <TouchableOpacity 
+              style={styles.modalCloseButton}
+              onPress={() => setShowWeatherCharts(false)}
+            >
+              <X size={24} color="#666" />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView style={styles.modalContent}>
+            {/* Temperature Line Chart */}
+            <View style={styles.chartSection}>
+              <View style={styles.chartHeader}>
+                <ThermometerSun size={24} color="#f59e0b" />
+                <Text style={styles.chartTitle}>Temperature</Text>
+              </View>
+              <View style={styles.tempWeatherContainer}>
+                {/* Current Temperature Display */}
+                <View style={styles.currentTempDisplay}>
+                  <Text style={styles.currentTemp}>25°</Text>
+                  <Text style={styles.tempUnit}>C | °F</Text>
+                  <View style={styles.weatherDetails}>
+                    <Text style={styles.weatherDetailText}>Precipitation: 0%</Text>
+                    <Text style={styles.weatherDetailText}>Humidity: 90%</Text>
+                    <Text style={styles.weatherDetailText}>Wind: 5 km/h</Text>
+                  </View>
+                </View>
+
+                {/* Tab Selection */}
+                <View style={styles.tempTabs}>
+                  <View style={[styles.tempTab, styles.activeTab]}>
+                    <Text style={[styles.tempTabText, styles.activeTabText]}>Temperature</Text>
+                  </View>
+                </View>
+
+                {/* Smooth Line Chart */}
+                <View style={styles.smoothLineChart}>
+                  {/* Temperature values above the line */}
+                  <View style={styles.tempValuesRow}>
+                    {[25, 26, 28, 29, 28, 27, 26, 25].map((temp, index) => (
+                      <Text key={index} style={styles.tempValueLabel}>{temp}</Text>
+                    ))}
+                  </View>
+                  
+                  {/* Smooth curve simulation with filled area */}
+                  <View style={styles.tempCurveContainer}>
+                    <View style={styles.tempCurve} />
+                    <View style={styles.tempFilledArea} />
+                  </View>
+                  
+                  {/* Time labels */}
+                  <View style={styles.timeLabelsRow}>
+                    {['6 am', '9 am', '12 pm', '3 pm', '6 pm', '9 pm', '12 am', '3 am'].map((time, index) => (
+                      <Text key={index} style={styles.timeLabel}>{time}</Text>
+                    ))}
+                  </View>
+                </View>
+
+                {/* Weekly Forecast */}
+                <ScrollView 
+                  horizontal 
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.weeklyForecastScroll}
+                  contentContainerStyle={styles.weeklyForecast}
+                >
+                  {[
+                    { day: 'Sun', icon: '🌧️', high: 29, low: 24 },
+                    { day: 'Mon', icon: '🌧️', high: 29, low: 24 },
+                    { day: 'Tue', icon: '🌧️', high: 29, low: 24 },
+                    { day: 'Wed', icon: '☀️', high: 29, low: 24 },
+                    { day: 'Thu', icon: '☀️', high: 30, low: 25 },
+                    { day: 'Fri', icon: '☀️', high: 31, low: 24 },
+                    { day: 'Sat', icon: '⛅', high: 31, low: 24 },
+                    { day: 'Sun', icon: '☀️', high: 31, low: 24 }
+                  ].map((forecast, index) => (
+                    <View key={index} style={styles.forecastDay}>
+                      <Text style={styles.forecastDayName}>{forecast.day}</Text>
+                      <Text style={styles.forecastIcon}>{forecast.icon}</Text>
+                      <Text style={styles.forecastTemp}>{forecast.high}° <Text style={styles.forecastLowTemp}>{forecast.low}°</Text></Text>
+                    </View>
+                  ))}
+                </ScrollView>
+              </View>
+            </View>
+
+            {/* Humidity Area Chart */}
+            <View style={styles.chartSection}>
+              <View style={styles.chartHeader}>
+                <Droplets size={24} color="#3b82f6" />
+                <Text style={styles.chartTitle}>Humidity Levels (14 Days)</Text>
+              </View>
+              <View style={styles.areaChartContainer}>
+                <View style={styles.areaChart}>
+                  {/* Hardcoded humidity data with natural variations */}
+                  {[65, 72, 68, 80, 75, 60, 55, 70, 85, 90, 78, 65, 72, 80].map((humidity, index) => (
+                    <View key={index} style={styles.areaChartBar}>
+                      <View 
+                        style={[
+                          styles.humidityArea,
+                          { 
+                            height: humidity * 1.2, // Scale humidity to fit chart
+                            backgroundColor: `rgba(59, 130, 246, ${humidity / 100})`
+                          }
+                        ]} 
+                      />
+                      <Text style={styles.areaChartValue}>{humidity}%</Text>
+                    </View>
+                  ))}
+                </View>
+                <View style={styles.chartLabelsRow}>
+                  {['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14'].map((day, index) => (
+                    <Text key={index} style={styles.chartAxisLabel}>{index % 2 === 0 ? day : ''}</Text>
+                  ))}
+                </View>
+              </View>
+            </View>
+
+            {/* Rainfall Column Chart */}
+            <View style={styles.chartSection}>
+              <View style={styles.chartHeader}>
+                <CloudRain size={24} color="#06b6d4" />
+                <Text style={styles.chartTitle}>Rainfall Distribution (14 Days)</Text>
+              </View>
+              <View style={styles.columnChartContainer}>
+                <View style={styles.columnChart}>
+                  {/* Hardcoded rainfall data with realistic patterns */}
+                  {[0, 5, 12, 25, 18, 2, 0, 8, 35, 42, 28, 10, 3, 15].map((rainfall, index) => (
+                    <View key={index} style={styles.columnChartBar}>
+                      <View 
+                        style={[
+                          styles.rainfallBar,
+                          { 
+                            height: Math.max(rainfall * 2.5, 8),
+                            backgroundColor: rainfall > 30 ? '#0891b2' : rainfall > 15 ? '#06b6d4' : rainfall > 5 ? '#67e8f9' : '#e0f7fa'
+                          }
+                        ]} 
+                      />
+                      <Text style={styles.columnChartValue}>{rainfall}</Text>
+                      <Text style={styles.columnChartLabel}>
+                        {index + 1}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={styles.chartSubtitle}>Daily Rainfall (mm) - October 2025</Text>
+              </View>
+            </View>
+          </ScrollView>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -535,5 +716,306 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#1e40af',
     lineHeight: 18,
+  },
+  // Weather Modal Styles
+  modalContainer: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e5e7eb',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#111827',
+  },
+  modalCloseButton: {
+    padding: 8,
+    borderRadius: 20,
+    backgroundColor: '#f3f4f6',
+  },
+  modalContent: {
+    flex: 1,
+    padding: 20,
+  },
+  chartSection: {
+    marginBottom: 32,
+  },
+  chartHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  chartTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginLeft: 8,
+  },
+  chartContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'flex-end',
+    height: 150,
+    backgroundColor: '#f9fafb',
+    borderRadius: 12,
+    padding: 16,
+  },
+  chartBar: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  tempBar: {
+    width: 24,
+    backgroundColor: '#f59e0b',
+    borderRadius: 4,
+    marginBottom: 8,
+  },
+  humidityBar: {
+    width: 24,
+    backgroundColor: '#3b82f6',
+    borderRadius: 4,
+    marginBottom: 8,
+  },
+  chartLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: 4,
+  },
+  chartDate: {
+    fontSize: 10,
+    color: '#6b7280',
+  },
+  chartLabelsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 12,
+  },
+  chartAxisLabel: {
+    fontSize: 10,
+    color: '#6b7280',
+    textAlign: 'center',
+  },
+  // Area Chart Styles
+  areaChartContainer: {
+    height: 200,
+    backgroundColor: '#f0f9ff',
+    borderRadius: 12,
+    padding: 16,
+    marginVertical: 8,
+  },
+  areaChart: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    height: 140,
+  },
+  areaChartBar: {
+    alignItems: 'center',
+    flex: 1,
+    marginHorizontal: 1,
+  },
+  humidityArea: {
+    width: '100%',
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
+    minHeight: 5,
+  },
+  areaChartValue: {
+    fontSize: 8,
+    color: '#1e40af',
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  // Column Chart Styles
+  columnChartContainer: {
+    backgroundColor: '#f0fdfa',
+    borderRadius: 12,
+    padding: 16,
+    marginVertical: 8,
+  },
+  columnChart: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    height: 140,
+    marginBottom: 8,
+    paddingHorizontal: 4,
+  },
+  columnChartBar: {
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    width: 18,
+    marginHorizontal: 2,
+  },
+  rainfallBar: {
+    width: 16,
+    borderRadius: 3,
+    marginBottom: 6,
+    minHeight: 8,
+  },
+  columnChartValue: {
+    fontSize: 9,
+    color: '#0891b2',
+    fontWeight: '600',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  columnChartLabel: {
+    fontSize: 8,
+    color: '#6b7280',
+    textAlign: 'center',
+  },
+  chartSubtitle: {
+    fontSize: 12,
+    color: '#6b7280',
+    textAlign: 'center',
+    fontStyle: 'italic',
+  },
+  // Weather-style Temperature Chart
+  tempWeatherContainer: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    padding: 16,
+    marginVertical: 8,
+  },
+  currentTempDisplay: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
+  currentTemp: {
+    fontSize: 48,
+    fontWeight: '300',
+    color: '#111827',
+    marginRight: 8,
+  },
+  tempUnit: {
+    fontSize: 14,
+    color: '#6b7280',
+    marginTop: 8,
+  },
+  weatherDetails: {
+    marginLeft: 16,
+    flex: 1,
+  },
+  weatherDetailText: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginBottom: 2,
+  },
+  tempTabs: {
+    flexDirection: 'row',
+    backgroundColor: '#e5e7eb',
+    borderRadius: 8,
+    padding: 4,
+    marginBottom: 16,
+    alignSelf: 'flex-start',
+  },
+  tempTab: {
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+    borderRadius: 6,
+    alignItems: 'center',
+  },
+  activeTab: {
+    backgroundColor: '#f59e0b',
+  },
+  tempTabText: {
+    fontSize: 12,
+    color: '#6b7280',
+    fontWeight: '500',
+  },
+  activeTabText: {
+    color: '#fff',
+  },
+  smoothLineChart: {
+    height: 120,
+    marginBottom: 16,
+    position: 'relative',
+  },
+  tempValuesRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  tempValueLabel: {
+    fontSize: 12,
+    color: '#374151',
+    fontWeight: '500',
+  },
+  tempCurveContainer: {
+    height: 60,
+    position: 'relative',
+    marginVertical: 8,
+  },
+  tempCurve: {
+    position: 'absolute',
+    top: 20,
+    left: 0,
+    right: 0,
+    height: 3,
+    backgroundColor: '#f59e0b',
+    borderRadius: 2,
+    transform: [{ scaleY: 2 }],
+  },
+  tempFilledArea: {
+    position: 'absolute',
+    top: 23,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    borderRadius: 2,
+  },
+  timeLabelsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  timeLabel: {
+    fontSize: 10,
+    color: '#6b7280',
+  },
+  weeklyForecastScroll: {
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+  },
+  weeklyForecast: {
+    flexDirection: 'row',
+    paddingHorizontal: 8,
+  },
+  forecastDay: {
+    alignItems: 'center',
+    marginHorizontal: 12,
+    minWidth: 50,
+  },
+  forecastDayName: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginBottom: 4,
+  },
+  forecastIcon: {
+    fontSize: 16,
+    marginBottom: 4,
+  },
+  forecastTemp: {
+    fontSize: 12,
+    color: '#111827',
+    fontWeight: '500',
+  },
+  forecastLowTemp: {
+    fontSize: 12,
+    color: '#6b7280',
+    fontWeight: '400',
   },
 });
