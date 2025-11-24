@@ -1,0 +1,390 @@
+openapi: 3.0.3
+info:
+  title: SIH-app-pig Backend API
+  version: 1.0.0
+  description: API documentation for the SIH-app-pig backend (farmer onboarding, auth, blog, dummyuser)
+servers:
+  - url: http://localhost:3000
+paths:
+  /health-check:
+    get:
+      summary: Server health check
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                example: "Server Health: OK"
+
+  /farmer/register:
+    post:
+      summary: Register a farmer (onboarding) — requires aadhar file and password
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                aadhar:
+                  type: string
+                  format: binary
+                password:
+                  type: string
+                farm_profile:
+                  type: string
+                  description: JSON string for farm_profile (optional)
+              required:
+                - aadhar
+                - password
+      responses:
+        '200':
+          description: Register success (returns token + farmer info)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSuccess'
+
+  /farmer/login:
+    post:
+      summary: Farmer login — accepts JSON or form-data (phone + password)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                password:
+                  type: string
+              required:
+                - phone
+                - password
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                password:
+                  type: string
+              required:
+                - phone
+                - password
+      responses:
+        '200':
+          description: Login success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSuccess'
+
+  /farmer/get-id-by-phone:
+    post:
+      summary: Get farmer _id by phone (protected)
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+              required:
+                - phone
+      responses:
+        '200':
+          description: Found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+
+  /farmer/onboard/upload-aadhar:
+    post:
+      summary: Upload Aadhaar and extract fields
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                aadhar:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Extracted aadhaar fields
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  aadhaar_number:
+                    type: string
+                  phone:
+                    type: string
+                  name:
+                    type: string
+                  district:
+                    type: string
+                  state:
+                    type: string
+                  pincode:
+                    type: string
+
+  /farmer/does-phone-exist:
+    post:
+      summary: Check if phone exists (protected)
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+              required:
+                - phone
+      responses:
+        '200':
+          description: boolean
+          content:
+            application/json:
+              schema:
+                type: boolean
+
+  /farmer/get-by-id/{id}:
+    get:
+      summary: Get farmer by _id (protected)
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Farmer doc
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /farmer/get-all:
+    get:
+      summary: Get all farmers (protected)
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: List of farmers
+
+  /farmer/update-by-id/{id}:
+    post:
+      summary: Update farmer by id (protected)
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Updated doc
+
+  /farmer/delete-by-id/{id}:
+    delete:
+      summary: Delete farmer by id (protected)
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Deleted
+
+  /blog/create:
+    post:
+      summary: Create a blog (protected)
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Created
+
+  /blog/get-by-id/{id}:
+    get:
+      summary: Get blog by id (protected)
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Blog
+
+  /blog/get-all:
+    get:
+      summary: List blogs (protected)
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: List
+
+  /blog/delete-by-id/{id}:
+    delete:
+      summary: Delete blog (protected)
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Deleted
+
+  /blog/update-by-id/{id}:
+    post:
+      summary: Update blog (protected)
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+
+  /dummyuser/register:
+    post:
+      summary: Register dummy user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Registered
+
+  /dummyuser/login:
+    post:
+      summary: Login dummy user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Logged in
+
+  /dummyuser/does-email-exists:
+    post:
+      summary: Check email exists (protected)
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+  /dummyuser/get-by-id/{id}:
+    get:
+      summary: Get dummy user by id (protected)
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: token
+  schemas:
+    AuthSuccess:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            token:
+              type: string
+            id:
+              type: string
+            name:
+              type: string
+            role:
+              type: string
+      example:
+        success: true
+        data:
+          token: "<jwt>"
+          id: "<farmer_id>"
+          name: "ABC"
+          role: "farmer"
