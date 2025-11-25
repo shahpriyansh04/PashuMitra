@@ -1,0 +1,29 @@
+const express = require('express');
+const router = express.Router();
+const AuthHelper = require('../helper/JWTAuthHelper');
+const TryCatch = require('../helper/TryCatch');
+const activityController = require('../controllers/activityController');
+const upload = require('../helper/multerConfig');
+
+// Create activity log (protected)
+router.post('/create', upload.none(), AuthHelper.verifyToken, new TryCatch(activityController.createLog).tryCatchGlobe());
+
+// Create activity from handwritten/printed note image (protected)
+router.post('/create-from-note', upload.single('note'), AuthHelper.verifyToken, new TryCatch(activityController.createFromNote).tryCatchGlobe());
+
+// Get activity by id (protected)
+router.get('/get-by-id/:id', AuthHelper.verifyToken, new TryCatch(activityController.getById).tryCatchGlobe());
+
+// Get activities for a farmer (protected)
+router.get('/get-by-farmer/:farmer_id', AuthHelper.verifyToken, new TryCatch(activityController.getByFarmerId).tryCatchGlobe());
+
+// Get all logs (protected)
+router.get('/get-all', AuthHelper.verifyToken, new TryCatch(activityController.getAllLogs).tryCatchGlobe());
+
+// Update activity (protected)
+router.post('/update-by-id/:id', upload.none(), AuthHelper.verifyToken, new TryCatch(activityController.updateById).tryCatchGlobe());
+
+// Delete activity (protected)
+router.delete('/delete-by-id/:id', AuthHelper.verifyToken, new TryCatch(activityController.deleteById).tryCatchGlobe());
+
+module.exports = router;

@@ -237,6 +237,151 @@ paths:
         '200':
           description: Deleted
 
+  /activity/create:
+    post:
+      summary: Create an activity log (protected) — AI scoring is applied server-side
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ActivityCreateRequest'
+      responses:
+        '200':
+          description: Created activity log
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityLog'
+
+  /activity/create-from-note:
+    post:
+      summary: Create an activity log from a handwritten/printed note image (protected)
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+                  format: binary
+                activity_type:
+                  type: string
+                  description: optional hint for the activity type
+            required:
+              - note
+      responses:
+        '200':
+          description: Created activity log (from note)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityLog'
+
+  /activity/get-by-id/{id}:
+    get:
+      summary: Get activity by id (protected)
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Activity log
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityLog'
+
+  /activity/get-by-farmer/{farmer_id}:
+    get:
+      summary: Get activities for a farmer (protected). Use 'me' to fetch current user's logs.
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: farmer_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Array of ActivityLog
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActivityLog'
+
+  /activity/get-all:
+    get:
+      summary: Get all activity logs (protected)
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: List of activity logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActivityLog'
+
+  /activity/update-by-id/{id}:
+    post:
+      summary: Update activity by id (protected)
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Updated activity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActivityLog'
+
+  /activity/delete-by-id/{id}:
+    delete:
+      summary: Delete activity by id (protected)
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Deleted
+
   /blog/create:
     post:
       summary: Create a blog (protected)
@@ -388,3 +533,57 @@ components:
           id: "<farmer_id>"
           name: "ABC"
           role: "farmer"
+    ActivityCreateRequest:
+      type: object
+      properties:
+        activity_type:
+          type: string
+          description: one of cleaning, feed_check, water_check, visitor_entry, footbath_change, waste_disposal, vaccination, disease_report, temperature_check, general_note
+        value:
+          type: string
+        meta:
+          type: object
+          properties:
+            location:
+              type: string
+            quantity:
+              type: number
+      required:
+        - activity_type
+        - value
+
+    ActivityLog:
+      type: object
+      properties:
+        _id:
+          type: string
+        farmer_id:
+          type: string
+        activity_type:
+          type: string
+        value:
+          type: string
+        impact_score:
+          type: number
+          minimum: 0
+          maximum: 5
+        weight:
+          type: number
+          minimum: 1
+          maximum: 3
+        description:
+          type: string
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        timestamp:
+          type: string
+          format: date-time
+        meta:
+          type: object
+          properties:
+            location:
+              type: string
+            quantity:
+              type: number
