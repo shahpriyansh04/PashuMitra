@@ -503,6 +503,35 @@ paths:
           schema:
             type: string
 
+    /vapi/therapy-call:
+      post:
+        summary: Start a therapy call via VAPI (public)
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  phoneNumber:
+                    type: string
+                  name:
+                    type: string
+                required:
+                  - phoneNumber
+        responses:
+          '200':
+            description: VAPI call initiated
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    success:
+                      type: boolean
+                    data:
+                      type: object
+
 components:
   securitySchemes:
     cookieAuth:
