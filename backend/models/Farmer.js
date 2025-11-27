@@ -1,99 +1,168 @@
-const { ObjectId } = require('mongodb');
+const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-const farmersCollection = require('../db').db().collection('farmer');
 
-let Farmer = function (data) {
-  this.data = data;
-  this.errors = [];
+const FarmProfileSchema = new mongoose.Schema({
+  farm_type: { type: String },
+  animal_count: { type: Number },
+  farm_size_acres: { type: Number, default: 0 },
+  land_type: { type: String, default: 'owned' },
+  primary_income: { type: String },
+  goal: { type: String }
+}, { _id: false });
+
+const InfrastructureSchema = new mongoose.Schema({
+  has_shed: { type: Boolean, default: false },
+  shed_type: { type: String },
+  has_water_connection: { type: Boolean, default: false },
+  water_source: { type: String },
+  has_electricity: { type: Boolean, default: false },
+  has_solar: { type: Boolean, default: false },
+  has_cctv: { type: Boolean, default: false },
+  has_iot_sensors: { type: Boolean, default: false },
+  waste_management: { type: String }
+}, { _id: false });
+
+const BiosecuritySchema = new mongoose.Schema({
+  footbath: { type: Boolean, default: false },
+  visitor_control: { type: Boolean, default: false },
+  cleaning_frequency: { type: String },
+  distance_from_main_road: { type: String },
+  distance_from_nearest_farm: { type: String }
+}, { _id: false });
+
+const FinancialProfileSchema = new mongoose.Schema({
+  annual_income: { type: Number, default: 0 },
+  has_loan: { type: Boolean, default: false },
+  has_insurance: { type: Boolean, default: false }
+}, { _id: false });
+
+const HealthStatusSchema = new mongoose.Schema({
+  recent_disease_outbreak: { type: Boolean, default: false },
+  vaccinations_up_to_date: { type: Boolean, default: false }
+}, { _id: false });
+
+const PreferencesSchema = new mongoose.Schema({
+  preferred_language: { type: String, default: 'marathi' },
+  experience_level: { type: String, default: 'beginner' },
+  region_type: { type: String, default: 'rural' }
+}, { _id: false });
+
+const FarmerSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  password: { type: String },
+  phone: { type: String, required: true, unique: true, index: true },
+  district: { type: String },
+  state: { type: String },
+  aadhar: { type: String },
+  pincode: { type: String },
+  farm_profile: { type: FarmProfileSchema, default: {} },
+  infrastructure: { type: InfrastructureSchema, default: {} },
+  biosecurity: { type: BiosecuritySchema, default: {} },
+  financial_profile: { type: FinancialProfileSchema, default: {} },
+  health_status: { type: HealthStatusSchema, default: {} },
+  preferences: { type: PreferencesSchema, default: {} },
+  role: { type: String, default: 'farmer' },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date }
+}, { collection: 'farmer' });
+
+// Pre-save hook to hash password if modified
+FarmerSchema.pre('save', async function (next) {
+  if (!this.isModified('password')) return next();
+  try {
+    const salt = await bcrypt.genSalt(10);
+    this.password = await bcrypt.hash(this.password, salt);
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Instance method to compare password
+FarmerSchema.methods.comparePassword = async function (candidate) {
+  if (!this.password) return false;
+  return bcrypt.compare(candidate, this.password);
 };
 
-Farmer.prototype.cleanUp = function () {
-  this.data = {
-    name: this.data.name || '',
-    // password will be provided/hashed in controller; keep field to store hashed password
-    password: this.data.password || '',
-    phone: this.data.phone,
-  district: this.data.district,
-  state: this.data.state,
-  aadhar: this.data.aadhar || '',
-  pincode: this.data.pincode || '',
-    farm_profile: {
-      farm_type: this.data.farm_profile?.farm_type,
-      animal_count: this.data.farm_profile?.animal_count,
-      farm_size_acres: this.data.farm_profile?.farm_size_acres || 0,
-      land_type: this.data.farm_profile?.land_type || 'owned',
-      primary_income: this.data.farm_profile?.primary_income || '',
-      goal: this.data.farm_profile?.goal || ''
-    },
-    infrastructure: {
-      has_shed: this.data.infrastructure?.has_shed || false,
-      shed_type: this.data.infrastructure?.shed_type || '',
-      has_water_connection: this.data.infrastructure?.has_water_connection || false,
-      water_source: this.data.infrastructure?.water_source || '',
-      has_electricity: this.data.infrastructure?.has_electricity || false,
-      has_solar: this.data.infrastructure?.has_solar || false,
-      has_cctv: this.data.infrastructure?.has_cctv || false,
-      has_iot_sensors: this.data.infrastructure?.has_iot_sensors || false,
-      waste_management: this.data.infrastructure?.waste_management || ''
-    },
-    biosecurity: {
-      footbath: this.data.biosecurity?.footbath || false,
-      visitor_control: this.data.biosecurity?.visitor_control || false,
-      cleaning_frequency: this.data.biosecurity?.cleaning_frequency || '',
-      distance_from_main_road: this.data.biosecurity?.distance_from_main_road || '',
-      distance_from_nearest_farm: this.data.biosecurity?.distance_from_nearest_farm || ''
-    },
-    financial_profile: {
-      annual_income: this.data.financial_profile?.annual_income || 0,
-      has_loan: this.data.financial_profile?.has_loan || false,
-      has_insurance: this.data.financial_profile?.has_insurance || false
-    },
-    health_status: {
-      recent_disease_outbreak: this.data.health_status?.recent_disease_outbreak || false,
-      vaccinations_up_to_date: this.data.health_status?.vaccinations_up_to_date || false
-    },
-    preferences: {
-      preferred_language: this.data.preferences?.preferred_language || 'marathi',
-      experience_level: this.data.preferences?.experience_level || 'beginner',
-      region_type: this.data.preferences?.region_type || 'rural'
-    },
-    role: 'farmer',
-    createdAt: new Date()
-  };
-};
+const FarmerModel = mongoose.models.Farmer || mongoose.model('Farmer', FarmerSchema);
 
-// find farmer by phone
-Farmer.prototype.findByPhone = async function (phone) {
-  return await farmersCollection.findOne({ phone });
-};
+// Compatibility wrapper to preserve previous API
+class Farmer {
+  constructor(data) {
+    this.data = data || {};
+    this.errors = [];
+  }
 
-Farmer.prototype.doesPhoneExist = async function (phone) {
-  const doc = await farmersCollection.findOne({ phone });
-  return !!doc;
-};
+  // mimic previous cleanUp behavior — build a normalized object
+  cleanUp() {
+    this.data = {
+      name: this.data.name || '',
+      password: this.data.password || '',
+      phone: this.data.phone,
+      district: this.data.district,
+      state: this.data.state,
+      aadhar: this.data.aadhar || '',
+      pincode: this.data.pincode || '',
+      farm_profile: this.data.farm_profile || {},
+      infrastructure: this.data.infrastructure || {},
+      biosecurity: this.data.biosecurity || {},
+      financial_profile: this.data.financial_profile || {},
+      health_status: this.data.health_status || {},
+      preferences: this.data.preferences || {},
+      role: this.data.role || 'farmer'
+    };
+  }
 
-Farmer.prototype.getById = async function (id) {
-  return await farmersCollection.findOne({ _id: new ObjectId(id) });
-};
+  // find farmer by phone
+  async findByPhone(phone) {
+    return FarmerModel.findOne({ phone }).lean();
+  }
 
-Farmer.prototype.updateById = async function (id, data) {
-  const update = {
-    $set: {
-      ...data,
-      updatedAt: new Date()
+  async doesPhoneExist(phone) {
+    const doc = await FarmerModel.findOne({ phone }).lean();
+    return !!doc;
+  }
+
+  async getById(id) {
+    if (!id) return null;
+    try {
+      return FarmerModel.findById(id).lean();
+    } catch (err) {
+      return null;
     }
-  };
-  const result = await farmersCollection.findOneAndUpdate({ _id: new ObjectId(id) }, update, { returnDocument: 'after' });
-  return result;
-};
+  }
 
-Farmer.prototype.getAllFarmers = async function () {
-  return await farmersCollection.find({}).toArray();
-};
+  async updateById(id, data) {
+    const update = { ...data, updatedAt: new Date() };
+    const result = await FarmerModel.findByIdAndUpdate(id, update, { new: true }).lean();
+    return result;
+  }
 
-Farmer.prototype.deleteById = async function (id) {
-  await farmersCollection.deleteOne({ _id: new ObjectId(id) });
-  return true;
-};
+  async getAllFarmers() {
+    return FarmerModel.find({}).lean();
+  }
+
+  async deleteById(id) {
+    await FarmerModel.findByIdAndDelete(id);
+    return true;
+  }
+
+  // helper to create/save a new farmer (used in controllers)
+  async create() {
+    const instance = new FarmerModel(this.data);
+    const saved = await instance.save();
+    return saved.toObject();
+  }
+
+  // Static compatibility helpers so callers can use Farmer.findByPhone(...) directly
+  static async findByPhone(phone) {
+    return FarmerModel.findOne({ phone }).lean();
+  }
+
+  static async doesPhoneExist(phone) {
+    const doc = await FarmerModel.findOne({ phone }).lean();
+    return !!doc;
+  }
+}
 
 module.exports = Farmer;

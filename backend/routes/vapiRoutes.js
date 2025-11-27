@@ -13,4 +13,13 @@ router.post('/call', upload.none(), new TryCatch(vapiController.callAgent).tryCa
 // Start a therapy call via VAPI
 router.post('/therapy-call', upload.none(), new TryCatch(vapiController.startTherapyCall).tryCatchGlobe());
 
+// Lookup a user by phone (public)
+router.post('/lookup-by-phone', upload.none(), new TryCatch(vapiController.getUserByPhone).tryCatchGlobe());
+
+// Create a log synchronously during a call (minimal input)
+router.post('/create-log', upload.none(), new TryCatch(vapiController.createLogRealtime).tryCatchGlobe());
+
+// Get weather and news by pincode
+router.post('/weather-news', upload.none(), new TryCatch(vapiController.getWeatherAndNews).tryCatchGlobe());
+
 module.exports = router;

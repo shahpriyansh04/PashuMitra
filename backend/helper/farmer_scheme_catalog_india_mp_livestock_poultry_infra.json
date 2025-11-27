@@ -1,0 +1,1852 @@
+[
+  {
+    "id": 1,
+    "scheme_name": "National Livestock Mission - Entrepreneurship in Poultry, Sheep, Goat and Piggery",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Supports farmers and rural entrepreneurs who want to start or expand commercial units in poultry, goat, sheep or piggery. Best suited for farmers with some land, interest in scaling up livestock numbers, and readiness to take a bank loan for sheds, housing, equipment and breeding stock.",
+    "benefits": "Capital subsidy (often up to ~50% of project cost within notified limits) for building sheds, buying animals, equipment and feed/fodder units.",
+    "eligibility_signals": {
+      "farm_types": [
+        "poultry",
+        "pig",
+        "goat",
+        "sheep",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 20,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "shed",
+        "water",
+        "electricity"
+      ]
+    },
+    "official_link": "https://dahd.gov.in/schemes/programmes/national_livestock_mission"
+  },
+  {
+    "id": 2,
+    "scheme_name": "National Livestock Mission - Rural Poultry Entrepreneurship",
+    "category": "poultry",
+    "level": "central",
+    "state": null,
+    "description": "Designed for small and medium farmers who want to set up low-input, rural backyard poultry units or small commercial layer/broiler farms. Ideal for farmers with basic shed space who want regular cash flow from eggs or meat.",
+    "benefits": "Subsidy on cost of parent farms, hatcheries, mother units, chicks and small sheds for rural poultry units.",
+    "eligibility_signals": {
+      "farm_types": [
+        "poultry",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.25,
+      "max_farm_size_acres": 5,
+      "min_animal_count": 50,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "shed",
+        "water"
+      ]
+    },
+    "official_link": "https://nlm.udyamimitra.in/Home/SchemePage"
+  },
+  {
+    "id": 3,
+    "scheme_name": "National Livestock Mission - Piggery Entrepreneurship",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Targeted at farmers and FPOs who want to start or modernize piggery units for meat production. Suitable for farmers with reliable water, basic housing space and willingness to manage waste and odour properly.",
+    "benefits": "One-time capital subsidy for construction of pig sheds, purchase of breeding stock, equipment and waste management systems.",
+    "eligibility_signals": {
+      "farm_types": [
+        "pig"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.25,
+      "max_farm_size_acres": null,
+      "min_animal_count": 10,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "shed",
+        "water",
+        "waste_management"
+      ]
+    },
+    "official_link": "https://www.myscheme.gov.in/schemes/ppe"
+  },
+  {
+    "id": 4,
+    "scheme_name": "Rashtriya Gokul Mission",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Focuses on improving indigenous cattle and buffalo breeds through better breeding, semen stations and advanced reproductive technologies. Best matched to dairy farmers who maintain cows or buffaloes and want to improve milk yield and genetics.",
+    "benefits": "Support for breed improvement infrastructure, AI services, semen and embryo transfer; indirect benefit to individual dairy farmers through better services and incentives.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 2,
+      "income_level": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "water",
+        "electricity"
+      ]
+    },
+    "official_link": "https://dahd.gov.in/schemes-programmes"
+  },
+  {
+    "id": 5,
+    "scheme_name": "Animal Husbandry Infrastructure Development Fund (AHIDF) - Dairy and Meat Processing",
+    "category": "infrastructure",
+    "level": "central",
+    "state": null,
+    "description": "Supports larger farmers, FPOs and companies who want to set up dairy, meat or poultry processing units, cold chain and value addition facilities. Best suited to progressive farmers or groups planning to move from raw milk/meat to processed products like paneer, ghee, packed meat or eggs.",
+    "benefits": "Interest subvention and credit guarantee support on term loans for processing plants, cold storage and value addition infrastructure.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "poultry",
+        "pig",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 1,
+      "max_farm_size_acres": null,
+      "min_animal_count": 20,
+      "income_level": [
+        "medium",
+        "high"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": false,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "cold_storage",
+        "processing_unit",
+        "electricity"
+      ]
+    },
+    "official_link": "https://dahd.gov.in/schemes-programmes"
+  },
+  {
+    "id": 6,
+    "scheme_name": "Animal Husbandry Infrastructure Development Fund (AHIDF) - Animal Feed Plant",
+    "category": "infrastructure",
+    "level": "central",
+    "state": null,
+    "description": "Supports establishment of balanced cattle, poultry or pig feed manufacturing units. Suited for farmers' collectives or entrepreneurs in regions where feed quality or availability is a constraint.",
+    "benefits": "Interest subvention and credit guarantee for setting up feed plants, silage units and related machinery.",
+    "eligibility_signals": {
+      "farm_types": [
+        "poultry",
+        "pig",
+        "dairy",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 1,
+      "max_farm_size_acres": null,
+      "min_animal_count": 50,
+      "income_level": [
+        "medium",
+        "high"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": false,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "processing_unit",
+        "electricity"
+      ]
+    },
+    "official_link": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2152464"
+  },
+  {
+    "id": 7,
+    "scheme_name": "National Programme for Dairy Development (NPDD)",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Helps strengthen dairy cooperatives, milk collection, chilling and processing infrastructure. Individual dairy farmers benefit when they supply milk to organized collection networks that are upgraded under this scheme.",
+    "benefits": "Support for bulk milk coolers, chilling plants, dairy plants and village-level milk collection infrastructure.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 2,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "cold_storage",
+        "electricity"
+      ]
+    },
+    "official_link": "https://dahd.gov.in/schemes-programmes"
+  },
+  {
+    "id": 8,
+    "scheme_name": "Livestock Health and Disease Control Programme (LH&DC)",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Supports vaccination, disease surveillance and control of major livestock diseases. Ideal to highlight for farmers who have faced recent disease outbreaks or have poor vaccination coverage.",
+    "benefits": "Free or subsidized vaccination campaigns, disease diagnosis, and strengthening of veterinary services.",
+    "eligibility_signals": {
+      "farm_types": [
+        "poultry",
+        "pig",
+        "dairy",
+        "goat",
+        "sheep",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": null,
+      "min_animal_count": 1,
+      "income_level": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": true,
+      "biosecurity_focus": true,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://dahd.gov.in/schemes-programmes"
+  },
+  {
+    "id": 9,
+    "scheme_name": "National Animal Disease Control Programme (NADCP)",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "A nationwide programme targeting major livestock diseases like FMD and Brucellosis through mass vaccination. Important for farmers with cattle, buffalo, sheep or goats who need systematic disease prevention.",
+    "benefits": "Free vaccination and ear-tagging of eligible animals under national disease control campaigns.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "goat",
+        "sheep",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": null,
+      "min_animal_count": 1,
+      "income_level": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": true,
+      "biosecurity_focus": true,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://dahd.gov.in/schemes-programmes"
+  },
+  {
+    "id": 10,
+    "scheme_name": "Central Livestock Insurance Scheme",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Provides insurance cover for cattle, buffalo, sheep, goat and other livestock to protect farmers against financial loss on death of animals. Best suited for farmers whose income depends heavily on a few high-value animals.",
+    "benefits": "Subsidized insurance premium for specified animals and claim payout in case of animal death as per policy.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "goat",
+        "sheep",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": null,
+      "min_animal_count": 1,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": true,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": true,
+      "biosecurity_focus": false,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://www.myscheme.gov.in"
+  },
+  {
+    "id": 11,
+    "scheme_name": "Kisan Credit Card (KCC) for Animal Husbandry and Fisheries",
+    "category": "farmer_welfare",
+    "level": "central",
+    "state": null,
+    "description": "Provides working capital through a flexible credit limit for small farmers engaged in dairy, poultry, piggery or fisheries. Ideal for farmers who frequently need money for feed, medicines and small repairs but do not want to take repeated short-term loans.",
+    "benefits": "Revolving credit facility with interest subvention and flexible repayment aligned with production cycles.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "poultry",
+        "pig",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": null,
+      "min_animal_count": 2,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "no",
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://dahd.gov.in/schemes-programmes"
+  },
+  {
+    "id": 12,
+    "scheme_name": "Pradhan Mantri Kisan Samman Nidhi (PM-KISAN)",
+    "category": "farmer_welfare",
+    "level": "central",
+    "state": null,
+    "description": "Income support for small and marginal farmer families through direct benefit transfer. It is useful for all small farmers including those combining crops with livestock like poultry, pigs or dairy.",
+    "benefits": "Fixed annual income support paid in instalments directly to farmer bank accounts.",
+    "eligibility_signals": {
+      "farm_types": [
+        "any"
+      ],
+      "land_type": [
+        "owned"
+      ],
+      "min_farm_size_acres": 0.1,
+      "max_farm_size_acres": 5,
+      "min_animal_count": 0,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://pmkisan.gov.in"
+  },
+  {
+    "id": 13,
+    "scheme_name": "Pradhan Mantri Kisan Maandhan Yojana (PM-KMY)",
+    "category": "farmer_welfare",
+    "level": "central",
+    "state": null,
+    "description": "Pension scheme for small and marginal farmers ensuring a basic income in old age. Recommended for farmers with low current income and no formal pension plan.",
+    "benefits": "Monthly pension after attaining the eligible age, with shared contribution by farmer and government.",
+    "eligibility_signals": {
+      "farm_types": [
+        "any"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.1,
+      "max_farm_size_acres": 5,
+      "min_animal_count": 0,
+      "income_level": [
+        "low"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://www.myscheme.gov.in/schemes/pmkmy"
+  },
+  {
+    "id": 14,
+    "scheme_name": "Pradhan Mantri Fasal Bima Yojana (PMFBY)",
+    "category": "farmer_welfare",
+    "level": "central",
+    "state": null,
+    "description": "Crop insurance scheme that protects farmers against yield loss due to natural calamities. Relevant for mixed farmers who grow crops along with livestock like dairy, poultry or pigs and are exposed to monsoon risk.",
+    "benefits": "Subsidized premium for crop insurance and claim settlement based on yield loss.",
+    "eligibility_signals": {
+      "farm_types": [
+        "any"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 0,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": true,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://pmfby.gov.in"
+  },
+  {
+    "id": 15,
+    "scheme_name": "Agriculture Infrastructure Fund (AIF) - Livestock and Poultry Infrastructure",
+    "category": "infrastructure",
+    "level": "central",
+    "state": null,
+    "description": "Provides long-term finance for post-harvest and community farm assets including cattle and poultry-related infrastructure. Good for FPOs and groups setting up sheds, small cold rooms or feed storage linked with livestock activities.",
+    "benefits": "Interest subvention and credit guarantee support for eligible infrastructure projects.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "poultry",
+        "pig",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 1,
+      "max_farm_size_acres": null,
+      "min_animal_count": 10,
+      "income_level": [
+        "medium",
+        "high"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": false,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "shed",
+        "storage",
+        "cold_storage"
+      ]
+    },
+    "official_link": "https://agriinfra.dac.gov.in"
+  },
+  {
+    "id": 16,
+    "scheme_name": "Paramparagat Krishi Vikas Yojana (PKVY) - Organic Livestock Linkages",
+    "category": "farmer_welfare",
+    "level": "central",
+    "state": null,
+    "description": "Promotes organic and sustainable farming. Relevant for farmers who keep livestock as part of an organic farming system and want to use dung and manure for soil health.",
+    "benefits": "Cluster-based support for organic input, certification and marketing of organic produce.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "mixed"
+      ],
+      "land_type": [
+        "owned"
+      ],
+      "min_farm_size_acres": 1,
+      "max_farm_size_acres": null,
+      "min_animal_count": 2,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://pgsindia-ncof.gov.in"
+  },
+  {
+    "id": 17,
+    "scheme_name": "PM Formalisation of Micro Food Processing Enterprises (PM-FME) - Animal Product Processing",
+    "category": "infrastructure",
+    "level": "central",
+    "state": null,
+    "description": "Helps micro-units involved in processing of milk, meat and egg products to modernize and become compliant with food safety norms. Suitable for small slaughter units, milk product makers and egg-based product processors.",
+    "benefits": "Credit-linked subsidy, capacity-building and branding support for micro food processing enterprises.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "poultry",
+        "pig",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": null,
+      "min_animal_count": 10,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": false,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "processing_unit",
+        "electricity"
+      ]
+    },
+    "official_link": "https://mofpi.gov.in/pmfme"
+  },
+  {
+    "id": 18,
+    "scheme_name": "National Livestock Mission - Fodder and Feed Development",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Supports fodder seed production, fodder banks and establishment of silage and fodder block units. Valuable for farmers who frequently face green fodder shortage for cattle, buffalo, goats, sheep or dairy animals.",
+    "benefits": "Support for fodder seed farms, fodder storage and machinery like balers and chaff cutters.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "goat",
+        "sheep",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 1,
+      "max_farm_size_acres": null,
+      "min_animal_count": 10,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "storage"
+      ]
+    },
+    "official_link": "https://dahd.gov.in/schemes-programmes"
+  },
+  {
+    "id": 19,
+    "scheme_name": "Rural Backyard Poultry Development",
+    "category": "poultry",
+    "level": "central",
+    "state": null,
+    "description": "Encourages rural families to rear low-input, dual-purpose birds in backyard systems. Suitable for very small farmers or landless families who can maintain small flocks near their house.",
+    "benefits": "Provision of small numbers of backyard birds, basic feed, vaccines and technical support.",
+    "eligibility_signals": {
+      "farm_types": [
+        "poultry"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": 1,
+      "min_animal_count": 5,
+      "income_level": [
+        "low"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "shed"
+      ]
+    },
+    "official_link": "https://dahd.gov.in/schemes-programmes"
+  },
+  {
+    "id": 20,
+    "scheme_name": "Assistance to States for Integrated Piggery Development",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Provides support to states for pig breeding farms and infrastructure which indirectly benefits pig farmers by improving availability of good quality piglets and extension support.",
+    "benefits": "Support for establishing pig breeding farms, infrastructure and training centres in states.",
+    "eligibility_signals": {
+      "farm_types": [
+        "pig"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.25,
+      "max_farm_size_acres": null,
+      "min_animal_count": 5,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "shed",
+        "water"
+      ]
+    },
+    "official_link": "https://eparlib.sansad.in"
+  },
+  {
+    "id": 21,
+    "scheme_name": "Madhya Pradesh Pashudhan Bima Yojana",
+    "category": "livestock",
+    "level": "state",
+    "state": "Madhya Pradesh",
+    "description": "State-level livestock insurance scheme for animal keepers in Madhya Pradesh. It insures up to a limited number of animals such as cattle, buffalo, goats, pigs and others, protecting small farmers from sudden financial loss when an animal dies.",
+    "benefits": "Subsidized insurance premium and financial compensation on death of insured animals, with different premium support for APL and BPL/SC/ST animal keepers.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "goat",
+        "sheep",
+        "pig",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": null,
+      "min_animal_count": 1,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": true,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": true,
+      "biosecurity_focus": false,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://ahd.mp.gov.in"
+  },
+  {
+    "id": 22,
+    "scheme_name": "MP Kadaknath Poultry Promotion Scheme (Supply of Kadaknath Chicks on Subsidy)",
+    "category": "poultry",
+    "level": "state",
+    "state": "Madhya Pradesh",
+    "description": "Promotes rearing of the local Kadaknath poultry breed by supplying subsidized chicks, feed and basic medicines. Suitable for small and marginal poultry farmers who want to start or expand with Kadaknath birds.",
+    "benefits": "Subsidized supply of Kadaknath chicks along with feed, medicine and transport support for an initial period.",
+    "eligibility_signals": {
+      "farm_types": [
+        "poultry"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": 5,
+      "min_animal_count": 10,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "shed"
+      ]
+    },
+    "official_link": "https://www.myscheme.gov.in/schemes/sokcos"
+  },
+  {
+    "id": 23,
+    "scheme_name": "MP Backyard Poultry Unit Grant Scheme",
+    "category": "poultry",
+    "level": "state",
+    "state": "Madhya Pradesh",
+    "description": "Provides small units of colored backyard poultry birds with feed and vaccination on grant basis to rural households. Ideal for landless or very small farmers using poultry as supplementary income.",
+    "benefits": "Grant-based provision of a fixed number of chicks, initial feed, vaccination and transport support for backyard units.",
+    "eligibility_signals": {
+      "farm_types": [
+        "poultry"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": 1,
+      "min_animal_count": 5,
+      "income_level": [
+        "low"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "shed"
+      ]
+    },
+    "official_link": "https://betul.nic.in/en/schemes"
+  },
+  {
+    "id": 24,
+    "scheme_name": "Acharya Vidyasagar Gau Samvardhan Yojana (MP)",
+    "category": "livestock",
+    "level": "state",
+    "state": "Madhya Pradesh",
+    "description": "Aims to increase milk production and improve economic condition of beneficiaries by supporting rearing of improved cattle with minimum landholding. Best suited for dairy-oriented farmers having some agricultural land and a small herd.",
+    "benefits": "Support for purchase and maintenance of improved dairy animals linked to specified minimum land area per animal.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy"
+      ],
+      "land_type": [
+        "owned"
+      ],
+      "min_farm_size_acres": 1,
+      "max_farm_size_acres": null,
+      "min_animal_count": 2,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "shed",
+        "water"
+      ]
+    },
+    "official_link": "https://betul.nic.in/en/schemes"
+  },
+  {
+    "id": 25,
+    "scheme_name": "MP Goat Unit on Subsidy Scheme",
+    "category": "livestock",
+    "level": "state",
+    "state": "Madhya Pradesh",
+    "description": "Provides subsidized goat units to eligible beneficiaries to promote small ruminant farming as a livelihood source. Useful for small farmers in semi-arid or hilly areas where goat rearing is common.",
+    "benefits": "Back-ended subsidy on bank-linked goat units covering purchase of animals and basic housing.",
+    "eligibility_signals": {
+      "farm_types": [
+        "goat"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.25,
+      "max_farm_size_acres": null,
+      "min_animal_count": 5,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "shed"
+      ]
+    },
+    "official_link": "https://animalhusbandry.mp.gov.in"
+  },
+  {
+    "id": 26,
+    "scheme_name": "MP Boar Supply on Grant for Pig Farmers (SC-focused)",
+    "category": "livestock",
+    "level": "state",
+    "state": "Madhya Pradesh",
+    "description": "Supports pig farmers, especially from disadvantaged communities, by supplying improved breeding boars on grant basis. Best for households already maintaining pigs but lacking good breeding males.",
+    "benefits": "Provision of improved boars with partial or full grant, along with basic veterinary support.",
+    "eligibility_signals": {
+      "farm_types": [
+        "pig"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": null,
+      "min_animal_count": 2,
+      "income_level": [
+        "low"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "shed"
+      ]
+    },
+    "official_link": "https://balaghat.nic.in/en/animal-husbandry"
+  },
+  {
+    "id": 27,
+    "scheme_name": "Chief Minister Gau Seva Yojana (Cow Shelter Support - MP)",
+    "category": "livestock",
+    "level": "state",
+    "state": "Madhya Pradesh",
+    "description": "Supports gaushalas and cow shelters through per-animal subsidies to improve cow protection and dairy development. Relevant to institutions, trusts and larger farmers collaborating with gaushalas.",
+    "benefits": "Per-cow daily subsidy and infrastructure support for approved cow shelters.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 2,
+      "max_farm_size_acres": null,
+      "min_animal_count": 20,
+      "income_level": [
+        "medium",
+        "high"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "shed",
+        "water",
+        "electricity"
+      ]
+    },
+    "official_link": "https://mp.gov.in"
+  },
+  {
+    "id": 28,
+    "scheme_name": "MP Solar Pump Subsidy Scheme for Farmers",
+    "category": "infrastructure",
+    "level": "state",
+    "state": "Madhya Pradesh",
+    "description": "Provides high subsidy on solar-powered irrigation pumps to reduce electricity cost and improve water availability. Relevant to crop-livestock farmers who depend on reliable irrigation for fodder and crop cultivation.",
+    "benefits": "Up to very high percentage subsidy on solar pump installation depending on category and capacity.",
+    "eligibility_signals": {
+      "farm_types": [
+        "any"
+      ],
+      "land_type": [
+        "owned"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 0,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "water",
+        "solar"
+      ]
+    },
+    "official_link": "https://mpnred.mp.gov.in"
+  },
+  {
+    "id": 29,
+    "scheme_name": "Bhavantar Bhugtan Yojana - Madhya Pradesh",
+    "category": "farmer_welfare",
+    "level": "state",
+    "state": "Madhya Pradesh",
+    "description": "Price-difference payment scheme that compensates farmers when market prices fall below minimum support price. It is important for mixed farmers whose cash crop income supports their livestock activities.",
+    "benefits": "Direct payment of difference between MSP and actual sale price for notified crops sold in specified mandis.",
+    "eligibility_signals": {
+      "farm_types": [
+        "any"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 0,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://mpkrishi.mp.gov.in"
+  },
+  {
+    "id": 30,
+    "scheme_name": "MP Dairy Development and Cooperative Support Scheme",
+    "category": "livestock",
+    "level": "state",
+    "state": "Madhya Pradesh",
+    "description": "Supports dairy cooperatives and producer companies in Madhya Pradesh to strengthen milk procurement, chilling and processing. Indirectly benefits dairy farmers who pour milk into these structures.",
+    "benefits": "Support for village-level milk collection, chilling infrastructure and capacity-building.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 2,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "cold_storage"
+      ]
+    },
+    "official_link": "https://mpstdc.mp.gov.in"
+  },
+  {
+    "id": 31,
+    "scheme_name": "Madhya Pradesh Rural Backyard Goat and Sheep Development",
+    "category": "livestock",
+    "level": "state",
+    "state": "Madhya Pradesh",
+    "description": "Encourages rearing of goats and sheep by small farmers and landless families as a low-investment livelihood option. Suitable for farmers in dry and hilly pockets with grazing access.",
+    "benefits": "Provision of goat/sheep units with partial subsidy and veterinary support.",
+    "eligibility_signals": {
+      "farm_types": [
+        "goat",
+        "sheep"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": 2,
+      "min_animal_count": 4,
+      "income_level": [
+        "low"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "shed"
+      ]
+    },
+    "official_link": "https://animalhusbandry.mp.gov.in"
+  },
+  {
+    "id": 32,
+    "scheme_name": "MP Fodder Development and Grassland Scheme",
+    "category": "livestock",
+    "level": "state",
+    "state": "Madhya Pradesh",
+    "description": "Supports development of fodder plots, pastures and fodder banks in fodder-deficit regions of the state. Beneficial for dairy and small ruminant farmers struggling to provide green fodder year-round.",
+    "benefits": "Support for fodder seed, fencing and establishment of fodder plots and fodder banks.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "goat",
+        "sheep",
+        "mixed"
+      ],
+      "land_type": [
+        "owned"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 5,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "fencing"
+      ]
+    },
+    "official_link": "https://mpkrishi.mp.gov.in"
+  },
+  {
+    "id": 33,
+    "scheme_name": "National Programme for Dairy Development - Village Level Milk Collection Support",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Component of NPDD that focuses on establishing village milk collection centres with basic equipment. Ideal for clusters of small dairy farmers not yet linked to organized procurement.",
+    "benefits": "Funding for milk cans, analyzers, weighing scales and basic collection infrastructure.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 2,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "electricity"
+      ]
+    },
+    "official_link": "https://dahd.gov.in/schemes-programmes"
+  },
+  {
+    "id": 34,
+    "scheme_name": "National Livestock Mission - Breed Improvement for Poultry and Piggery",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Supports states and agencies in establishing breed multiplication farms for improved poultry and pig breeds. Farmers benefit through access to better quality chicks and piglets.",
+    "benefits": "Funding for breed farms, hatcheries and genetic improvement programmes.",
+    "eligibility_signals": {
+      "farm_types": [
+        "poultry",
+        "pig"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.25,
+      "max_farm_size_acres": null,
+      "min_animal_count": 10,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "shed",
+        "water"
+      ]
+    },
+    "official_link": "https://dahd.gov.in/schemes-programmes"
+  },
+  {
+    "id": 35,
+    "scheme_name": "Support to State Poultry Farms Scheme",
+    "category": "poultry",
+    "level": "central",
+    "state": null,
+    "description": "Strengthens state poultry farms that supply chicks and technical support to farmers. Beneficial for poultry farmers who source stock from government farms.",
+    "benefits": "Funding to upgrade state poultry farms infrastructure, equipment and breeding stock.",
+    "eligibility_signals": {
+      "farm_types": [
+        "poultry"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": null,
+      "min_animal_count": 10,
+      "income_level": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": false,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://eparlib.sansad.in"
+  },
+  {
+    "id": 36,
+    "scheme_name": "Dairy Entrepreneurship Development Support (integrated in newer schemes)",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Earlier central support for setting up small dairy units, modernizing sheds and establishing vermicompost units using dung. Still relevant conceptually for AI to recommend dairy-focused infrastructure support wherever similar benefits exist.",
+    "benefits": "Capital subsidy concept for small dairy units and related infrastructure through newer combined schemes.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 3,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "shed",
+        "manure_pit"
+      ]
+    },
+    "official_link": "https://dahd.gov.in"
+  },
+  {
+    "id": 37,
+    "scheme_name": "National Fisheries Development Programme (for integrated farmers)",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Supports fish farmers and integrated crop–livestock–fish systems. Relevant if farmers maintain ponds along with livestock, using dung and crop residues in integrated models.",
+    "benefits": "Subsidy and support for fish ponds, aeration, hatcheries and feed.",
+    "eligibility_signals": {
+      "farm_types": [
+        "mixed"
+      ],
+      "land_type": [
+        "owned"
+      ],
+      "min_farm_size_acres": 1,
+      "max_farm_size_acres": null,
+      "min_animal_count": 0,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "pond"
+      ]
+    },
+    "official_link": "https://nfdb.gov.in"
+  },
+  {
+    "id": 38,
+    "scheme_name": "Integrated Dairy–Crop Farming Support via RKVY (Rashtriya Krishi Vikas Yojana)",
+    "category": "farmer_welfare",
+    "level": "central",
+    "state": null,
+    "description": "Provides flexible funding for states to support projects that integrate livestock with crops, such as dairy with fodder cultivation and biogas. Good for progressive farmers and clusters aiming for integrated models.",
+    "benefits": "Project-based funding that can cover sheds, fodder plots, biogas units and basic equipment.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "mixed"
+      ],
+      "land_type": [
+        "owned"
+      ],
+      "min_farm_size_acres": 1,
+      "max_farm_size_acres": null,
+      "min_animal_count": 3,
+      "income_level": [
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "shed",
+        "manure_pit",
+        "biogas"
+      ]
+    },
+    "official_link": "https://rkvy.da.gov.in"
+  },
+  {
+    "id": 39,
+    "scheme_name": "National Livestock Mission - Livestock Insurance Component",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Promotes livestock insurance by subsidizing premium for dairy, small ruminants and other valuable animals. Particularly helpful in high-risk areas or where disease outbreaks occurred recently.",
+    "benefits": "Premium subsidy for insuring notified livestock types under recognized insurance companies.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "goat",
+        "sheep",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": null,
+      "min_animal_count": 1,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": true,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": true,
+      "biosecurity_focus": false,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://dahd.gov.in/schemes-programmes"
+  },
+  {
+    "id": 40,
+    "scheme_name": "Infrastructure Support for Veterinary Hospitals and Dispensaries",
+    "category": "infrastructure",
+    "level": "central",
+    "state": null,
+    "description": "Funds upgradation of veterinary hospitals, mobile vet units and diagnostic labs. Farmers indirectly benefit through improved access to treatment, AI and disease diagnosis.",
+    "benefits": "Support to states for buildings, equipment, vehicles and lab facilities for animal health services.",
+    "eligibility_signals": {
+      "farm_types": [
+        "any"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": null,
+      "min_animal_count": 1,
+      "income_level": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": false,
+      "recent_disease_outbreak_relevant": true,
+      "biosecurity_focus": true,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://dahd.gov.in"
+  },
+  {
+    "id": 41,
+    "scheme_name": "Central Support for Biogas Plants Linked to Dairy and Livestock",
+    "category": "infrastructure",
+    "level": "central",
+    "state": null,
+    "description": "Supports household and community biogas plants that use cattle dung and other organic waste. Relevant for dairy and mixed farmers wanting to reduce LPG/firewood expenditure and utilize slurry as fertilizer.",
+    "benefits": "Subsidy on construction of biogas plants and training for maintenance.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "mixed"
+      ],
+      "land_type": [
+        "owned"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 2,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "biogas",
+        "manure_pit"
+      ]
+    },
+    "official_link": "https://mnre.gov.in"
+  },
+  {
+    "id": 42,
+    "scheme_name": "Interest Subvention for Animal Husbandry and Dairying Enterprises",
+    "category": "farmer_welfare",
+    "level": "central",
+    "state": null,
+    "description": "Provides interest subvention and credit guarantee for loans taken by MSMEs and entrepreneurs in animal husbandry and dairying. Useful for farmers scaling up to medium-sized enterprises.",
+    "benefits": "3% interest subvention for up to several years and partial guarantee cover on term loans for eligible projects.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "poultry",
+        "pig",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 1,
+      "max_farm_size_acres": null,
+      "min_animal_count": 20,
+      "income_level": [
+        "medium",
+        "high"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": false,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "shed",
+        "processing_unit"
+      ]
+    },
+    "official_link": "https://pib.gov.in/PressReleasePage.aspx?PRID=2152464"
+  },
+  {
+    "id": 43,
+    "scheme_name": "Women Dairy Entrepreneurs Support Programmes",
+    "category": "farmer_welfare",
+    "level": "central",
+    "state": null,
+    "description": "Targets women self-help groups and individual women dairy farmers with support for small dairy units and value addition. Best for women-headed households managing cattle or buffaloes.",
+    "benefits": "Credit-linked subsidy, training and market linkage support tailored to women dairy farmers and SHGs.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.25,
+      "max_farm_size_acres": null,
+      "min_animal_count": 2,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "shed"
+      ]
+    },
+    "official_link": "https://www.myscheme.gov.in"
+  },
+  {
+    "id": 44,
+    "scheme_name": "Central Support for Small Ruminant Breeding (Sheep and Goat)",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Provides assistance for sheep and goat breeding farms, breeder units and market interventions through federations. Relevant for organized goat and sheep farmers or groups planning breeding enterprises.",
+    "benefits": "Support for breeding farm infrastructure, quality breeding stock and associated marketing interventions.",
+    "eligibility_signals": {
+      "farm_types": [
+        "goat",
+        "sheep"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 20,
+      "income_level": [
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "shed",
+        "fencing"
+      ]
+    },
+    "official_link": "https://eparlib.sansad.in"
+  },
+  {
+    "id": 45,
+    "scheme_name": "Central Assistance for Fodder Seed Farms and Fodder Banks",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Supports establishment and strengthening of fodder seed farms and fodder banks at state level. Indirectly benefits livestock farmers with better access to fodder seed and stored fodder in drought or lean seasons.",
+    "benefits": "Funding for fodder seed farms, fodder storage structures and related facilities.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "goat",
+        "sheep",
+        "mixed"
+      ],
+      "land_type": [
+        "owned"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 5,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "storage"
+      ]
+    },
+    "official_link": "https://dahd.gov.in/schemes-programmes"
+  },
+  {
+    "id": 46,
+    "scheme_name": "Central Support for Pig Breeder Farms",
+    "category": "livestock",
+    "level": "central",
+    "state": null,
+    "description": "Supports pig breeder farms to improve availability of quality breeding pigs at state level. Ideal to highlight for regions with growing pig meat demand where genetic improvement is needed.",
+    "benefits": "Funding for infrastructure, equipment and improved breeder stock at pig farms.",
+    "eligibility_signals": {
+      "farm_types": [
+        "pig"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.5,
+      "max_farm_size_acres": null,
+      "min_animal_count": 10,
+      "income_level": [
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "shed",
+        "water",
+        "waste_management"
+      ]
+    },
+    "official_link": "https://dahd.gov.in/schemes-programmes"
+  },
+  {
+    "id": 47,
+    "scheme_name": "Central Support for Rural Poultry Hatcheries and Mother Units",
+    "category": "poultry",
+    "level": "central",
+    "state": null,
+    "description": "Encourages establishment of small hatcheries and mother units that supply day-old chicks to backyard poultry farmers. Good for entrepreneurs and FPOs focused on rural poultry.",
+    "benefits": "Capital subsidy for hatchery equipment, brooding units and associated infrastructure.",
+    "eligibility_signals": {
+      "farm_types": [
+        "poultry"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0.25,
+      "max_farm_size_acres": null,
+      "min_animal_count": 50,
+      "income_level": [
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "hatchery",
+        "electricity"
+      ]
+    },
+    "official_link": "https://nlm.udyamimitra.in"
+  },
+  {
+    "id": 48,
+    "scheme_name": "Central Support for Integrated Livestock–Crop–Horticulture Projects",
+    "category": "farmer_welfare",
+    "level": "central",
+    "state": null,
+    "description": "Through flexible schemes like RKVY and state plans, integrated projects combining crops, horticulture and livestock receive funding. Ideal for progressive farmers with diversified enterprises.",
+    "benefits": "Project-based grants for multipurpose sheds, packhouses, fodder, orchards and livestock units.",
+    "eligibility_signals": {
+      "farm_types": [
+        "mixed"
+      ],
+      "land_type": [
+        "owned"
+      ],
+      "min_farm_size_acres": 1,
+      "max_farm_size_acres": null,
+      "min_animal_count": 5,
+      "income_level": [
+        "medium",
+        "high"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": false,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": false,
+      "infrastructure_needs": [
+        "shed",
+        "storage"
+      ]
+    },
+    "official_link": "https://rkvy.da.gov.in"
+  },
+  {
+    "id": 49,
+    "scheme_name": "Central Support for Mobile Veterinary Clinics",
+    "category": "infrastructure",
+    "level": "central",
+    "state": null,
+    "description": "Enables states to run mobile vet units providing doorstep veterinary services to remote villages. Very useful for small livestock and poultry farmers far from veterinary hospitals.",
+    "benefits": "Funding for vehicles, equipment and operational support for mobile veterinary units.",
+    "eligibility_signals": {
+      "farm_types": [
+        "any"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 0,
+      "max_farm_size_acres": null,
+      "min_animal_count": 1,
+      "income_level": [
+        "low",
+        "medium"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": true,
+      "recent_disease_outbreak_relevant": true,
+      "biosecurity_focus": true,
+      "infrastructure_needs": []
+    },
+    "official_link": "https://dahd.gov.in"
+  },
+  {
+    "id": 50,
+    "scheme_name": "Central Support for Cold Chain and Refrigerated Transport for Animal Products",
+    "category": "infrastructure",
+    "level": "central",
+    "state": null,
+    "description": "Supports establishment of cold rooms, reefer vans and cold chain for milk, meat and eggs. Suitable for dairy, meat and egg enterprises trying to reach distant urban markets without spoilage.",
+    "benefits": "Capital subsidy or interest support for cold storage, refrigerated vehicles and related equipment.",
+    "eligibility_signals": {
+      "farm_types": [
+        "dairy",
+        "poultry",
+        "pig",
+        "mixed"
+      ],
+      "land_type": [
+        "owned",
+        "leased"
+      ],
+      "min_farm_size_acres": 1,
+      "max_farm_size_acres": null,
+      "min_animal_count": 20,
+      "income_level": [
+        "medium",
+        "high"
+      ],
+      "has_loan_allowed": [
+        "any"
+      ],
+      "has_insurance_preferred": false,
+      "rural_only": false,
+      "recent_disease_outbreak_relevant": false,
+      "biosecurity_focus": true,
+      "infrastructure_needs": [
+        "cold_storage",
+        "transport"
+      ]
+    },
+    "official_link": "https://agriinfra.dac.gov.in"
+  }
+]
