@@ -1,72 +1,110 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
-const FarmProfileSchema = new mongoose.Schema({
-  farm_type: { type: String },
-  animal_count: { type: Number },
-  farm_size_acres: { type: Number, default: 0 },
-  land_type: { type: String, default: 'owned' },
-  primary_income: { type: String },
-  goal: { type: String }
-}, { _id: false });
-
-const InfrastructureSchema = new mongoose.Schema({
-  has_shed: { type: Boolean, default: false },
-  shed_type: { type: String },
-  has_water_connection: { type: Boolean, default: false },
-  water_source: { type: String },
-  has_electricity: { type: Boolean, default: false },
-  has_solar: { type: Boolean, default: false },
-  has_cctv: { type: Boolean, default: false },
-  has_iot_sensors: { type: Boolean, default: false },
-  waste_management: { type: String }
-}, { _id: false });
-
-const BiosecuritySchema = new mongoose.Schema({
-  footbath: { type: Boolean, default: false },
-  visitor_control: { type: Boolean, default: false },
-  cleaning_frequency: { type: String },
-  distance_from_main_road: { type: String },
-  distance_from_nearest_farm: { type: String }
-}, { _id: false });
-
-const FinancialProfileSchema = new mongoose.Schema({
-  annual_income: { type: Number, default: 0 },
-  has_loan: { type: Boolean, default: false },
-  has_insurance: { type: Boolean, default: false }
-}, { _id: false });
-
-const HealthStatusSchema = new mongoose.Schema({
-  recent_disease_outbreak: { type: Boolean, default: false },
-  vaccinations_up_to_date: { type: Boolean, default: false }
-}, { _id: false });
-
-const PreferencesSchema = new mongoose.Schema({
-  preferred_language: { type: String, default: 'marathi' },
-  experience_level: { type: String, default: 'beginner' },
-  region_type: { type: String, default: 'rural' }
-}, { _id: false });
-
-const FarmerSchema = new mongoose.Schema({
+/* ----------------------------- 1️⃣ Personal Details ----------------------------- */
+const PersonalDetailsSchema = new mongoose.Schema({
   name: { type: String, required: true },
-  password: { type: String },
-  phone: { type: String, required: true, unique: true, index: true },
+  phone: { type: String, required: true, unique: true },
+  email: { type: String },
+  gender: { type: String, enum: ['male', 'female', 'other', null], default: null },
+  category: { type: String, enum: ['SC', 'ST', 'OBC', 'General', 'Other', null], default: null },
+  annual_income: { type: Number, default: null }
+}, { _id: false });
+
+/* ----------------------------- 2️⃣ Aadhaar Fields (Raw OCR block) ----------------------------- */
+const AadhaarFieldsSchema = new mongoose.Schema({
+  aadhaar_number: { type: String },
+  aadhar_name: { type: String },
+  aadhar_phone: { type: String },
+  aadhar_district: { type: String },
+  aadhar_state: { type: String },
+  aadhar_pincode: { type: String }
+}, { _id: false });
+
+/* ----------------------------- 3️⃣ Location ----------------------------- */
+const LocationSchema = new mongoose.Schema({
+  land_size_acres: { type: Number, default: 0 },
+  village: { type: String },
   district: { type: String },
   state: { type: String },
-  aadhar: { type: String },
-  pincode: { type: String },
-  farm_profile: { type: FarmProfileSchema, default: {} },
-  infrastructure: { type: InfrastructureSchema, default: {} },
-  biosecurity: { type: BiosecuritySchema, default: {} },
+  pincode: { type: String }
+}, { _id: false });
+
+/* ----------------------------- 4️⃣ Species & Production ----------------------------- */
+const SpeciesSchema = new mongoose.Schema({
+  species_type: { type: String, enum: ['poultry', 'pig', 'both'], required: true },
+
+  poultry_details: {
+    production_type: { type: String, enum: ['broilers', 'layers', null], default: null },
+    flock_size: { type: Number, default: null },
+    housing_type: { type: String, enum: ['open', 'closed', null], default: null },
+    batching_system: { type: String, enum: ['all-in-all-out', 'continuous', null], default: null }
+  },
+
+  pig_details: {
+    production_type: { type: String, enum: ['breeding', 'fattening', null], default: null },
+    herd_size: { type: Number, default: null },
+    housing_type: { type: String, enum: ['open', 'closed', null], default: null }
+  }
+}, { _id: false });
+
+/* ----------------------------- 5️⃣ Sensors & Monitoring (Enums Added) ----------------------------- */
+const MonitoringSchema = new mongoose.Schema({
+  sensors: [{
+    type: String,
+    enum: [
+      'temperature',
+      'humidity',
+      'ammonia',
+      'co2',
+      'water_level',
+      'feed_level',
+      'motion',
+      'activity',
+      'body_weight',
+      'body_temperature',
+      'cough_detection'
+    ]
+  }],
+  monitoring_equipment: [{
+    type: String,
+    enum: [
+      'cctv_basic',
+      'cctv_ai',
+      'microphone_ai',
+      'smart_door',
+      'rfid_gate',
+      'smoke_detector',
+      'gas_leak_detector'
+    ]
+  }]
+}, { _id: false });
+
+/* ----------------------------- 6️⃣ Financial Profile ----------------------------- */
+const FinancialProfileSchema = new mongoose.Schema({
+  has_loan: { type: Boolean, default: false },
+  has_insurance: { type: Boolean, default: false },
+  loan_type: { type: String, default: null },
+  insurance_type: { type: String, default: null }
+}, { _id: false });
+
+
+/* ----------------------------- Main Farmer Schema ----------------------------- */
+const FarmerSchema = new mongoose.Schema({
+  personal_details: { type: PersonalDetailsSchema, required: true },
+  aadhar_fields: { type: AadhaarFieldsSchema, default: {} },
+  location: { type: LocationSchema, required: true },
+  species: { type: SpeciesSchema, required: true },
+  monitoring: { type: MonitoringSchema, default: {} },
   financial_profile: { type: FinancialProfileSchema, default: {} },
-  health_status: { type: HealthStatusSchema, default: {} },
-  preferences: { type: PreferencesSchema, default: {} },
+  password: { type: String, required: true },
+
   role: { type: String, default: 'farmer' },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date }
 }, { collection: 'farmer' });
 
-// Pre-save hook to hash password if modified
+/* ----------------------------- Password Hash ----------------------------- */
 FarmerSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();
   try {
@@ -96,30 +134,65 @@ class Farmer {
   // mimic previous cleanUp behavior — build a normalized object
   cleanUp() {
     this.data = {
-      name: this.data.name || '',
+      personal_details: {
+        name: this.data.personal_details?.name || this.data.name || '',
+        phone: this.data.personal_details?.phone || this.data.phone || '',
+        email: this.data.personal_details?.email || this.data.email || '',
+        gender: this.data.personal_details?.gender || null,
+        category: this.data.personal_details?.category || null,
+        annual_income: this.data.personal_details?.annual_income || this.data.annual_income || null
+      },
+      aadhar_fields: {
+        name: this.data.aadhar_fields?.name || '',
+        phone: this.data.aadhar_fields?.phone || '',
+        aadhar_number: this.data.aadhar_fields?.aadhar_number || '',
+        district: this.data.aadhar_fields?.district || '',
+        state: this.data.aadhar_fields?.state || '',
+        pincode: this.data.aadhar_fields?.pincode || ''
+      },
+      location: {
+        land_size_acres: this.data.location?.land_size_acres || this.data.farm_profile?.farm_size_acres || 0,
+        village: this.data.location?.village || '',
+        district: this.data.location?.district || this.data.district || '',
+        state: this.data.location?.state || this.data.state || '',
+        pincode: this.data.location?.pincode || this.data.pincode || ''
+      },
+      species: {
+        species_type: this.data.species?.species_type || 'poultry',
+        poultry_details: {
+          production_type: this.data.species?.poultry_details?.production_type || null,
+          flock_size: this.data.species?.poultry_details?.flock_size || null,
+          housing_type: this.data.species?.poultry_details?.housing_type || null,
+          batching_system: this.data.species?.poultry_details?.batching_system || null
+        },
+        pig_details: {
+          herd_size: this.data.species?.pig_details?.herd_size || null,
+          housing_type: this.data.species?.pig_details?.housing_type || null,
+          batching_system: this.data.species?.pig_details?.batching_system || null
+        }
+      },
+      monitoring: {
+        sensors: this.data.monitoring?.sensors || [],
+        monitoring_equipment: this.data.monitoring?.monitoring_equipment || []
+      },
+      financial: {
+        has_loan: this.data.financial?.has_loan || false,
+        has_insurance: this.data.financial?.has_insurance || false,
+        loan_type: this.data.financial?.loan_type || null,
+        insurance_type: this.data.financial?.insurance_type || null
+      },
       password: this.data.password || '',
-      phone: this.data.phone,
-      district: this.data.district,
-      state: this.data.state,
-      aadhar: this.data.aadhar || '',
-      pincode: this.data.pincode || '',
-      farm_profile: this.data.farm_profile || {},
-      infrastructure: this.data.infrastructure || {},
-      biosecurity: this.data.biosecurity || {},
-      financial_profile: this.data.financial_profile || {},
-      health_status: this.data.health_status || {},
-      preferences: this.data.preferences || {},
       role: this.data.role || 'farmer'
     };
   }
 
-  // find farmer by phone
+  // find farmer by phone - search in personal_details.phone
   async findByPhone(phone) {
-    return FarmerModel.findOne({ phone }).lean();
+    return FarmerModel.findOne({ 'personal_details.phone': phone }).lean();
   }
 
   async doesPhoneExist(phone) {
-    const doc = await FarmerModel.findOne({ phone }).lean();
+    const doc = await FarmerModel.findOne({ 'personal_details.phone': phone }).lean();
     return !!doc;
   }
 
@@ -156,11 +229,11 @@ class Farmer {
 
   // Static compatibility helpers so callers can use Farmer.findByPhone(...) directly
   static async findByPhone(phone) {
-    return FarmerModel.findOne({ phone }).lean();
+    return FarmerModel.findOne({ 'personal_details.phone': phone }).lean();
   }
 
   static async doesPhoneExist(phone) {
-    const doc = await FarmerModel.findOne({ phone }).lean();
+    const doc = await FarmerModel.findOne({ 'personal_details.phone': phone }).lean();
     return !!doc;
   }
 }

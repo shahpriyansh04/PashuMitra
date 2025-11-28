@@ -11,19 +11,18 @@ const JsonResponse = require('../helper/JsonResponse');
 exports.sendSchemesPdf = async (req, res) => {
   try {
     // Behavior: use only `phone` from request as the recipient (WhatsApp). Always send WhatsApp by default.
-  const body = req.body || {};
-  const phone = (body.phone || '').toString().trim();
-  const isAsync = body.async;
-  if (!phone) return res.status(400).json({ success: false, message: 'phone (recipient) is required' });
+    const body = req.body || {};
+    const phone = (body.phone || '').toString().trim();
+    const isAsync = body.async;
+    if (!phone) return res.status(400).json({ success: false, message: 'phone (recipient) is required' });
 
-  // Normalize for DB lookup: farmer phones are stored as 10-digit numbers (e.g. 9819485584).
-  // Accept incoming phone with or without country code. Use last 10 digits for lookup.
-  const digits = phone.replace(/\D/g, '');
-  const dbPhone = digits.length > 10 ? digits.slice(-10) : digits;
+    // Normalize for DB lookup: farmer phones are stored as full numbers in personal_details.phone
+    const digits = phone.replace(/\D/g, '');
+    const dbPhone = digits.length > 10 ? digits.slice(-10) : digits;
 
-  // look up farmer by normalized dbPhone
-  const farmer = await Farmer.findByPhone(dbPhone);
-  if (!farmer) return res.status(404).json({ success: false, message: 'Farmer not found for provided phone' });
+    // look up farmer by phone in personal_details
+    const farmer = await Farmer.findByPhone(dbPhone);
+    if (!farmer) return res.status(404).json({ success: false, message: 'Farmer not found for provided phone' });
 
     // get top schemes
     const matches = schemeMatcher.findEligibleSchemes(farmer, { limit: 5 });
@@ -31,10 +30,11 @@ exports.sendSchemesPdf = async (req, res) => {
 
     // generate and upload PDF
     const uploadRes = await generateSchemesPdfAndUpload(farmer, top);
-    if (!uploadRes || !uploadRes.success) return JsonResponse.error(res, 'Failed to create/upload PDF', 500);
+    if (!uploadRes || !uploadRes.success) return res.status(500).json({ success: false, message: 'Failed to create/upload PDF' });
 
-    // Always send WhatsApp to the farmer's phone (sender is taken from env TWILIO_PHONE_NUMBER).
-    const message = `Hello ${farmer.name || ''}, here are scheme recommendations we've prepared for you.`;
+    // Always send WhatsApp to the farmer's phone
+    const farmerName = farmer.personal_details?.name || '';
+    const message = `Hello ${farmerName}, here are scheme recommendations we've prepared for you.`;
 
     // Ensure Twilio recipient uses international format with +91 prefix when necessary
     const twilioPhone = phone.startsWith('+') ? phone : `+91${dbPhone}`;

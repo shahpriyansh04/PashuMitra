@@ -217,4 +217,50 @@ async function inferActivityFromText(text) {
   }
 }
 
-module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText };
+/**
+ * Extract entry and exit dates/times from activity note text using AI.
+ * Returns an object with: { entryDate, entryTime, exitDate, exitTime }
+ * All values default to null/empty string if not found.
+ */
+async function extractEntryExitTimes(text) {
+  try {
+    const prompt = `From the following activity note, extract the entry and exit date/time information.
+Return ONLY a JSON object with no markdown, no explanation:
+{
+  "entryDate": "YYYY-MM-DD" or null,
+  "entryTime": "HH:MM:SS" or null,
+  "exitDate": "YYYY-MM-DD" or null,
+  "exitTime": "HH:MM:SS" or null
+}
+
+Activity Note:
+${text}`;
+
+    const result = await models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: [{ parts: [{ text: prompt }] }]
+    });
+
+    const responseText = (result.text || result.output_text || '').trim();
+    // Extract JSON from response (remove markdown code blocks if present)
+    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+    
+    if (!jsonMatch) {
+      return { entryDate: null, entryTime: null, exitDate: null, exitTime: null };
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]);
+    
+    return {
+      entryDate: parsed.entryDate || null,
+      entryTime: parsed.entryTime || null,
+      exitDate: parsed.exitDate || null,
+      exitTime: parsed.exitTime || null
+    };
+  } catch (error) {
+    // On failure, return all nulls
+    return { entryDate: null, entryTime: null, exitDate: null, exitTime: null };
+  }
+}
+
+module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes };

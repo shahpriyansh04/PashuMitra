@@ -1,12 +1,20 @@
 const JsonResponse = require('../helper/JsonResponse');
 const ActivityLog = require('../models/ActivityLog');
 const Messages = require('../constants/Message');
-const { scoreActivity } = require('../helper/geminiHelper');
-const { extractTextFromImage, inferActivityFromText } = require('../helper/geminiHelper');
+const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes } = require('../helper/geminiHelper');
+
+// Helper function to get current time in HH:MM:SS format
+function getCurrentTimeString() {
+  const now = new Date();
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  const seconds = String(now.getSeconds()).padStart(2, '0');
+  return `${hours}:${minutes}:${seconds}`;
+}
 
 exports.createLog = async function (req, res) {
   try {
-    const { activity_type, value } = req.body || {};
+    const { activity_type, value, entryDate, entryTime, exitDate, exitTime } = req.body || {};
 
     // basic validation
     if (!activity_type || !value) {
@@ -34,6 +42,10 @@ exports.createLog = async function (req, res) {
       weight: aiResult.weight,
       description: aiResult.description,
       confidence: aiResult.confidence,
+      entryDate: entryDate ? new Date(entryDate) : new Date(),
+      entryTime: entryTime || getCurrentTimeString(),
+      exitDate: exitDate ? new Date(exitDate) : null,
+      exitTime: exitTime || '',
       meta: { ...(req.body.meta || {}) }
     };
 
@@ -81,6 +93,26 @@ exports.createFromNote = async function (req, res) {
     // Score using AI
     const aiResult = await scoreActivity(activity_type, value);
 
+    // Extract entry/exit dates and times from the note text using AI
+    const extractedTimes = await extractEntryExitTimes(extractedText);
+
+    // Priority: AI-extracted times from note > user-provided times > defaults
+    const entryDate = req.body?.entryDate 
+      ? new Date(req.body.entryDate) 
+      : (extractedTimes.entryDate ? new Date(extractedTimes.entryDate) : new Date());
+    
+    const entryTime = req.body?.entryTime 
+      ? req.body.entryTime 
+      : (extractedTimes.entryTime || getCurrentTimeString());
+    
+    const exitDate = req.body?.exitDate 
+      ? new Date(req.body.exitDate) 
+      : (extractedTimes.exitDate ? new Date(extractedTimes.exitDate) : null);
+    
+    const exitTime = req.body?.exitTime 
+      ? req.body.exitTime 
+      : (extractedTimes.exitTime || '');
+
     const doc = {
       farmer_id: req.apiUser._id,
       activity_type,
@@ -89,6 +121,10 @@ exports.createFromNote = async function (req, res) {
       weight: aiResult.weight,
       description: aiResult.description,
       confidence: aiResult.confidence,
+      entryDate,
+      entryTime,
+      exitDate,
+      exitTime,
       meta: { ...(req.body.meta || {}), source: 'note' }
     };
 
@@ -119,7 +155,7 @@ exports.getByFarmerId = async function (req, res) {
     if ((farmer_id === 'me' || farmer_id === 'self') && req.apiUser && req.apiUser._id) {
       farmer_id = req.apiUser._id;
     }
-    const docs = await ActivityLog.find({ farmer_id }).sort({ timestamp: -1 }).exec();
+    const docs = await ActivityLog.find({ farmer_id }).sort({ entryDate: -1 }).exec();
     new JsonResponse(req, res).jsonSuccess(docs, new Messages().SUCCESSFULLY_RECEIVED);
   } catch (error) {
     res.locals.data = { isValid: false };
@@ -130,7 +166,7 @@ exports.getByFarmerId = async function (req, res) {
 
 exports.getAllLogs = async function (req, res) {
   try {
-    const docs = await ActivityLog.find({}).sort({ timestamp: -1 }).exec();
+    const docs = await ActivityLog.find({}).sort({ entryDate: -1 }).exec();
     new JsonResponse(req, res).jsonSuccess(docs, new Messages().SUCCESSFULLY_RECEIVED);
   } catch (error) {
     res.locals.data = { isValid: false };

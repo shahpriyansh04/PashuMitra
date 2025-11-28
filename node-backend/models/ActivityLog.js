@@ -15,7 +15,8 @@ const ActivityLogSchema = new mongoose.Schema({
       'vaccination',
       'disease_report',
       'temperature_check',
-      'general_note'
+      'general_note',
+      'alert_log'
     ],
     required: true
   },
@@ -29,7 +30,10 @@ const ActivityLogSchema = new mongoose.Schema({
 
   confidence: { type: Number, min: 0, max: 1, default: 1.0 },
 
-  timestamp: { type: Date, default: Date.now },
+  entryDate: { type: Date, default: Date.now },
+  entryTime: { type: String, default: '' },
+  exitDate: { type: Date, default: null },
+  exitTime: { type: String, default: '' },
 
   meta: {
     location: { type: String, default: '' },

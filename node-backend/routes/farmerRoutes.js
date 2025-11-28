@@ -6,7 +6,10 @@ const farmerController = require('../controllers/farmerController');
 const upload = require('../helper/multerConfig');
 
 // Authentication
-router.post('/register', upload.single('aadhar'), new TryCatch(farmerController.apiRegister).tryCatchGlobe());
+// register accepts multipart form-data with aadhar file + password/species_type fields
+router.post('/register', 
+  upload.any(), 
+  new TryCatch(farmerController.apiRegister).tryCatchGlobe());
 // Accept application/json or form-data (no files) for login
 router.post('/login', upload.none(), new TryCatch(farmerController.apiLogin).tryCatchGlobe());
 

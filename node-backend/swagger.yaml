@@ -1,10 +1,11 @@
 openapi: 3.0.3
 info:
   title: SIH-app-pig Backend API
-  version: 1.0.0
-  description: API documentation for the SIH-app-pig backend (farmer onboarding, auth, blog, dummyuser)
+  version: 2.0.0
+  description: Comprehensive API documentation with new Farmer schema (v2) - includes complete request/response bodies
 servers:
   - url: http://localhost:3000
+  - url: https://api.example.com
 paths:
   /health-check:
     get:
@@ -20,7 +21,9 @@ paths:
 
   /farmer/register:
     post:
-      summary: Register a farmer (onboarding) — requires aadhar file and password
+      summary: Register a farmer (onboarding) with Aadhaar verification - extracts name, phone, aadhar_number, district, state, pincode via OCR
+      tags:
+        - Farmer Auth
       requestBody:
         required: true
         content:
@@ -31,25 +34,146 @@ paths:
                 aadhar:
                   type: string
                   format: binary
+                  description: Aadhaar document image (JPG/PNG) - Gemini extracts name, phone, aadhar_number, district, state, pincode
                 password:
                   type: string
-                farm_profile:
+                  description: Farmer password for login
+                  example: "SecurePass@123"
+                email:
                   type: string
-                  description: JSON string for farm_profile (optional)
+                  format: email
+                  description: Email address (optional)
+                  example: "farmer@example.com"
+                gender:
+                  type: string
+                  enum: ['male', 'female', 'other']
+                  description: Gender (optional)
+                category:
+                  type: string
+                  enum: ['SC', 'ST', 'OBC', 'General', 'Other']
+                  description: Caste/Category (optional)
+                annual_income:
+                  type: number
+                  description: Annual income in rupees (optional)
+                  example: 250000
+                village:
+                  type: string
+                  description: Village name (optional)
+                  example: "Kagal"
+                land_size_acres:
+                  type: number
+                  description: Farm size in acres (optional)
+                  example: 5
+                species_type:
+                  type: string
+                  enum: ['poultry', 'pig', 'both']
+                  description: Type of livestock being raised
+                  example: "poultry"
+                poultry_production_type:
+                  type: string
+                  enum: ['broilers', 'layers']
+                  description: If poultry, type of production (optional)
+                poultry_flock_size:
+                  type: number
+                  description: Number of poultry birds (optional)
+                  example: 500
+                poultry_housing_type:
+                  type: string
+                  enum: ['open', 'closed']
+                  description: Poultry housing type (optional)
+                pig_herd_size:
+                  type: number
+                  description: Number of pigs (optional)
+                  example: 30
+                pig_housing_type:
+                  type: string
+                  enum: ['open', 'closed']
+                  description: Pig housing type (optional)
+                sensors:
+                  type: array
+                  items:
+                    type: string
+                    enum: ['temperature', 'humidity', 'ammonia', 'co2', 'water_level', 'feed_level', 'motion', 'activity', 'body_weight', 'body_temperature', 'cough_detection']
+                  description: Array of installed sensors (optional)
+                  example: ["temperature", "humidity"]
+                monitoring_equipment:
+                  type: array
+                  items:
+                    type: string
+                    enum: ['cctv_basic', 'cctv_ai', 'microphone_ai', 'smart_door', 'rfid_gate', 'smoke_detector', 'gas_leak_detector']
+                  description: Array of monitoring equipment (optional)
+                  example: ["cctv_basic"]
+                has_loan:
+                  type: boolean
+                  description: Does farmer have active loan? (optional)
+                  example: false
+                has_insurance:
+                  type: boolean
+                  description: Does farmer have insurance? (optional)
+                  example: true
+                loan_type:
+                  type: string
+                  description: Type of loan (if applicable, optional)
+                  example: "NABARD"
+                insurance_type:
+                  type: string
+                  description: Type of insurance (if applicable, optional)
+                  example: "Pradhan Mantri Suraksha Bima Yojana"
               required:
                 - aadhar
                 - password
+                - species_type
       responses:
         '200':
-          description: Register success (returns token + farmer info)
+          description: Registration successful
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthSuccess'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      token:
+                        type: string
+                        example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                      id:
+                        type: string
+                        example: "507f1f77bcf86cd799439011"
+                      name:
+                        type: string
+                        example: "Rajesh Kumar"
+                      role:
+                        type: string
+                        example: "farmer"
+                  message:
+                    type: string
+                    example: "Register success"
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  data:
+                    type: object
+                    example: {"isValid": false}
+                  message:
+                    type: string
+                    example: "name and phone are required for registration"
 
   /farmer/login:
     post:
-      summary: Farmer login — accepts JSON or form-data (phone + password)
+      summary: Login farmer with phone and password
+      tags:
+        - Farmer Auth
       requestBody:
         required: true
         content:
@@ -59,33 +183,60 @@ paths:
               properties:
                 phone:
                   type: string
+                  description: 10-digit mobile number
+                  example: "9876543210"
                 password:
                   type: string
-              required:
-                - phone
-                - password
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                phone:
-                  type: string
-                password:
-                  type: string
+                  description: Farmer password
+                  example: "SecurePass@123"
               required:
                 - phone
                 - password
       responses:
         '200':
-          description: Login success
+          description: Login successful, JWT token returned
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthSuccess'
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      token:
+                        type: string
+                        example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                      farmer:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                            example: "Rajesh Kumar"
+                  message:
+                    type: string
+                    example: "Login success"
+        '401':
+          description: Invalid phone or password
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Invalid phone or password"
 
   /farmer/get-id-by-phone:
     post:
-      summary: Get farmer _id by phone (protected)
+      summary: Get farmer ID by phone number (protected)
+      tags:
+        - Farmer Profile
       security:
         - cookieAuth: []
       requestBody:
@@ -97,11 +248,1533 @@ paths:
               properties:
                 phone:
                   type: string
+                  description: 10-digit mobile number
+                  example: "9876543210"
               required:
                 - phone
       responses:
         '200':
-          description: Found
+          description: Found farmer ID
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        example: "507f1f77bcf86cd799439011"
+                  message:
+                    type: string
+                    example: "Farmer found"
+        '404':
+          description: Farmer not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Farmer not found"
+
+  /farmer/onboard/upload-aadhar:
+    post:
+      summary: Upload and extract Aadhaar information via OCR
+      tags:
+        - Farmer Onboarding
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                aadhar:
+                  type: string
+                  format: binary
+                  description: Aadhaar document image (JPG/PNG)
+              required:
+                - aadhar
+      responses:
+        '200':
+          description: Aadhaar successfully extracted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      aadhaar_number:
+                        type: string
+                        example: "123456789012"
+                      phone:
+                        type: string
+                        example: "9876543210"
+                      name:
+                        type: string
+                        example: "Rajesh Kumar"
+                      district:
+                        type: string
+                        example: "Kolhapur"
+                      state:
+                        type: string
+                        example: "Maharashtra"
+                      pincode:
+                        type: string
+                        example: "415301"
+                  message:
+                    type: string
+                    example: "Aadhaar extracted successfully"
+        '400':
+          description: Invalid image or extraction failed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Could not extract aadhaar information"
+
+  /farmer/does-phone-exist:
+    post:
+      summary: Check if phone number already registered (protected)
+      tags:
+        - Farmer Profile
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  description: 10-digit mobile number
+                  example: "9876543210"
+              required:
+                - phone
+      responses:
+        '200':
+          description: Phone existence check result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: boolean
+                    example: false
+                    description: true if phone exists, false otherwise
+                  message:
+                    type: string
+                    example: "Phone check completed"
+
+  /farmer/get-by-id/{id}:
+    get:
+      summary: Get complete farmer profile by ID (protected)
+      tags:
+        - Farmer Profile
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Farmer MongoDB ID
+          example: "507f1f77bcf86cd799439011"
+      responses:
+        '200':
+          description: Complete farmer profile with all nested structures
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      _id:
+                        type: string
+                        example: "507f1f77bcf86cd799439011"
+                      personal_details:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                            example: "Rajesh Kumar"
+                          phone:
+                            type: string
+                            example: "9876543210"
+                          email:
+                            type: string
+                            example: "farmer@example.com"
+                          gender:
+                            type: string
+                            enum: ['male', 'female', 'other']
+                          category:
+                            type: string
+                            enum: ['SC', 'ST', 'OBC', 'General', 'Other']
+                          annual_income:
+                            type: number
+                      aadhar_fields:
+                        type: object
+                        properties:
+                          aadhaar_number:
+                            type: string
+                          aadhar_name:
+                            type: string
+                          aadhar_phone:
+                            type: string
+                          aadhar_district:
+                            type: string
+                          aadhar_state:
+                            type: string
+                          aadhar_pincode:
+                            type: string
+                      location:
+                        type: object
+                        properties:
+                          land_size_acres:
+                            type: number
+                          village:
+                            type: string
+                          district:
+                            type: string
+                          state:
+                            type: string
+                          pincode:
+                            type: string
+                      species:
+                        type: object
+                        properties:
+                          species_type:
+                            type: string
+                            enum: ['poultry', 'pig', 'both']
+                          poultry_details:
+                            type: object
+                          pig_details:
+                            type: object
+                      monitoring:
+                        type: object
+                        properties:
+                          sensors:
+                            type: array
+                            items:
+                              type: string
+                          monitoring_equipment:
+                            type: array
+                            items:
+                              type: string
+                      financial_profile:
+                        type: object
+                        properties:
+                          has_loan:
+                            type: boolean
+                          has_insurance:
+                            type: boolean
+                          loan_type:
+                            type: string
+                          insurance_type:
+                            type: string
+                  message:
+                    type: string
+                    example: "Farmer found"
+        '404':
+          description: Farmer not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Farmer not found"
+
+  /farmer/get-all:
+    get:
+      summary: Get all farmers (protected)
+      tags:
+        - Farmer Profile
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: List of all farmer profiles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      description: Farmer profile objects
+                  message:
+                    type: string
+                    example: "Farmers fetched successfully"
+
+  /farmer/update-by-id/{id}:
+    post:
+      summary: Update farmer profile (protected)
+      tags:
+        - Farmer Profile
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Farmer MongoDB ID
+          example: "507f1f77bcf86cd799439011"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                personal_details:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    email:
+                      type: string
+                    gender:
+                      type: string
+                    annual_income:
+                      type: number
+                location:
+                  type: object
+                  properties:
+                    land_size_acres:
+                      type: number
+                    village:
+                      type: string
+                    district:
+                      type: string
+                    state:
+                      type: string
+                    pincode:
+                      type: string
+                species:
+                  type: object
+                  properties:
+                    poultry_details:
+                      type: object
+                    pig_details:
+                      type: object
+                monitoring:
+                  type: object
+                  properties:
+                    sensors:
+                      type: array
+                    monitoring_equipment:
+                      type: array
+                financial_profile:
+                  type: object
+                  properties:
+                    has_loan:
+                      type: boolean
+                    has_insurance:
+                      type: boolean
+      responses:
+        '200':
+          description: Farmer updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    description: Updated farmer profile
+                  message:
+                    type: string
+                    example: "Farmer updated successfully"
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Invalid update data"
+
+  /farmer/delete-by-id/{id}:
+    delete:
+      summary: Delete farmer by ID (protected)
+      tags:
+        - Farmer Profile
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Farmer MongoDB ID
+          example: "507f1f77bcf86cd799439011"
+      responses:
+        '200':
+          description: Farmer deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Farmer deleted successfully"
+        '404':
+          description: Farmer not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Farmer not found"
+
+  /activity/create:
+    post:
+      summary: Create an activity log with AI-powered biosecurity scoring
+      tags:
+        - Activity Logs
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                farmer_id:
+                  type: string
+                  description: Farmer MongoDB ID
+                  example: "507f1f77bcf86cd799439011"
+                activity_type:
+                  type: string
+                  enum: ['cleaning', 'feed_check', 'water_check', 'visitor_entry', 'footbath_change', 'waste_disposal', 'vaccination', 'disease_report', 'temperature_check', 'general_note', 'alert_log']
+                  description: Type of farm activity
+                  example: "vaccination"
+                value:
+                  type: string
+                  description: Additional details about the activity
+                  example: "Vaccinated all birds with Newcastle vaccine"
+                meta:
+                  type: object
+                  description: Additional metadata (optional)
+                  properties:
+                    location:
+                      type: string
+                    temperature:
+                      type: number
+                    humidity:
+                      type: number
+              required:
+                - farmer_id
+                - activity_type
+      responses:
+        '200':
+          description: Activity log created with AI scoring
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      _id:
+                        type: string
+                        example: "507f1f77bcf86cd799439011"
+                      farmer_id:
+                        type: string
+                      activity_type:
+                        type: string
+                      entryDate:
+                        type: string
+                        format: date-time
+                      entryTime:
+                        type: string
+                        pattern: "HH:MM:SS"
+                      exitDate:
+                        type: string
+                        format: date-time
+                      exitTime:
+                        type: string
+                        pattern: "HH:MM:SS"
+                      impact_score:
+                        type: number
+                        minimum: 0
+                        maximum: 5
+                        description: AI biosecurity score (0=critical outbreak, 5=excellent)
+                      weight:
+                        type: number
+                        enum: [1, 2, 3]
+                        description: Score multiplier (1=routine, 2=cleanup, 3=critical)
+                      confidence:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                        description: AI confidence in scoring
+                  message:
+                    type: string
+                    example: "Activity logged successfully"
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Missing required fields"
+
+  /activity/create-from-note:
+    post:
+      summary: Create activity log from handwritten/printed note image (protected)
+      tags:
+        - Activity Logs
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                farmer_id:
+                  type: string
+                  description: Farmer MongoDB ID
+                  example: "507f1f77bcf86cd799439011"
+                note:
+                  type: string
+                  format: binary
+                  description: Image of handwritten/printed note
+                activity_type:
+                  type: string
+                  description: Optional hint for activity type classification
+                  enum: ['cleaning', 'feed_check', 'water_check', 'visitor_entry', 'footbath_change', 'waste_disposal', 'vaccination', 'disease_report', 'temperature_check', 'general_note', 'alert_log']
+              required:
+                - farmer_id
+                - note
+      responses:
+        '200':
+          description: Activity log created from note with AI text extraction and classification
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      _id:
+                        type: string
+                      farmer_id:
+                        type: string
+                      activity_type:
+                        type: string
+                        description: AI-classified activity type
+                      extracted_text:
+                        type: string
+                        description: Text extracted from note image
+                      entryDate:
+                        type: string
+                        format: date-time
+                      entryTime:
+                        type: string
+                      impact_score:
+                        type: number
+                      weight:
+                        type: number
+                      confidence:
+                        type: number
+                  message:
+                    type: string
+                    example: "Activity logged from note"
+        '400':
+          description: Invalid image or extraction failed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Could not extract text from note"
+
+  /activity/get-by-id/{id}:
+    get:
+      summary: Get activity log by ID (protected)
+      tags:
+        - Activity Logs
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Activity log MongoDB ID
+          example: "507f1f77bcf86cd799439011"
+      responses:
+        '200':
+          description: Activity log details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      _id:
+                        type: string
+                      farmer_id:
+                        type: string
+                      activity_type:
+                        type: string
+                      value:
+                        type: string
+                      entryDate:
+                        type: string
+                        format: date-time
+                      entryTime:
+                        type: string
+                        pattern: "HH:MM:SS"
+                      exitDate:
+                        type: string
+                        format: date-time
+                      exitTime:
+                        type: string
+                        pattern: "HH:MM:SS"
+                      impact_score:
+                        type: number
+                      weight:
+                        type: number
+                      confidence:
+                        type: number
+                  message:
+                    type: string
+                    example: "Activity retrieved"
+        '404':
+          description: Activity not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Activity not found"
+
+  /activity/get-by-farmer/{farmer_id}:
+    get:
+      summary: Get all activity logs for a farmer (protected)
+      tags:
+        - Activity Logs
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: farmer_id
+          required: true
+          schema:
+            type: string
+          description: Farmer MongoDB ID or 'me' for current user
+          example: "507f1f77bcf86cd799439011"
+      responses:
+        '200':
+          description: Array of activity logs for farmer, sorted by date
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        _id:
+                          type: string
+                        farmer_id:
+                          type: string
+                        activity_type:
+                          type: string
+                        value:
+                          type: string
+                        entryDate:
+                          type: string
+                          format: date-time
+                        entryTime:
+                          type: string
+                        exitDate:
+                          type: string
+                          format: date-time
+                        exitTime:
+                          type: string
+                        impact_score:
+                          type: number
+                        weight:
+                          type: number
+                  message:
+                    type: string
+                    example: "Activities retrieved"
+        '404':
+          description: Farmer not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Farmer not found"
+
+  /activity/get-all:
+    get:
+      summary: Get all activity logs (protected, admin only)
+      tags:
+        - Activity Logs
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: List of all activity logs across all farmers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      description: Activity log object
+                  message:
+                    type: string
+                    example: "All activities retrieved"
+
+  /activity/update-by-id/{id}:
+    post:
+      summary: Update activity log (protected)
+      tags:
+        - Activity Logs
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Activity log MongoDB ID
+          example: "507f1f77bcf86cd799439011"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                activity_type:
+                  type: string
+                  enum: ['cleaning', 'feed_check', 'water_check', 'visitor_entry', 'footbath_change', 'waste_disposal', 'vaccination', 'disease_report', 'temperature_check', 'general_note', 'alert_log']
+                value:
+                  type: string
+                exitDate:
+                  type: string
+                  format: date-time
+                exitTime:
+                  type: string
+                  pattern: "HH:MM:SS"
+                meta:
+                  type: object
+      responses:
+        '200':
+          description: Activity updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    description: Updated activity log
+                  message:
+                    type: string
+                    example: "Activity updated"
+        '404':
+          description: Activity not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Activity not found"
+
+  /activity/delete-by-id/{id}:
+    delete:
+      summary: Delete activity log by ID (protected)
+      tags:
+        - Activity Logs
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Activity log MongoDB ID
+          example: "507f1f77bcf86cd799439011"
+      responses:
+        '200':
+          description: Activity deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Activity deleted"
+        '404':
+          description: Activity not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Activity not found"
+
+  /schemes/suggest:
+    post:
+      summary: Get AI-explained government scheme recommendations for a farmer
+      tags:
+        - Schemes
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  description: Farmer's phone number
+                  example: "9876543210"
+              required:
+                - phone
+      responses:
+        '200':
+          description: Recommended schemes with AI explanation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                        description: AI-generated explanation of recommended schemes
+                      schemes:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            scheme_id:
+                              type: string
+                            scheme_name:
+                              type: string
+                            description:
+                              type: string
+                            benefits:
+                              type: array
+                              items:
+                                type: string
+                            eligibility:
+                              type: array
+                              items:
+                                type: string
+                            match_score:
+                              type: number
+                  message:
+                    type: string
+                    example: "Schemes recommended successfully"
+        '404':
+          description: Farmer not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Farmer not found"
+
+  /schemes/pdf/send-pdf:
+    post:
+      summary: Generate and send schemes PDF via WhatsApp
+      tags:
+        - Schemes
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  description: Farmer's WhatsApp phone number
+                  example: "919876543210"
+                async:
+                  type: boolean
+                  description: If true, returns immediately; if false, waits for PDF generation
+                  example: false
+              required:
+                - phone
+      responses:
+        '200':
+          description: PDF generated and WhatsApp message sent/queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      pdf_url:
+                        type: string
+                        description: Cloudinary URL of generated PDF
+                      whatsapp_status:
+                        type: string
+                        enum: ['sent', 'queued']
+                  message:
+                    type: string
+                    example: "PDF sent via WhatsApp"
+        '404':
+          description: Farmer not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: false
+                  message:
+                    type: string
+                    example: "Farmer not found"
+
+  /vapi/therapy-call:
+    post:
+      summary: Initiate VAPI therapy call
+      tags:
+        - VAPI Integration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  description: Farmer phone number
+                  example: "9876543210"
+                language:
+                  type: string
+                  description: Preferred language for call
+                  example: "hi"
+      responses:
+        '200':
+          description: Therapy call initiated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Call initiated"
+
+  /vapi/lookup-by-phone:
+    post:
+      summary: Lookup farmer details by phone for VAPI
+      tags:
+        - VAPI Integration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  description: Farmer phone number
+                  example: "9876543210"
+      responses:
+        '200':
+          description: Farmer details for VAPI use
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      species_type:
+                        type: string
+                      location:
+                        type: object
+                      animal_count:
+                        type: number
+
+  /vapi/create-log:
+    post:
+      summary: Create activity log from VAPI call
+      tags:
+        - VAPI Integration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                farmer_id:
+                  type: string
+                activity_type:
+                  type: string
+                  enum: ['cleaning', 'feed_check', 'water_check', 'visitor_entry', 'footbath_change', 'waste_disposal', 'vaccination', 'disease_report', 'temperature_check', 'general_note', 'alert_log']
+                value:
+                  type: string
+      responses:
+        '200':
+          description: Activity logged from VAPI
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    description: Created activity log
+
+  /vapi/weather-news:
+    post:
+      summary: Get weather and agricultural news for farmer's location
+      tags:
+        - VAPI Integration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pincode:
+                  type: string
+                  description: Pincode of farmer location
+                  example: "415301"
+      responses:
+        '200':
+          description: Weather and news data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      weather:
+                        type: object
+                        properties:
+                          temperature:
+                            type: number
+                          condition:
+                            type: string
+                          humidity:
+                            type: number
+                      news:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            title:
+                              type: string
+                            source:
+                              type: string
+                            link:
+                              type: string
+
+  /blog/create:
+    post:
+      summary: Create a blog post (protected)
+      tags:
+        - Blog
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  description: Blog title
+                  example: "Best practices for poultry housing"
+                content:
+                  type: string
+                  description: Blog content/body
+                  example: "Proper housing is essential for poultry health..."
+                author:
+                  type: string
+                  description: Author name
+                  example: "Agricultural Expert"
+                tags:
+                  type: array
+                  items:
+                    type: string
+                  description: Blog tags
+                  example: ["poultry", "housing", "biosecurity"]
+              required:
+                - title
+                - content
+      responses:
+        '200':
+          description: Blog created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    description: Created blog object
+                  message:
+                    type: string
+                    example: "Blog created"
+
+  /blog/get-by-id/{id}:
+    get:
+      summary: Get blog by ID (protected)
+      tags:
+        - Blog
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Blog MongoDB ID
+      responses:
+        '200':
+          description: Blog details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      _id:
+                        type: string
+                      title:
+                        type: string
+                      content:
+                        type: string
+                      author:
+                        type: string
+                      tags:
+                        type: array
+                        items:
+                          type: string
+                      createdAt:
+                        type: string
+                        format: date-time
+
+  /blog/get-all:
+    get:
+      summary: List all blogs (protected)
+      tags:
+        - Blog
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: List of blogs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      description: Blog objects
+
+  /blog/delete-by-id/{id}:
+    delete:
+      summary: Delete blog (protected)
+      tags:
+        - Blog
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Blog deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Blog deleted"
+
+  /blog/update-by-id/{id}:
+    post:
+      summary: Update blog (protected)
+      tags:
+        - Blog
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                content:
+                  type: string
+                author:
+                  type: string
+                tags:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Blog updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    description: Updated blog
+
+  /dummyuser/register:
+    post:
+      summary: Register dummy/test user
+      tags:
+        - Dummy User
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  description: User email
+                  example: "test@example.com"
+                password:
+                  type: string
+                  description: User password
+                  example: "Password@123"
+                name:
+                  type: string
+                  description: User name
+                  example: "Test User"
+              required:
+                - email
+                - password
+      responses:
+        '200':
+          description: User registered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Registered successfully"
+
+  /dummyuser/login:
+    post:
+      summary: Login dummy/test user
+      tags:
+        - Dummy User
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: "test@example.com"
+                password:
+                  type: string
+                  example: "Password@123"
+              required:
+                - email
+                - password
+      responses:
+        '200':
+          description: Logged in successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      token:
+                        type: string
+                  message:
+                    type: string
+                    example: "Logged in"
+
+  /dummyuser/does-email-exists:
+    post:
+      summary: Check if email already registered (protected)
+      tags:
+        - Dummy User
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: "test@example.com"
+              required:
+                - email
+      responses:
+        '200':
+          description: Email check result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: boolean
+
+  /dummyuser/get-by-id/{id}:
+    get:
+      summary: Get dummy user by ID (protected)
+      tags:
+        - Dummy User
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User details
           content:
             application/json:
               schema:
@@ -111,426 +1784,6 @@ paths:
                     type: boolean
                   data:
                     type: object
-                    properties:
-                      id:
-                        type: string
-
-  /farmer/onboard/upload-aadhar:
-    post:
-      summary: Upload Aadhaar and extract fields
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                aadhar:
-                  type: string
-                  format: binary
-      responses:
-        '200':
-          description: Extracted aadhaar fields
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  aadhaar_number:
-                    type: string
-                  phone:
-                    type: string
-                  name:
-                    type: string
-                  district:
-                    type: string
-                  state:
-                    type: string
-                  pincode:
-                    type: string
-
-  /farmer/does-phone-exist:
-    post:
-      summary: Check if phone exists (protected)
-      security:
-        - cookieAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                phone:
-                  type: string
-              required:
-                - phone
-      responses:
-        '200':
-          description: boolean
-          content:
-            application/json:
-              schema:
-                type: boolean
-
-  /farmer/get-by-id/{id}:
-    get:
-      summary: Get farmer by _id (protected)
-      security:
-        - cookieAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Farmer doc
-          content:
-            application/json:
-              schema:
-                type: object
-
-  /farmer/get-all:
-    get:
-      summary: Get all farmers (protected)
-      security:
-        - cookieAuth: []
-      responses:
-        '200':
-          description: List of farmers
-
-  /farmer/update-by-id/{id}:
-    post:
-      summary: Update farmer by id (protected)
-      security:
-        - cookieAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-      responses:
-        '200':
-          description: Updated doc
-
-  /farmer/delete-by-id/{id}:
-    delete:
-      summary: Delete farmer by id (protected)
-      security:
-        - cookieAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Deleted
-
-  /activity/create:
-    post:
-      summary: Create an activity log (protected) — AI scoring is applied server-side
-      security:
-        - cookieAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ActivityCreateRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ActivityCreateRequest'
-      responses:
-        '200':
-          description: Created activity log
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ActivityLog'
-
-  /activity/create-from-note:
-    post:
-      summary: Create an activity log from a handwritten/printed note image (protected)
-      security:
-        - cookieAuth: []
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                note:
-                  type: string
-                  format: binary
-                activity_type:
-                  type: string
-                  description: optional hint for the activity type
-            required:
-              - note
-      responses:
-        '200':
-          description: Created activity log (from note)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ActivityLog'
-
-  /activity/get-by-id/{id}:
-    get:
-      summary: Get activity by id (protected)
-      security:
-        - cookieAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Activity log
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ActivityLog'
-
-  /activity/get-by-farmer/{farmer_id}:
-    get:
-      summary: Get activities for a farmer (protected). Use 'me' to fetch current user's logs.
-      security:
-        - cookieAuth: []
-      parameters:
-        - in: path
-          name: farmer_id
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Array of ActivityLog
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ActivityLog'
-
-  /activity/get-all:
-    get:
-      summary: Get all activity logs (protected)
-      security:
-        - cookieAuth: []
-      responses:
-        '200':
-          description: List of activity logs
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ActivityLog'
-
-  /activity/update-by-id/{id}:
-    post:
-      summary: Update activity by id (protected)
-      security:
-        - cookieAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-      responses:
-        '200':
-          description: Updated activity
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ActivityLog'
-
-  /activity/delete-by-id/{id}:
-    delete:
-      summary: Delete activity by id (protected)
-      security:
-        - cookieAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Deleted
-
-  /blog/create:
-    post:
-      summary: Create a blog (protected)
-      security:
-        - cookieAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-      responses:
-        '200':
-          description: Created
-
-  /blog/get-by-id/{id}:
-    get:
-      summary: Get blog by id (protected)
-      security:
-        - cookieAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Blog
-
-  /blog/get-all:
-    get:
-      summary: List blogs (protected)
-      security:
-        - cookieAuth: []
-      responses:
-        '200':
-          description: List
-
-  /blog/delete-by-id/{id}:
-    delete:
-      summary: Delete blog (protected)
-      security:
-        - cookieAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Deleted
-
-  /blog/update-by-id/{id}:
-    post:
-      summary: Update blog (protected)
-      security:
-        - cookieAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-
-  /dummyuser/register:
-    post:
-      summary: Register dummy user
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-      responses:
-        '200':
-          description: Registered
-
-  /dummyuser/login:
-    post:
-      summary: Login dummy user
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-      responses:
-        '200':
-          description: Logged in
-
-  /dummyuser/does-email-exists:
-    post:
-      summary: Check email exists (protected)
-      security:
-        - cookieAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-  /dummyuser/get-by-id/{id}:
-    get:
-      summary: Get dummy user by id (protected)
-      security:
-        - cookieAuth: []
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-
-    /vapi/therapy-call:
-      post:
-        summary: Start a therapy call via VAPI (public)
-        requestBody:
-          required: true
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  phoneNumber:
-                    type: string
-                  name:
-                    type: string
-                required:
-                  - phoneNumber
-        responses:
-          '200':
-            description: VAPI call initiated
-            content:
-              application/json:
-                schema:
-                  type: object
-                  properties:
-                    success:
-                      type: boolean
-                    data:
-                      type: object
 
 components:
   securitySchemes:
@@ -558,18 +1811,190 @@ components:
       example:
         success: true
         data:
-          token: "<jwt>"
-          id: "<farmer_id>"
-          name: "ABC"
+          token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          id: "507f1f77bcf86cd799439011"
+          name: "Rajesh Kumar"
           role: "farmer"
+
+    PersonalDetails:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "Rajesh Kumar"
+        phone:
+          type: string
+          example: "9876543210"
+        email:
+          type: string
+          example: "farmer@example.com"
+        gender:
+          type: string
+          enum: ['male', 'female', 'other']
+        category:
+          type: string
+          enum: ['SC', 'ST', 'OBC', 'General', 'Other']
+        annual_income:
+          type: number
+          example: 250000
+
+    AadhaarFields:
+      type: object
+      properties:
+        aadhaar_number:
+          type: string
+          example: "123456789012"
+        aadhar_name:
+          type: string
+          example: "Rajesh Kumar"
+        aadhar_phone:
+          type: string
+          example: "9876543210"
+        aadhar_district:
+          type: string
+          example: "Kolhapur"
+        aadhar_state:
+          type: string
+          example: "Maharashtra"
+        aadhar_pincode:
+          type: string
+          example: "415301"
+
+    Location:
+      type: object
+      properties:
+        land_size_acres:
+          type: number
+          example: 5
+        village:
+          type: string
+          example: "Kagal"
+        district:
+          type: string
+          example: "Kolhapur"
+        state:
+          type: string
+          example: "Maharashtra"
+        pincode:
+          type: string
+          example: "415301"
+
+    PoultryDetails:
+      type: object
+      properties:
+        production_type:
+          type: string
+          enum: ['broilers', 'layers']
+          example: "broilers"
+        flock_size:
+          type: number
+          example: 500
+        housing_type:
+          type: string
+          enum: ['open', 'closed']
+          example: "closed"
+        batching_system:
+          type: string
+          description: Batching system used
+          example: "weekly"
+
+    PigDetails:
+      type: object
+      properties:
+        production_type:
+          type: string
+          enum: ['breeding', 'fattening']
+          example: "breeding"
+        herd_size:
+          type: number
+          example: 30
+        housing_type:
+          type: string
+          enum: ['open', 'closed']
+          example: "closed"
+
+    Species:
+      type: object
+      properties:
+        species_type:
+          type: string
+          enum: ['poultry', 'pig', 'both']
+          example: "poultry"
+        poultry_details:
+          $ref: '#/components/schemas/PoultryDetails'
+        pig_details:
+          $ref: '#/components/schemas/PigDetails'
+
+    Monitoring:
+      type: object
+      properties:
+        sensors:
+          type: array
+          items:
+            type: string
+            enum: ['temperature', 'humidity', 'ammonia', 'co2', 'water_level', 'feed_level', 'motion', 'activity', 'body_weight', 'body_temperature', 'cough_detection']
+          example: ["temperature", "humidity"]
+        monitoring_equipment:
+          type: array
+          items:
+            type: string
+            enum: ['cctv_basic', 'cctv_ai', 'microphone_ai', 'smart_door', 'rfid_gate', 'smoke_detector', 'gas_leak_detector']
+          example: ["cctv_basic"]
+
+    FinancialProfile:
+      type: object
+      properties:
+        has_loan:
+          type: boolean
+          example: false
+        has_insurance:
+          type: boolean
+          example: true
+        loan_type:
+          type: string
+          example: "NABARD"
+        insurance_type:
+          type: string
+          example: "Pradhan Mantri Suraksha Bima Yojana"
+
+    FarmerProfile:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: "507f1f77bcf86cd799439011"
+        personal_details:
+          $ref: '#/components/schemas/PersonalDetails'
+        aadhar_fields:
+          $ref: '#/components/schemas/AadhaarFields'
+        location:
+          $ref: '#/components/schemas/Location'
+        species:
+          $ref: '#/components/schemas/Species'
+        monitoring:
+          $ref: '#/components/schemas/Monitoring'
+        financial_profile:
+          $ref: '#/components/schemas/FinancialProfile'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
     ActivityCreateRequest:
       type: object
       properties:
+        farmer_id:
+          type: string
+          example: "507f1f77bcf86cd799439011"
         activity_type:
           type: string
-          description: one of cleaning, feed_check, water_check, visitor_entry, footbath_change, waste_disposal, vaccination, disease_report, temperature_check, general_note
+          enum: ['cleaning', 'feed_check', 'water_check', 'visitor_entry', 'footbath_change', 'waste_disposal', 'vaccination', 'disease_report', 'temperature_check', 'general_note', 'alert_log']
+          example: "vaccination"
         value:
           type: string
+          example: "Vaccinated all birds with Newcastle vaccine"
         meta:
           type: object
           properties:
@@ -578,8 +2003,8 @@ components:
             quantity:
               type: number
       required:
+        - farmer_id
         - activity_type
-        - value
 
     ActivityLog:
       type: object
@@ -590,29 +2015,79 @@ components:
           type: string
         activity_type:
           type: string
+          enum: ['cleaning', 'feed_check', 'water_check', 'visitor_entry', 'footbath_change', 'waste_disposal', 'vaccination', 'disease_report', 'temperature_check', 'general_note', 'alert_log']
         value:
           type: string
+        entryDate:
+          type: string
+          format: date-time
+          description: Date when activity started
+        entryTime:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]:[0-5][0-9]$"
+          description: Time when activity started (HH:MM:SS)
+        exitDate:
+          type: string
+          format: date-time
+          description: Date when activity ended
+        exitTime:
+          type: string
+          pattern: "^[0-2][0-9]:[0-5][0-9]:[0-5][0-9]$"
+          description: Time when activity ended (HH:MM:SS)
         impact_score:
           type: number
           minimum: 0
           maximum: 5
+          description: "AI biosecurity score (0=critical outbreak, 5=excellent practice)"
         weight:
           type: number
-          minimum: 1
-          maximum: 3
-        description:
-          type: string
+          enum: [1, 2, 3]
+          description: "Score multiplier (1=routine, 2=cleanup, 3=critical)"
         confidence:
           type: number
           minimum: 0
           maximum: 1
-        timestamp:
-          type: string
-          format: date-time
+          description: AI confidence in scoring
         meta:
           type: object
-          properties:
-            location:
-              type: string
-            quantity:
-              type: number
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    SchemeRecommendation:
+      type: object
+      properties:
+        scheme_id:
+          type: string
+        scheme_name:
+          type: string
+          example: "PMFBY - Pradhan Mantri Fasal Bima Yojana"
+        description:
+          type: string
+        benefits:
+          type: array
+          items:
+            type: string
+        eligibility:
+          type: array
+          items:
+            type: string
+        match_score:
+          type: number
+        ministry:
+          type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "An error occurred"
+        data:
+          type: object

@@ -8,8 +8,10 @@ const tokenLasts = '365d';
 
 exports.apiRegister = async function (req, res) {
   try {
-    // Expect uploaded aadhar file
-    if (!req.file) {
+    // Expect uploaded aadhar file (from upload.any)
+    // With upload.any(), files are in req.files array
+    const aadharFile = req.files && req.files.find(f => f.fieldname === 'aadhar');
+    if (!aadharFile) {
       res.locals.data = { isValid: false };
       res.locals.message = 'aadhar file is required for onboarding';
       return new JsonResponse(req, res).jsonError();
@@ -23,20 +25,28 @@ exports.apiRegister = async function (req, res) {
       return new JsonResponse(req, res).jsonError();
     }
 
-    const filePath = req.file.path;
+    // Required species data
+    const species_type = req.body.species_type || 'poultry';
+    if (!['poultry', 'pig', 'both'].includes(species_type)) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'species_type must be poultry, pig, or both';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const filePath = aadharFile.path;
     const { extractAadharFields } = require('../helper/geminiHelper');
     // extract fields from aadhar using external helper
     const extracted = await extractAadharFields(filePath);
 
-    // extracted should contain at least phone (used as unique key)
-    if (!extracted || !extracted.phone) {
+    // Validate that name, phone, district, state were extracted from Aadhaar
+    if (!extracted.name || !extracted.phone || !extracted.district || !extracted.state) {
       res.locals.data = { isValid: false };
-      res.locals.message = 'Failed to extract phone from aadhar';
+      res.locals.message = 'Could not extract required fields from Aadhaar. Please ensure the image is clear.';
       return new JsonResponse(req, res).jsonError();
     }
 
-    // check uniqueness
-    let farmerModel = new Farmer(extracted);
+    // check uniqueness on personal_details.phone (from extracted data)
+    let farmerModel = new Farmer({ personal_details: { phone: extracted.phone } });
     const phoneExists = await farmerModel.doesPhoneExist(extracted.phone);
     if (phoneExists) {
       res.locals.data = { isValid: false };
@@ -44,48 +54,74 @@ exports.apiRegister = async function (req, res) {
       return new JsonResponse(req, res).jsonError();
     }
 
-    // assemble cleaned data and attach aadhar path and any extracted fields
-    farmerModel.cleanUp();
-    const cleaned = farmerModel.data;
-    cleaned.aadhar = filePath;
-  // hash password before storing
-  const salt = await bcrypt.genSalt(10);
-  cleaned.password = await bcrypt.hash(rawPassword, salt);
-    // also attach extracted pincode/name/state/district if present
-    if (extracted.name) cleaned.name = extracted.name;
-    if (extracted.district) cleaned.district = extracted.district;
-    if (extracted.state) cleaned.state = extracted.state;
-    if (extracted.pincode) cleaned.pincode = extracted.pincode;
+    // Build farmer data with new nested schema structure
+    // Using ONLY extracted Aadhaar data for name, phone, district, state, pincode
+    // NOTE: password will be hashed by pre-save hook in Farmer model
+    const farmerData = {
+      personal_details: {
+        name: extracted.name,
+        phone: extracted.phone,
+        email: req.body.email || '',
+        gender: req.body.gender || null,
+        category: req.body.category || null,
+        annual_income: req.body.annual_income || null
+      },
+      aadhar_fields: {
+        aadhaar_number: extracted.aadhar_number || '',
+        aadhar_name: extracted.name || '',
+        aadhar_phone: extracted.phone || '',
+        aadhar_district: extracted.district || '',
+        aadhar_state: extracted.state || '',
+        aadhar_pincode: extracted.pincode || ''
+      },
+      location: {
+        land_size_acres: req.body.land_size_acres || 0,
+        village: req.body.village || '',
+        district: extracted.district,
+        state: extracted.state,
+        pincode: extracted.pincode || ''
+      },
+      species: {
+        species_type: species_type,
+        poultry_details: {
+          production_type: req.body.poultry_production_type || null,
+          flock_size: req.body.poultry_flock_size || null,
+          housing_type: req.body.poultry_housing_type || null,
+          batching_system: req.body.poultry_batching_system || null
+        },
+        pig_details: {
+          production_type: req.body.pig_production_type || null,
+          herd_size: req.body.pig_herd_size || null,
+          housing_type: req.body.pig_housing_type || null
+        }
+      },
+      monitoring: {
+        sensors: Array.isArray(req.body.sensors) ? req.body.sensors : [],
+        monitoring_equipment: Array.isArray(req.body.monitoring_equipment) ? req.body.monitoring_equipment : []
+      },
+      financial_profile: {
+        has_loan: req.body.has_loan === 'true' || req.body.has_loan === true || false,
+        has_insurance: req.body.has_insurance === 'true' || req.body.has_insurance === true || false,
+        loan_type: req.body.loan_type || null,
+        insurance_type: req.body.insurance_type || null
+      },
+      password: rawPassword,
+      role: 'farmer'
+    };
 
-    // Merge optional onboarding fields from req.body (form-data)
-    // Accept farm_profile, infrastructure, biosecurity, financial_profile, health_status, preferences as JSON strings or objects
-    function parseMaybeJSON(field) {
-      if (!req.body[field]) return null;
-      try {
-        return typeof req.body[field] === 'string' ? JSON.parse(req.body[field]) : req.body[field];
-      } catch (e) {
-        return req.body[field];
-      }
-    }
+    // Save to database using Mongoose model
+    // Create a new Farmer instance using Farmer class
+    let newFarmer = new Farmer();
+    Object.assign(newFarmer, farmerData);
+    
+    // Call the save method from FarmerModel directly
+    // Get the underlying Mongoose model
+    const mongoose = require('mongoose');
+    const FarmerModel = mongoose.model('Farmer');
+    const mongooseFarmer = new FarmerModel(farmerData);
+    const saved = await mongooseFarmer.save();
 
-    const optionalFields = ['farm_profile', 'infrastructure', 'biosecurity', 'financial_profile', 'health_status', 'preferences'];
-    for (const f of optionalFields) {
-      const value = parseMaybeJSON(f);
-      if (value) cleaned[f] = { ...(cleaned[f] || {}), ...value };
-    }
-
-    // ensure minimal farm_profile data exists (either from extraction or provided fields)
-    if (!cleaned.farm_profile || !cleaned.farm_profile.farm_type || typeof cleaned.farm_profile.animal_count === 'undefined') {
-      res.locals.data = { isValid: false };
-      res.locals.message = 'farm_profile.farm_type and farm_profile.animal_count are required (extracted or provided)';
-      return new JsonResponse(req, res).jsonError();
-    }
-
-    const farmersCollection = require('../db').db().collection('farmer');
-    const insertResult = await farmersCollection.insertOne(cleaned);
-    const inserted = insertResult.ops && insertResult.ops[0] ? insertResult.ops[0] : (insertResult.insertedId ? { _id: insertResult.insertedId, ...cleaned } : cleaned);
-
-    const token = jwt.sign({ _id: inserted._id, name: inserted.name }, process.env.JWTSECRET, { expiresIn: tokenLasts });
+    const token = jwt.sign({ _id: saved._id, name: saved.personal_details.name }, process.env.JWTSECRET, { expiresIn: tokenLasts });
     // set httpOnly cookie
     res.cookie('token', token, {
       httpOnly: true,
@@ -93,7 +129,7 @@ exports.apiRegister = async function (req, res) {
       sameSite: 'Lax',
       maxAge: 1000 * 60 * 60 * 24 * 365
     });
-    const tokenData = { token, id: inserted._id, name: inserted.name, role: 'farmer' };
+    const tokenData = { token, id: saved._id, name: saved.personal_details.name, role: 'farmer' };
     new JsonResponse(req, res).jsonSuccess(tokenData, 'Register success');
   } catch (error) {
     res.locals.data = { isValid: false };
@@ -102,9 +138,8 @@ exports.apiRegister = async function (req, res) {
   }
 };
 
-// simple login by farmer_id (could be phone in real apps)
+// simple login by phone
 exports.apiLogin = async function (req, res) {
-    console.log("Login request body:", req.body);
   const { phone } = req.body;
   const { password } = req.body;
   if (!password) {
@@ -120,22 +155,24 @@ exports.apiLogin = async function (req, res) {
 
   let farmer = new Farmer();
   let farmerDoc = await farmer.findByPhone(phone);
+  
   if (farmerDoc) {
     // verify password
-    const ok = await bcrypt.compare(password, farmerDoc.password || farmerDoc.passwordHash || '');
-    if (!ok) {
+    const passwordMatch = await bcrypt.compare(password, farmerDoc.password || '');
+    
+    if (!passwordMatch) {
       res.locals.data = { isValid: false, loginFailed: true };
       res.locals.message = new Messages().INVALID_CREDENTIALS;
       return new JsonResponse(req, res).jsonError();
     }
-    const token = jwt.sign({ _id: farmerDoc._id, name: farmerDoc.name }, process.env.JWTSECRET, { expiresIn: tokenLasts });
+    const token = jwt.sign({ _id: farmerDoc._id, name: farmerDoc.personal_details.name }, process.env.JWTSECRET, { expiresIn: tokenLasts });
     res.cookie('token', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'Lax',
       maxAge: 1000 * 60 * 60 * 24 * 365
     });
-    const data = { token, id: farmerDoc._id, name: farmerDoc.name, role: 'farmer' };
+    const data = { token, id: farmerDoc._id, name: farmerDoc.personal_details.name, role: 'farmer' };
     new JsonResponse(req, res).jsonSuccess(data, 'Login success');
   } else {
     res.locals.data = { isValid: false, loginFailed: true };
@@ -187,13 +224,23 @@ exports.uploadAadhar = async function (req, res) {
     const { extractAadharFields } = require('../helper/geminiHelper');
     const extracted = await extractAadharFields(filePath);
 
-    // optionally persist aadhar path and extracted fields if phone present in body
+    // optionally persist aadhar fields and extracted data if phone present in body
     if (req.body.phone) {
-      let farmerModel = new Farmer(req.body);
+      let farmerModel = new Farmer();
       const existing = await farmerModel.findByPhone(req.body.phone);
       if (existing) {
-        // update existing farmer with aadhar path and extracted fields
-        await farmerModel.updateById(existing._id, { aadhar: filePath, ...extracted });
+        // update existing farmer with aadhar_fields
+        const updateData = {
+          aadhar_fields: {
+            name: extracted.name || '',
+            phone: extracted.phone || req.body.phone,
+            aadhar_number: extracted.aadhar_number || '',
+            district: extracted.district || '',
+            state: extracted.state || '',
+            pincode: extracted.pincode || ''
+          }
+        };
+        await farmerModel.updateById(existing._id, updateData);
       }
     }
 
@@ -208,6 +255,11 @@ exports.uploadAadhar = async function (req, res) {
 exports.getById = async function (req, res) {
   let farmer = new Farmer();
   let farmerDoc = await farmer.getById(req.params.id);
+  if (!farmerDoc) {
+    res.locals.data = { isValid: false };
+    res.locals.message = 'Farmer not found';
+    return new JsonResponse(req, res).jsonError();
+  }
   new JsonResponse(req, res).jsonSuccess(farmerDoc, new Messages().SUCCESSFULLY_RECEIVED);
 };
 

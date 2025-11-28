@@ -1,11 +1,20 @@
 const JsonResponse = require('../helper/JsonResponse');
 const Messages = require('../constants/Message');
 const { makeTherapyCall } = require('../helper/vapiService');
-const { scoreActivity } = require('../helper/geminiHelper');
+const { scoreActivity, extractEntryExitTimes } = require('../helper/geminiHelper');
 const ActivityLog = require('../models/ActivityLog');
 const mongoose = require('mongoose');
 const axios = require('axios');
 const Farmer = require('../models/Farmer');
+
+// Helper function to get current time in HH:MM:SS format
+function getCurrentTimeString() {
+  const now = new Date();
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  const seconds = String(now.getSeconds()).padStart(2, '0');
+  return `${hours}:${minutes}:${seconds}`;
+}
 
 /**
  * Simple VAPI controller - placeholder for a calling agent integration.
@@ -76,13 +85,14 @@ exports.getUserByPhone = async function (req, res) {
       return new JsonResponse(req, res).jsonSuccess(null, 'No user found');
     }
 
-    // Return only basic public fields
+    // Return only basic public fields from new schema
     const publicData = {
       farmer_id: doc._id,
-      name: doc.name || '',
-      phone: doc.phone || '',
-      district: doc.district || '',
-      state: doc.state || ''
+      name: doc.personal_details?.name || '',
+      phone: doc.personal_details?.phone || '',
+      district: doc.location?.district || '',
+      state: doc.location?.state || '',
+      species_type: doc.species?.species_type || ''
     };
 
     new JsonResponse(req, res).jsonSuccess(publicData, 'User found');
@@ -97,6 +107,7 @@ exports.getUserByPhone = async function (req, res) {
  * Create an ActivityLog synchronously (called by VAPI agent during the call).
  * Minimal input required: activity_type, farmer_id, value
  * Public endpoint (no auth) intended to be called by trusted agents.
+ * Extracts entry/exit times from the value text using AI.
  */
 exports.createLogRealtime = async function (req, res) {
   try {
@@ -126,6 +137,22 @@ exports.createLogRealtime = async function (req, res) {
     // Call AI scorer
     const aiResult = await scoreActivity(activity_type, value);
 
+    // Extract entry/exit dates and times from the value text using AI
+    const extractedTimes = await extractEntryExitTimes(value);
+
+    // Use extracted times if available, otherwise use current date/time
+    const entryDate = extractedTimes.entryDate 
+      ? new Date(extractedTimes.entryDate) 
+      : new Date();
+    
+    const entryTime = extractedTimes.entryTime || getCurrentTimeString();
+    
+    const exitDate = extractedTimes.exitDate 
+      ? new Date(extractedTimes.exitDate) 
+      : null;
+    
+    const exitTime = extractedTimes.exitTime || '';
+
     const doc = {
       farmer_id: farmerIdCast,
       activity_type,
@@ -134,6 +161,10 @@ exports.createLogRealtime = async function (req, res) {
       weight: aiResult.weight,
       description: aiResult.description,
       confidence: aiResult.confidence,
+      entryDate,
+      entryTime,
+      exitDate,
+      exitTime,
       meta: { source: 'vapi-realtime' }
     };
 

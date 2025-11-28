@@ -16,7 +16,14 @@ exports.suggestForPhone = async function (req, res) {
     const top3 = suggestions.slice(0, 3);
 
     // Build a concise prompt for the AI explaining why these top 3 schemes fit this farmer
-    const farmerSummary = `Farmer: name=${farmer.name || 'N/A'}, phone=${farmer.phone}, state=${farmer.state || 'N/A'}, farm_types=${(farmer.farm_profile && farmer.farm_profile.farm_type) || ''}, animal_count=${(farmer.farm_profile && farmer.farm_profile.animal_count) || ''}, farm_size_acres=${(farmer.farm_profile && farmer.farm_profile.farm_size_acres) || ''}, infrastructure=${JSON.stringify(farmer.infrastructure || {})}`;
+    const farmerName = farmer.personal_details?.name || 'N/A';
+    const farmerPhone = farmer.personal_details?.phone || phone;
+    const farmerState = farmer.location?.state || 'N/A';
+    const speciesType = farmer.species?.species_type || '';
+    const animalCount = (farmer.species?.poultry_details?.flock_size || 0) + (farmer.species?.pig_details?.herd_size || 0);
+    const landSize = farmer.location?.land_size_acres || 0;
+
+    const farmerSummary = `Farmer: name=${farmerName}, phone=${farmerPhone}, state=${farmerState}, species_types=${speciesType}, animal_count=${animalCount}, land_size_acres=${landSize}`;
 
     const schemesText = top3.map((s, idx) => `${idx + 1}. ${s.scheme_name} — ${s.level} - ${s.state || 'central'}. Brief: ${s.matched_signals && s.matched_signals.description ? s.matched_signals.description : (s.scheme_name)}.`).join('\n');
 
@@ -39,7 +46,7 @@ exports.suggestForPhone = async function (req, res) {
     if (!aiMessage) {
       // fallback deterministic message
       const lines = top3.map((s, i) => `${i + 1}. ${s.scheme_name} (${s.level}${s.state ? ' - ' + s.state : ''})`);
-      aiMessage = `Top recommendations for ${farmer.name || 'this farmer'}: ${lines.join('; ')}. These are chosen because they match the farm type, size and infrastructure signals in your profile. Prioritise the first scheme as it best matches your state and minimum requirements.`;
+      aiMessage = `Top recommendations for ${farmerName || 'this farmer'}: ${lines.join('; ')}. These are chosen because they match your species type, farm size and monitoring setup. Prioritise the first scheme as it best matches your state and requirements.`;
     }
 
     // Return message + top3 details so UI can display both explanation and actionable data

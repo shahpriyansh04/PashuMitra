@@ -6,16 +6,51 @@ const cache = new Map();
 const DEFAULT_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 function normalizeFarmer(farmer) {
+  // Handle new nested schema structure
+  const species = farmer.species || {};
+  const location = farmer.location || {};
+  const financialProfile = farmer.financial_profile || {};
+  const monitoring = farmer.monitoring || {};
+  const personalDetails = farmer.personal_details || {};
+
+  // Determine farm type from species_type
+  let farm_types = [];
+  if (species.species_type === 'poultry') farm_types = ['poultry'];
+  else if (species.species_type === 'pig') farm_types = ['pig'];
+  else if (species.species_type === 'both') farm_types = ['poultry', 'pig'];
+
+  // Get animal count from species details
+  let animal_count = 0;
+  if (species.poultry_details && species.poultry_details.flock_size) {
+    animal_count += species.poultry_details.flock_size;
+  }
+  if (species.pig_details && species.pig_details.herd_size) {
+    animal_count += species.pig_details.herd_size;
+  }
+
+  // Determine if farmer has loan or insurance
+  const hasLoan = financialProfile.has_loan || false;
+  const hasInsurance = financialProfile.has_insurance || false;
+
   return {
-    farm_types: Array.isArray(farmer.farm_profile?.farm_type) ? farmer.farm_profile.farm_type : (farmer.farm_profile?.farm_type ? [farmer.farm_profile.farm_type] : []),
-    animal_count: Number(farmer.farm_profile?.animal_count || farmer.farm_profile?.animal_count === 0 ? farmer.farm_profile.animal_count : (farmer.animal_count || 0)),
-    farm_size_acres: Number(farmer.farm_profile?.farm_size_acres || farmer.farm_size_acres || 0),
-    land_type: farmer.farm_profile?.land_type || farmer.land_type || '',
-    income_level: farmer.financial_profile?.annual_income ? (farmer.financial_profile.annual_income > 100000 ? 'high' : (farmer.financial_profile.annual_income > 50000 ? 'medium' : 'low')) : (farmer.income_level || 'low'),
-    state: farmer.state || (farmer.preferences && farmer.preferences.state) || null,
-    infrastructure: farmer.infrastructure || {},
-    biosecurity: farmer.biosecurity || {},
-    recent_disease_outbreak: farmer.health_status?.recent_disease_outbreak || false,
+    farm_types: farm_types,
+    animal_count: animal_count,
+    farm_size_acres: location.land_size_acres || 0,
+    land_type: 'owned', // default assumption
+    income_level: personalDetails.annual_income ? (personalDetails.annual_income > 100000 ? 'high' : (personalDetails.annual_income > 50000 ? 'medium' : 'low')) : 'low',
+    state: location.state || null,
+    infrastructure: {
+      has_sensors: (monitoring.sensors && monitoring.sensors.length > 0),
+      has_monitoring_equipment: (monitoring.monitoring_equipment && monitoring.monitoring_equipment.length > 0)
+    },
+    financial: {
+      has_loan: hasLoan,
+      has_insurance: hasInsurance,
+      loan_type: financialProfile.loan_type || null,
+      insurance_type: financialProfile.insurance_type || null
+    },
+    biosecurity: {}, // Empty for now, can be extended based on monitoring data
+    recent_disease_outbreak: false
   };
 }
 
@@ -58,6 +93,15 @@ function scoreScheme(scheme, farmerNorm) {
   // infrastructure fraction
   const infraFraction = infraMatchFraction(sig.infrastructure_needs || [], farmerNorm.infrastructure);
 
+  // financial eligibility bonus: schemes favoring farmers with loans/insurance
+  let financialBonus = 0;
+  if (sig.financial_support && farmerNorm.financial.has_loan) {
+    financialBonus += 0.05;
+  }
+  if (sig.insurance_support && farmerNorm.financial.has_insurance) {
+    financialBonus += 0.05;
+  }
+
   // bonuses
   const biosecurityBonus = sig.biosecurity_focus && farmerNorm.biosecurity ? 0.05 : 0;
   const outbreakBonus = sig.recent_disease_outbreak_relevant && farmerNorm.recent_disease_outbreak ? 0.05 : 0;
@@ -72,7 +116,8 @@ function scoreScheme(scheme, farmerNorm) {
     0.07 * landTypeMatch +
     0.05 * incomeMatch +
     biosecurityBonus +
-    outbreakBonus
+    outbreakBonus +
+    financialBonus
   );
 
   return Math.round(Math.max(0, Math.min(1, scoreRaw)) * 100);
@@ -95,6 +140,12 @@ function explainMatch(scheme, farmerNorm) {
     const missing = (sig.infrastructure_needs || []).filter(n => !farmerNorm.infrastructure[n]);
     if (missing.length) reasons.push(`Missing infrastructure: ${missing.join(', ')}`);
     else reasons.push('Infrastructure requirements satisfied');
+  }
+  if (sig.financial_support && farmerNorm.financial.has_loan) {
+    reasons.push(`Supports farmers with loans (you have: ${farmerNorm.financial.loan_type || 'loan'})`);
+  }
+  if (sig.insurance_support && farmerNorm.financial.has_insurance) {
+    reasons.push(`Supports farmers with insurance (you have: ${farmerNorm.financial.insurance_type || 'insurance'})`);
   }
   return reasons;
 }

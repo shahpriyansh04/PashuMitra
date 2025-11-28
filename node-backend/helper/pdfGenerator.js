@@ -11,14 +11,15 @@ function safeText(text) {
 
 /**
  * Generate a PDF summarizing schemes for a farmer and upload to Cloudinary.
- * @param {Object} farmer - Farmer object (name, phone, district, state, pincode, farm_profile...)
+ * @param {Object} farmer - Farmer object (new schema with personal_details, location, etc.)
  * @param {Array} schemes - Array of scheme objects with details
  * @returns {Object} { success, url, raw }
  */
 exports.generateSchemesPdfAndUpload = async (farmer, schemes) => {
   // create temp file
   const tmpDir = os.tmpdir();
-  const fileName = `schemes_${farmer && farmer.phone ? farmer.phone : Date.now()}.pdf`;
+  const farmerPhone = farmer.personal_details?.phone || Date.now();
+  const fileName = `schemes_${farmerPhone}.pdf`;
   const filePath = path.join(tmpDir, fileName);
 
   return new Promise((resolve, reject) => {
@@ -31,12 +32,20 @@ exports.generateSchemesPdfAndUpload = async (farmer, schemes) => {
       doc.fontSize(18).text('Farmer Scheme Recommendations', { align: 'center' });
       doc.moveDown();
 
-      // Farmer info
-      doc.fontSize(12).text(`Name: ${safeText(farmer.name)}`);
-      doc.text(`Phone: ${safeText(farmer.phone)}`);
-      doc.text(`State: ${safeText(farmer.state || '')}`);
-      doc.text(`District: ${safeText(farmer.district || '')}`);
-      doc.text(`Pincode: ${safeText(farmer.pincode || '')}`);
+      // Farmer info from new schema
+      const farmerName = farmer.personal_details?.name || 'N/A';
+      const farmerPhoneNum = farmer.personal_details?.phone || '';
+      const farmerState = farmer.location?.state || '';
+      const farmerDistrict = farmer.location?.district || '';
+      const farmerPincode = farmer.location?.pincode || '';
+      const farmerSpecies = farmer.species?.species_type || '';
+
+      doc.fontSize(12).text(`Name: ${safeText(farmerName)}`);
+      doc.text(`Phone: ${safeText(farmerPhoneNum)}`);
+      doc.text(`State: ${safeText(farmerState)}`);
+      doc.text(`District: ${safeText(farmerDistrict)}`);
+      doc.text(`Pincode: ${safeText(farmerPincode)}`);
+      doc.text(`Species Type: ${safeText(farmerSpecies)}`);
       doc.moveDown();
 
       // Intro
