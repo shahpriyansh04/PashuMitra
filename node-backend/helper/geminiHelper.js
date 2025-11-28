@@ -263,4 +263,65 @@ ${text}`;
   }
 }
 
-module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes };
+/**
+ * Parse tabular/structured handwritten data and extract individual activity entries.
+ * Uses AI to intelligently parse table-like formats and return array of activity objects.
+ * Each object contains: { date, time, exitTime, description, activity_type }
+ */
+async function parseTabularActivityData(text) {
+  try {
+    const prompt = `You are an expert at parsing handwritten tabular farm activity data.
+The farmer has written farm activities in a table or structured list format.
+Parse the text and extract EACH ROW/ENTRY as a separate activity.
+
+For each entry, return ONLY a JSON array of objects with NO markdown, NO code blocks, NO explanations.
+Each object must have this structure (use null for missing values):
+{
+  "date": "YYYY-MM-DD" or null,
+  "entryTime": "HH:MM:SS" or null,
+  "exitTime": "HH:MM:SS" or null,
+  "description": "activity description" or null,
+  "activity_type": "one of: cleaning, feed_check, water_check, visitor_entry, footbath_change, waste_disposal, vaccination, disease_report, temperature_check, general_note, alert_log" or null
+}
+
+Return ONLY the array, like: [{"date":"2025-09-11","entryTime":"08:00:00",...}, {"date":"2025-09-12",...}]
+
+Handwritten Data:
+${text}`;
+
+    const result = await models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: [{ parts: [{ text: prompt }] }]
+    });
+
+    const responseText = (result.text || result.output_text || '').trim();
+    
+    // Extract JSON array from response
+    const jsonMatch = responseText.match(/\[[\s\S]*\]/);
+    
+    if (!jsonMatch) {
+      return [];
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]);
+    
+    // Validate and sanitize the array
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return parsed.map(entry => ({
+      date: entry.date || null,
+      entryTime: entry.entryTime || null,
+      exitTime: entry.exitTime || null,
+      description: entry.description || '',
+      activity_type: entry.activity_type || 'general_note'
+    }));
+  } catch (error) {
+    console.error('Tabular data parsing error:', error.message);
+    // On failure, return empty array
+    return [];
+  }
+}
+
+module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData };

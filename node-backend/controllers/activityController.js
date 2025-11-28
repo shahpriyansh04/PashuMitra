@@ -1,7 +1,7 @@
 const JsonResponse = require('../helper/JsonResponse');
 const ActivityLog = require('../models/ActivityLog');
 const Messages = require('../constants/Message');
-const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes } = require('../helper/geminiHelper');
+const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData } = require('../helper/geminiHelper');
 
 // Helper function to get current time in HH:MM:SS format
 function getCurrentTimeString() {
@@ -62,6 +62,7 @@ exports.createLog = async function (req, res) {
 /**
  * Create an activity log from a handwritten/printed note image.
  * Expects a multipart/form-data upload field named 'note'.
+ * Automatically detects and handles tabular data (creates multiple activities if needed).
  */
 exports.createFromNote = async function (req, res) {
   try {
@@ -81,17 +82,69 @@ exports.createFromNote = async function (req, res) {
     // Extract text from image
     const extractedText = await extractTextFromImage(req.file.path);
 
-    // Determine activity_type: prefer req.body.activity_type if provided, else infer
-    let activity_type = (req.body && req.body.activity_type) ? req.body.activity_type : null;
-    if (!activity_type) {
-      activity_type = await inferActivityFromText(extractedText);
+    // Try to detect if this is tabular data (contains multiple rows with dates/times)
+    // Heuristic: if text contains multiple date/time patterns or line breaks with structure
+    const isTabular = /(\d{1,2}[\/\-]\d{1,2}|\d{1,2}:\d{2}|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|may|june|july|august|september|october|november|december)\b)/gi.test(extractedText) && 
+                      extractedText.split('\n').length > 3;
+
+    let createdActivities = [];
+
+    if (isTabular) {
+      // Parse as tabular data - extract multiple activity entries
+      const entries = await parseTabularActivityData(extractedText);
+
+      if (entries.length > 0) {
+        // Create individual activity logs for each entry
+        for (const entry of entries) {
+          try {
+            // Score the individual activity
+            const aiResult = await scoreActivity(entry.activity_type || 'general_note', entry.description || '');
+
+            // Build entry date/time
+            const entryDate = entry.date ? new Date(entry.date) : new Date();
+            const entryTime = entry.entryTime || getCurrentTimeString();
+            const exitDate = entry.exitTime ? new Date(entry.date || new Date()) : null;
+            const exitTime = entry.exitTime || '';
+
+            const doc = {
+              farmer_id: req.apiUser._id,
+              activity_type: entry.activity_type || 'general_note',
+              value: entry.description || extractedText,
+              impact_score: aiResult.impact_score,
+              weight: aiResult.weight,
+              description: aiResult.description,
+              confidence: aiResult.confidence,
+              entryDate,
+              entryTime,
+              exitDate,
+              exitTime,
+              meta: { ...(req.body.meta || {}), source: 'note-tabular', parsed_from_table: true }
+            };
+
+            const created = await ActivityLog.create(doc);
+            createdActivities.push(created);
+          } catch (entryError) {
+            console.error('Error creating individual activity:', entryError.message);
+            // Continue with next entry if one fails
+          }
+        }
+
+        if (createdActivities.length > 0) {
+          return new JsonResponse(req, res).jsonSuccess(
+            { count: createdActivities.length, activities: createdActivities },
+            `${createdActivities.length} activities logged from tabular note`
+          );
+        }
+      }
     }
 
-    // Use note text as the value
+    // Fallback to single activity mode (non-tabular or tabular parsing failed)
+    const activity_type = (req.body && req.body.activity_type) ? req.body.activity_type : null;
+    const activityTypeToUse = activity_type || await inferActivityFromText(extractedText);
     const value = extractedText;
 
     // Score using AI
-    const aiResult = await scoreActivity(activity_type, value);
+    const aiResult = await scoreActivity(activityTypeToUse, value);
 
     // Extract entry/exit dates and times from the note text using AI
     const extractedTimes = await extractEntryExitTimes(extractedText);
@@ -115,7 +168,7 @@ exports.createFromNote = async function (req, res) {
 
     const doc = {
       farmer_id: req.apiUser._id,
-      activity_type,
+      activity_type: activityTypeToUse,
       value,
       impact_score: aiResult.impact_score,
       weight: aiResult.weight,
