@@ -1,0 +1,207 @@
+export interface Farmer {
+  id: string;
+  name: string;
+  phone: string;
+  aadharNumber?: string;
+  email?: string;
+  pincode: string;
+  farmLocation: {
+    lat: number;
+    lng: number;
+    polygon?: Array<{ lat: number; lng: number }>;
+  };
+  farmBoundary?: Array<[number, number]>;
+  calculatedArea?: number;
+  species: 'poultry' | 'pig' | 'both';
+  poultryDetails?: {
+    productionType: 'broilers' | 'layers';
+    flockSize: number;
+    housingType: 'open' | 'closed';
+    ageGroups: Array<'young' | 'grower' | 'adult'>;
+    batchingSystem: 'all-in-all-out' | 'continuous';
+  };
+  pigDetails?: {
+    herdSize: number;
+    housingType: 'open' | 'closed';
+    ageGroups: Array<'young' | 'grower' | 'adult'>;
+    batchingSystem: 'all-in-all-out' | 'continuous';
+  };
+  sensors: {
+    earTag: boolean;
+    nfc: boolean;
+    other: boolean;
+  };
+  monitoring: {
+    cctv: boolean;
+    microphones: boolean;
+  };
+  createdAt: string;
+}
+
+export interface Animal {
+  id: string;
+  earTagCode: string;
+  farmerId: string;
+  species: 'poultry' | 'pig';
+  breed: string;
+  ageGroup: 'young' | 'grower' | 'adult';
+  healthStatus: 'healthy' | 'warning' | 'critical';
+  vitals: {
+    bodyTemperature: number;
+    heartRate: number;
+    activityLevel: 'high' | 'normal' | 'low' | 'restless' | 'inactive';
+    stepsTaken: number;
+    restingDuration: number;
+  };
+  lastUpdated: string;
+}
+
+export interface SensorReading {
+  id: string;
+  animalId: string;
+  timestamp: string;
+  temperature: number;
+  heartRate: number;
+  activityIndex: number;
+  motion: number;
+}
+
+export interface WeatherData {
+  temperature: number;
+  humidity: number;
+  rainfall: number;
+  date: string;
+}
+
+export interface Alert {
+  id: string;
+  type: 'health' | 'visitor' | 'task' | 'biosecurity';
+  severity: 'info' | 'warning' | 'critical';
+  message: string;
+  animalId?: string;
+  timestamp: string;
+  read: boolean;
+}
+
+export interface Visitor {
+  id: string;
+  name: string;
+  purpose: string;
+  vehicleNumber?: string;
+  entryTime: string;
+  exitTime?: string;
+  qrScanned: boolean;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  description: string;
+  category: 'vaccination' | 'cleaning' | 'inspection' | 'feeding' | 'other';
+  dueDate: string;
+  completed: boolean;
+  priority: 'high' | 'medium' | 'low';
+}
+
+export interface ActivityLog {
+  id: string;
+  farmerId: string;
+  type: 'vehicle_entry' | 'visitor_entry' | 'vaccination' | 'vet_visit' | 'cleaning' | 'feeding' | 'other';
+  description: string;
+  timestamp: string;
+  metadata?: {
+    vehicleNumber?: string;
+    visitorName?: string;
+    notes?: string;
+    photoUrl?: string;
+    status?: string;
+    purpose?: string;
+    location?: string;
+    sick?: string;
+    mortality?: string;
+    area?: string;
+    task?: string;
+    type?: string;
+  };
+}
+
+export interface ComplianceReport {
+  period: string;
+  overallScore: number;
+  missedTasks: string[];
+  riskAlerts: string[];
+  improvements: string[];
+  trend: 'improving' | 'stagnant' | 'declining';
+}
+
+export interface CommunityPost {
+  id: string;
+  author: {
+    name: string;
+    location: string;
+  };
+  content: string;
+  imageUrl?: string;
+  timestamp: string;
+  likes: number;
+  comments: number;
+  shares: number;
+}
+
+export interface GovernmentScheme {
+  id: string;
+  name: string;
+  description: string;
+  eligibility: string[];
+  benefits: string;
+  applicationLink: string;
+  category: 'health' | 'insurance' | 'subsidy' | 'modernization' | 'feed' | 'breed';
+  isEligible: boolean;
+  isPopular: boolean;
+}
+
+export interface SchemeApplication {
+  id: string;
+  schemeId: string;
+  schemeName: string;
+  submittedDate: string;
+  status: 'submitted' | 'in_progress' | 'approved' | 'rejected';
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  agentType?: 'weather' | 'health' | 'news' | 'compliance' | 'context' | 'digital_twin';
+  timestamp: string;
+}
+
+export interface EducationModule {
+  id: string;
+  title: string;
+  description: string;
+  category: 'health' | 'vaccination' | 'nutrition' | 'biosecurity' | 'records';
+  youtubePlaylist?: string;
+  articles?: Array<{ title: string; url: string }>;
+  completed: boolean;
+}
+
+export interface Quiz {
+  id: string;
+  moduleId: string;
+  title: string;
+  questions: Array<{
+    id: string;
+    question: string;
+    options: string[];
+    correctAnswer: number;
+  }>;
+}
+
+export interface QuizResult {
+  quizId: string;
+  score: number;
+  total: number;
+  areasForImprovement: string[];
+  completedAt: string;
+}
