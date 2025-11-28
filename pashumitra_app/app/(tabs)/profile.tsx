@@ -3,7 +3,7 @@ import React from 'react'
 
 const profile = () => {
   return (
-    <View>
+    <View className='flex-1 bg-background'>
       <Text>profile</Text>
     </View>
   )

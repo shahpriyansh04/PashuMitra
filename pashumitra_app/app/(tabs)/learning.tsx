@@ -3,7 +3,7 @@ import React from 'react'
 
 const learning = () => {
   return (
-    <View>
+    <View className='flex-1 bg-background'>
       <Text>learning</Text>
     </View>
   )
