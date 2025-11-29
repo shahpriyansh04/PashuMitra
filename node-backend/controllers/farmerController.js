@@ -54,6 +54,7 @@ exports.apiRegister = async function (req, res) {
       return new JsonResponse(req, res).jsonError();
     }
 
+   
     // Build farmer data with new nested schema structure
     // Using ONLY extracted Aadhaar data for name, phone, district, state, pincode
     // NOTE: password will be hashed by pre-save hook in Farmer model
@@ -114,11 +115,19 @@ exports.apiRegister = async function (req, res) {
     let newFarmer = new Farmer();
     Object.assign(newFarmer, farmerData);
     
+    // Debug: Log what we're about to save
+    console.log('Extracted phone:', extracted.phone);
+    console.log('FarmerData personal_details.phone:', farmerData.personal_details.phone);
+    
     // Call the save method from FarmerModel directly
     // Get the underlying Mongoose model
     const mongoose = require('mongoose');
     const FarmerModel = mongoose.model('Farmer');
     const mongooseFarmer = new FarmerModel(farmerData);
+    
+    // Debug: Log the document before saving
+    console.log('Document to save:', JSON.stringify(mongooseFarmer.toObject(), null, 2));
+    
     const saved = await mongooseFarmer.save();
 
     const token = jwt.sign({ _id: saved._id, name: saved.personal_details.name }, process.env.JWTSECRET, { expiresIn: tokenLasts });
@@ -132,6 +141,27 @@ exports.apiRegister = async function (req, res) {
     const tokenData = { token, id: saved._id, name: saved.personal_details.name, role: 'farmer' };
     new JsonResponse(req, res).jsonSuccess(tokenData, 'Register success');
   } catch (error) {
+    console.log('Full error:', error);
+    console.log('Error code:', error.code);
+    console.log('Error keyPattern:', error.keyPattern);
+    console.log('Error keyValue:', error.keyValue);
+    
+    // Handle duplicate key error specifically
+    if (error.code === 11000) {
+      // Check if it's the phone field causing the issue
+      if (error.keyPattern && error.keyPattern.phone) {
+        res.locals.data = { isValid: false };
+        res.locals.message = 'A farmer with this phone number already exists, or there is a database index conflict. Please contact support.';
+        return new JsonResponse(req, res).jsonError();
+      }
+      // Check if it's personal_details.phone
+      if (error.keyPattern && error.keyPattern['personal_details.phone']) {
+        res.locals.data = { isValid: false };
+        res.locals.message = 'A farmer with this phone number already exists.';
+        return new JsonResponse(req, res).jsonError();
+      }
+    }
+    
     res.locals.data = { isValid: false };
     res.locals.message = error.message || error;
     new JsonResponse(req, res).jsonError();
