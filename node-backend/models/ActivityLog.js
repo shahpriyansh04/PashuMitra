@@ -34,6 +34,7 @@ const ActivityLogSchema = new mongoose.Schema({
   entryTime: { type: String, default: '' },
   exitDate: { type: Date, default: null },
   exitTime: { type: String, default: '' },
+  activity_json: { type: mongoose.Schema.Types.Mixed, default: {} },
 
   meta: {
     location: { type: String, default: '' },
