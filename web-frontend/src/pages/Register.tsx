@@ -21,9 +21,12 @@ import {
 } from 'lucide-react';
 import FarmBoundaryMap from '../components/FarmBoundaryMap';
 import SimpleMapSelector from '../components/SimpleMapSelector';
+import { useAuth } from '../context/AuthContext';
+import { authAPI } from '../services/api';
 
 const Register = () => {
   const navigate = useNavigate();
+  const { register } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState({
     // Personal details
@@ -135,17 +138,9 @@ const Register = () => {
       setAadharError(null);
 
       try {
-        const formDataUpload = new FormData();
-        formDataUpload.append('aadhar', file);
+        const result = await authAPI.uploadAadhar(file);
 
-        const response = await fetch('/api/farmer/onboard/upload-aadhar', {
-          method: 'POST',
-          body: formDataUpload
-        });
-
-        const result = await response.json();
-
-        if (response.ok && result.success) {
+        if (result.success) {
           // Auto-fill the form with extracted data
           setFormData(prev => ({
             ...prev,
@@ -252,19 +247,39 @@ const Register = () => {
         console.log(`${key}:`, value);
       }
 
-      const response = await fetch('/api/farmer/register', {
-        method: 'POST',
-        body: formDataSubmit
-      });
+      const response = await authAPI.register(formDataSubmit);
 
-      const result = await response.json();
-
-      if (response.ok && result.success) {
-        // Registration successful
-        localStorage.setItem('token', result.data.token);
+      if (response.success) {
+        // Registration successful - store the token and user data
+        localStorage.setItem('token', response.data.token);
+        
+        // Create farmer object from the response data
+        const farmerData = {
+          id: response.data.id || 'temp-id',
+          name: formData.name || '',
+          phone: formData.phone || '',
+          aadharNumber: formData.phone || '', // Using phone as placeholder
+          pincode: formData.pincode || '',
+          farmLocation: formData.farmLocation || { lat: 0, lng: 0 },
+          farmBoundary: formData.farmBoundary || [],
+          calculatedArea: formData.calculatedArea || 0,
+          species: formData.species_type as 'poultry' | 'pig' | 'both',
+          sensors: {
+            earTag: formData.sensors.includes('ear_tag'),
+            nfc: formData.sensors.includes('nfc'),
+            other: formData.sensors.includes('other')
+          },
+          monitoring: {
+            cctv: formData.monitoring_equipment.includes('cctv'),
+            microphones: formData.monitoring_equipment.includes('microphones')
+          },
+          createdAt: new Date().toISOString(),
+        };
+        
+        register(farmerData);
         navigate('/dashboard');
       } else {
-        alert(result.message || 'Registration failed');
+        alert(response.message || 'Registration failed');
       }
     } catch (error) {
       console.error('Registration error:', error);
