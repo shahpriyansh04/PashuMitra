@@ -4,7 +4,8 @@ import {
   User,
   Phone,
   MapPin,
-  Map,
+  ChevronLeft,
+  ChevronRight,
   Bird,
   PiggyBank,
   Users as UsersIcon,
@@ -13,51 +14,100 @@ import {
   Mic,
   Lock,
   Upload,
-  ChevronRight,
-  ChevronLeft,
   X,
   Loader2,
   CheckCircle,
+  Map,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { Farmer } from '../types';
 import FarmBoundaryMap from '../components/FarmBoundaryMap';
 import SimpleMapSelector from '../components/SimpleMapSelector';
 
 const Register = () => {
   const navigate = useNavigate();
-  const { register } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
-  const [formData, setFormData] = useState<Partial<Farmer>>({
-    species: undefined,
-    sensors: { temperatureSensor: false, humiditySensor: false, accelerometer: false, other: false },
-    monitoring: { cctv: false, microphones: false },
-    poultryDetails: undefined,
-    pigDetails: undefined,
-    farmBoundary: [] as Array<[number, number]>,
+  const [formData, setFormData] = useState({
+    // Personal details
+    name: '',
+    phone: '',
+    email: '',
+    gender: null as string | null,
+    category: null as string | null,
+    annual_income: null as number | null,
+    
+    // Location
+    pincode: '',
+    village: '',
+    land_size_acres: 0,
+    farmLocation: { lat: 0, lng: 0 } as { lat: number; lng: number } | null,
     calculatedArea: 0,
+    farmBoundary: [] as Array<[number, number]>,
+    
+    // Species
+    species_type: 'poultry' as 'poultry' | 'pig' | 'both',
+    
+    // Poultry details
+    poultry_production_type: null as string | null,
+    poultry_flock_size: null as number | null,
+    poultry_housing_type: null as string | null,
+    poultry_batching_system: null as string | null,
+    
+    // Pig details
+    pig_production_type: null as string | null,
+    pig_herd_size: null as number | null,
+    pig_housing_type: null as string | null,
+    
+    // Monitoring
+    sensors: [] as string[],
+    monitoring_equipment: [] as string[],
+    
+    // Financial profile
+    has_loan: false,
+    has_insurance: false,
+    loan_type: null as string | null,
+    insurance_type: null as string | null,
+    
+    // Password
+    password: '',
+    confirmPassword: ''
   });
 
-  const [showMap, setShowMap] = useState(false);
-  const [useSimpleMap, setUseSimpleMap] = useState(false);
+  const [aadharFile, setAadharFile] = useState<File | null>(null);
   const [aadharPreview, setAadharPreview] = useState<string | null>(null);
   const [isAutoFetching, setIsAutoFetching] = useState(false);
   const [autoFetchComplete, setAutoFetchComplete] = useState(false);
+  const [aadharError, setAadharError] = useState<string | null>(null);
+  
+  // Map and location state
+  const [showMap, setShowMap] = useState(false);
+  const [useSimpleMap, setUseSimpleMap] = useState(false);
+  
+  // Sensor and monitoring visibility
+  const [showOtherSensors, setShowOtherSensors] = useState(false);
+  const [showOtherMonitoring, setShowOtherMonitoring] = useState(false);
 
-  const totalSteps = 5;
+  const totalSteps = 6;
 
   const handleInputChange = (field: string, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleNestedChange = (parent: string, field: string, value: any) => {
-    setFormData((prev) => ({
+  const handleSensorToggle = (sensor: string) => {
+    setFormData(prev => ({
       ...prev,
-      [parent]: { ...(prev[parent as keyof Farmer] as any), [field]: value },
+      sensors: prev.sensors.includes(sensor) 
+        ? prev.sensors.filter(s => s !== sensor)
+        : [...prev.sensors, sensor]
     }));
   };
 
-
+  const handleMonitoringToggle = (equipment: string) => {
+    setFormData(prev => ({
+      ...prev,
+      monitoring_equipment: prev.monitoring_equipment.includes(equipment)
+        ? prev.monitoring_equipment.filter(e => e !== equipment)
+        : [...prev.monitoring_equipment, equipment]
+    }));
+  };
 
   const handleAreaCalculated = (area: number, coordinates: Array<[number, number]>) => {
     setFormData(prev => ({
@@ -67,81 +117,159 @@ const Register = () => {
     }));
   };
 
-  const handleAadharUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAadharUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
+      setAadharFile(file);
+      
       // Create preview
       const reader = new FileReader();
       reader.onload = (e) => {
         setAadharPreview(e.target?.result as string);
-        // Start auto-fetching simulation
-        simulateAutoFetch();
       };
       reader.readAsDataURL(file);
-    }
-  };
 
-  const simulateAutoFetch = () => {
-    setIsAutoFetching(true);
-    setAutoFetchComplete(false);
-    
-    // Simulate API call delay
-    setTimeout(() => {
-      // Auto-fill the form with hardcoded data
-      setFormData(prev => ({
-        ...prev,
-        name: 'Yug Gupta',
-        phone: '885053xxxx',
-        email: 'yugxxxx@gmail.com',
-        aadharNumber: '2624xxxxxxxx'
-      }));
-      
-      setIsAutoFetching(false);
-      setAutoFetchComplete(true);
-      
-      // Hide success message after 3 seconds
-      setTimeout(() => {
-        setAutoFetchComplete(false);
-      }, 3000);
-    }, 2500); // 2.5 second delay for realism
+      // Start auto-fetching from backend
+      setIsAutoFetching(true);
+      setAutoFetchComplete(false);
+      setAadharError(null);
+
+      try {
+        const formDataUpload = new FormData();
+        formDataUpload.append('aadhar', file);
+
+        const response = await fetch('/api/farmer/onboard/upload-aadhar', {
+          method: 'POST',
+          body: formDataUpload
+        });
+
+        const result = await response.json();
+
+        if (response.ok && result.success) {
+          // Auto-fill the form with extracted data
+          setFormData(prev => ({
+            ...prev,
+            name: result.data.name || '',
+            phone: result.data.phone || '',
+            pincode: result.data.pincode || ''
+          }));
+          
+          setAutoFetchComplete(true);
+          setTimeout(() => setAutoFetchComplete(false), 3000);
+        } else {
+          setAadharError(result.message || 'Failed to extract data from Aadhaar');
+        }
+      } catch (error) {
+        setAadharError('Error uploading Aadhaar. Please try again.');
+      } finally {
+        setIsAutoFetching(false);
+      }
+    }
   };
 
   const removeAadharPreview = () => {
     setAadharPreview(null);
+    setAadharFile(null);
     setIsAutoFetching(false);
     setAutoFetchComplete(false);
+    setAadharError(null);
     
     // Clear auto-filled data
     setFormData(prev => ({
       ...prev,
       name: '',
       phone: '',
-      email: '',
-      aadharNumber: ''
+      pincode: ''
     }));
   };
 
-  const handleSubmit = () => {
-    const newFarmer: Farmer = {
-      id: `farmer-${Date.now()}`,
-      name: formData.name || '',
-      phone: formData.phone || '',
-      aadharNumber: formData.aadharNumber,
-      email: formData.email,
-      pincode: formData.pincode || '',
-      farmLocation: formData.farmLocation || { lat: 11.2588, lng: 75.7804 },
-      farmBoundary: formData.farmBoundary || [],
-      calculatedArea: formData.calculatedArea || 0,
-      species: formData.species || 'poultry',
-      poultryDetails: formData.poultryDetails,
-      pigDetails: formData.pigDetails,
-      sensors: formData.sensors!,
-      monitoring: formData.monitoring!,
-      createdAt: new Date().toISOString(),
-    };
+  const handleSubmit = async () => {
+    if (!aadharFile) {
+      alert('Please upload Aadhaar card');
+      return;
+    }
 
-    register(newFarmer);
-    navigate('/dashboard');
+    // Validate that we have the required extracted data
+    if (!formData.name || !formData.phone) {
+      alert('Name and phone number are required. Please re-upload your Aadhaar card to extract this information.');
+      return;
+    }
+
+    if (formData.password !== formData.confirmPassword) {
+      alert('Passwords do not match');
+      return;
+    }
+
+    try {
+      const formDataSubmit = new FormData();
+      
+      // Required fields  
+      formDataSubmit.append('aadhar', aadharFile);
+      formDataSubmit.append('password', formData.password);
+      formDataSubmit.append('species_type', formData.species_type);
+      
+      // Personal details (including name and phone) - Make these required
+      formDataSubmit.append('name', formData.name || '');
+      formDataSubmit.append('phone', formData.phone || '');
+      if (formData.email) formDataSubmit.append('email', formData.email);
+      if (formData.gender) formDataSubmit.append('gender', formData.gender);
+      if (formData.category) formDataSubmit.append('category', formData.category);
+      if (formData.annual_income) formDataSubmit.append('annual_income', formData.annual_income.toString());
+      
+      // Location
+      if (formData.pincode) formDataSubmit.append('pincode', formData.pincode);
+      if (formData.village) formDataSubmit.append('village', formData.village);
+      if (formData.land_size_acres) formDataSubmit.append('land_size_acres', formData.land_size_acres.toString());
+      
+      // Species details
+      if (formData.poultry_production_type) formDataSubmit.append('poultry_production_type', formData.poultry_production_type);
+      if (formData.poultry_flock_size) formDataSubmit.append('poultry_flock_size', formData.poultry_flock_size.toString());
+      if (formData.poultry_housing_type) formDataSubmit.append('poultry_housing_type', formData.poultry_housing_type);
+      if (formData.poultry_batching_system) formDataSubmit.append('poultry_batching_system', formData.poultry_batching_system);
+      
+      if (formData.pig_production_type) formDataSubmit.append('pig_production_type', formData.pig_production_type);
+      if (formData.pig_herd_size) formDataSubmit.append('pig_herd_size', formData.pig_herd_size.toString());
+      if (formData.pig_housing_type) formDataSubmit.append('pig_housing_type', formData.pig_housing_type);
+      
+      // Monitoring (arrays)
+      formDataSubmit.append('sensors', JSON.stringify(formData.sensors));
+      formDataSubmit.append('monitoring_equipment', JSON.stringify(formData.monitoring_equipment));
+      
+      // Financial profile
+      formDataSubmit.append('has_loan', formData.has_loan.toString());
+      formDataSubmit.append('has_insurance', formData.has_insurance.toString());
+      if (formData.loan_type) formDataSubmit.append('loan_type', formData.loan_type);
+      if (formData.insurance_type) formDataSubmit.append('insurance_type', formData.insurance_type);
+
+      // Debug: Log what we're sending
+      console.log('Submitting registration with:');
+      console.log('Name:', formData.name);
+      console.log('Phone:', formData.phone);
+      console.log('Pincode:', formData.pincode);
+      
+      // Log all FormData contents
+      for (let [key, value] of formDataSubmit.entries()) {
+        console.log(`${key}:`, value);
+      }
+
+      const response = await fetch('/api/farmer/register', {
+        method: 'POST',
+        body: formDataSubmit
+      });
+
+      const result = await response.json();
+
+      if (response.ok && result.success) {
+        // Registration successful
+        localStorage.setItem('token', result.data.token);
+        navigate('/dashboard');
+      } else {
+        alert(result.message || 'Registration failed');
+      }
+    } catch (error) {
+      console.error('Registration error:', error);
+      alert('Registration failed. Please try again.');
+    }
   };
 
   const nextStep = () => {
@@ -180,7 +308,7 @@ const Register = () => {
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-2">
-                    Upload Aadhar Card (Optional)
+                    Upload Aadhar Card
                   </label>
                   
                   {!aadharPreview ? (
@@ -235,6 +363,13 @@ const Register = () => {
                           <span className="text-sm font-medium">Details auto-filled successfully!</span>
                         </div>
                       )}
+
+                      {aadharError && (
+                        <div className="mt-4 flex items-center justify-center space-x-2 text-red-600">
+                          <X className="w-5 h-5" />
+                          <span className="text-sm font-medium">{aadharError}</span>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -274,16 +409,42 @@ const Register = () => {
                   />
                 </div>
 
-                <div className="relative">
-                  <input
-                    type="text"
-                    placeholder="Aadhar Number (Optional)"
-                    value={formData.aadharNumber || ''}
-                    onChange={(e) => handleInputChange('aadharNumber', e.target.value)}
-                    className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <select
+                    value={formData.gender || ''}
+                    onChange={(e) => handleInputChange('gender', e.target.value || null)}
+                    className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent bg-white"
                     disabled={isAutoFetching}
-                  />
+                  >
+                    <option value="">Select Gender (Optional)</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                  
+                  <select
+                    value={formData.category || ''}
+                    onChange={(e) => handleInputChange('category', e.target.value || null)}
+                    className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent bg-white"
+                    disabled={isAutoFetching}
+                  >
+                    <option value="">Select Category (Optional)</option>
+                    <option value="SC">SC</option>
+                    <option value="ST">ST</option>
+                    <option value="OBC">OBC</option>
+                    <option value="General">General</option>
+                    <option value="Other">Other</option>
+                  </select>
                 </div>
+                
+                <input
+                  type="number"
+                  placeholder="Annual Income (Optional)"
+                  value={formData.annual_income || ''}
+                  onChange={(e) => handleInputChange('annual_income', parseFloat(e.target.value) || null)}
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                  disabled={isAutoFetching}
+                />
               </div>
             </div>
           )}
@@ -300,6 +461,16 @@ const Register = () => {
                     value={formData.pincode || ''}
                     onChange={(e) => handleInputChange('pincode', e.target.value)}
                     className="w-full pl-11 pr-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                  />
+                </div>
+
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder="Village"
+                    value={formData.village || ''}
+                    onChange={(e) => handleInputChange('village', e.target.value)}
+                    className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
                   />
                 </div>
 
@@ -362,7 +533,7 @@ const Register = () => {
                       <div className="text-sm text-green-700">
                         <p>• Area: {formData.calculatedArea || 0} hectares ({((formData.calculatedArea || 0) * 2.471).toFixed(2)} acres)</p>
                         <p>• Boundary points: {formData.farmBoundary.length}</p>
-                        <p>• Location: {formData.pincode || 'Unknown'}, Kerala</p>
+                        <p>• Location: {formData.village || 'Unknown Village'}, Pincode: {formData.pincode || 'Unknown'}</p>
                       </div>
                     </div>
                   )}
@@ -436,9 +607,9 @@ const Register = () => {
                       return (
                         <button
                           key={option.value}
-                          onClick={() => handleInputChange('species', option.value)}
+                          onClick={() => handleInputChange('species_type', option.value)}
                           className={`p-4 border-2 rounded-lg flex flex-col items-center space-y-2 transition-all ${
-                            formData.species === option.value
+                            formData.species_type === option.value
                               ? 'border-green-500 bg-green-50'
                               : 'border-slate-300 hover:border-green-300'
                           }`}
@@ -451,7 +622,7 @@ const Register = () => {
                   </div>
                 </div>
 
-                {(formData.species === 'poultry' || formData.species === 'both') && (
+                {(formData.species_type === 'poultry' || formData.species_type === 'both') && (
                   <div className="border border-slate-300 rounded-lg p-6 bg-slate-50">
                     <h3 className="font-semibold text-slate-800 mb-4">Poultry Details</h3>
                     <div className="space-y-4">
@@ -463,11 +634,9 @@ const Register = () => {
                           {['broilers', 'layers'].map((type) => (
                             <button
                               key={type}
-                              onClick={() =>
-                                handleNestedChange('poultryDetails', 'productionType', type)
-                              }
+                              onClick={() => handleInputChange('poultry_production_type', type)}
                               className={`p-3 border-2 rounded-lg capitalize ${
-                                formData.poultryDetails?.productionType === type
+                                formData.poultry_production_type === type
                                   ? 'border-green-500 bg-green-50'
                                   : 'border-slate-300'
                               }`}
@@ -485,14 +654,8 @@ const Register = () => {
                         <input
                           type="number"
                           placeholder="Number of birds"
-                          value={formData.poultryDetails?.flockSize || ''}
-                          onChange={(e) =>
-                            handleNestedChange(
-                              'poultryDetails',
-                              'flockSize',
-                              parseInt(e.target.value) || 0
-                            )
-                          }
+                          value={formData.poultry_flock_size || ''}
+                          onChange={(e) => handleInputChange('poultry_flock_size', parseInt(e.target.value) || null)}
                           className="w-full px-4 py-3 border border-slate-300 rounded-lg"
                         />
                       </div>
@@ -505,11 +668,9 @@ const Register = () => {
                           {['open', 'closed'].map((type) => (
                             <button
                               key={type}
-                              onClick={() =>
-                                handleNestedChange('poultryDetails', 'housingType', type)
-                              }
+                              onClick={() => handleInputChange('poultry_housing_type', type)}
                               className={`p-3 border-2 rounded-lg capitalize ${
-                                formData.poultryDetails?.housingType === type
+                                formData.poultry_housing_type === type
                                   ? 'border-green-500 bg-green-50'
                                   : 'border-slate-300'
                               }`}
@@ -531,11 +692,9 @@ const Register = () => {
                           ].map((type) => (
                             <button
                               key={type.value}
-                              onClick={() =>
-                                handleNestedChange('poultryDetails', 'batchingSystem', type.value)
-                              }
-                              className={`p-3 border-2 rounded-lg ${
-                                formData.poultryDetails?.batchingSystem === type.value
+                              onClick={() => handleInputChange('poultry_batching_system', type.value)}
+                              className={`p-3 border-2 rounded-lg text-center ${
+                                formData.poultry_batching_system === type.value
                                   ? 'border-green-500 bg-green-50'
                                   : 'border-slate-300'
                               }`}
@@ -549,40 +708,21 @@ const Register = () => {
                   </div>
                 )}
 
-                {(formData.species === 'pig' || formData.species === 'both') && (
+                {(formData.species_type === 'pig' || formData.species_type === 'both') && (
                   <div className="border border-slate-300 rounded-lg p-6 bg-slate-50">
                     <h3 className="font-semibold text-slate-800 mb-4">Pig Details</h3>
                     <div className="space-y-4">
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-2">
-                          Herd Size
-                        </label>
-                        <input
-                          type="number"
-                          placeholder="Number of pigs"
-                          value={formData.pigDetails?.herdSize || ''}
-                          onChange={(e) =>
-                            handleNestedChange(
-                              'pigDetails',
-                              'herdSize',
-                              parseInt(e.target.value) || 0
-                            )
-                          }
-                          className="w-full px-4 py-3 border border-slate-300 rounded-lg"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-2">
-                          Housing Type
+                          Production Type
                         </label>
                         <div className="grid grid-cols-2 gap-3">
-                          {['open', 'closed'].map((type) => (
+                          {['breeding', 'fattening'].map((type) => (
                             <button
                               key={type}
-                              onClick={() => handleNestedChange('pigDetails', 'housingType', type)}
+                              onClick={() => handleInputChange('pig_production_type', type)}
                               className={`p-3 border-2 rounded-lg capitalize ${
-                                formData.pigDetails?.housingType === type
+                                formData.pig_production_type === type
                                   ? 'border-green-500 bg-green-50'
                                   : 'border-slate-300'
                               }`}
@@ -595,25 +735,33 @@ const Register = () => {
 
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-2">
-                          Batching System
+                          Herd Size
+                        </label>
+                        <input
+                          type="number"
+                          placeholder="Number of pigs"
+                          value={formData.pig_herd_size || ''}
+                          onChange={(e) => handleInputChange('pig_herd_size', parseInt(e.target.value) || null)}
+                          className="w-full px-4 py-3 border border-slate-300 rounded-lg"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-2">
+                          Housing Type
                         </label>
                         <div className="grid grid-cols-2 gap-3">
-                          {[
-                            { value: 'all-in-all-out', label: 'All-in All-out' },
-                            { value: 'continuous', label: 'Continuous' },
-                          ].map((type) => (
+                          {['open', 'closed'].map((type) => (
                             <button
-                              key={type.value}
-                              onClick={() =>
-                                handleNestedChange('pigDetails', 'batchingSystem', type.value)
-                              }
-                              className={`p-3 border-2 rounded-lg ${
-                                formData.pigDetails?.batchingSystem === type.value
+                              key={type}
+                              onClick={() => handleInputChange('pig_housing_type', type)}
+                              className={`p-3 border-2 rounded-lg capitalize ${
+                                formData.pig_housing_type === type
                                   ? 'border-green-500 bg-green-50'
                                   : 'border-slate-300'
                               }`}
                             >
-                              {type.label}
+                              {type}
                             </button>
                           ))}
                         </div>
@@ -634,37 +782,31 @@ const Register = () => {
                     Sensors Available
                   </label>
                   <div className="space-y-3">
+                    {/* Main sensors */}
                     {[
-                      { key: 'temperatureSensor', label: 'Temperature Sensor', icon: Activity },
-                      { key: 'humiditySensor', label: 'Humidity Sensor', icon: Activity },
-                      { key: 'accelerometer', label: 'Accelerometer', icon: Activity },
-                      { key: 'other', label: 'Other', icon: Activity },
+                      { key: 'temperature', label: 'Temperature Sensor', icon: Activity },
+                      { key: 'humidity', label: 'Humidity Sensor', icon: Activity },
+                      { key: 'water_level', label: 'Water Level Sensor', icon: Activity },
                     ].map((sensor) => {
                       const Icon = sensor.icon;
                       return (
                         <button
                           key={sensor.key}
-                          onClick={() =>
-                            handleNestedChange(
-                              'sensors',
-                              sensor.key,
-                              !formData.sensors?.[sensor.key as keyof typeof formData.sensors]
-                            )
-                          }
+                          onClick={() => handleSensorToggle(sensor.key)}
                           className={`w-full p-4 border-2 rounded-lg flex items-center space-x-3 transition-all ${
-                            formData.sensors?.[sensor.key as keyof typeof formData.sensors]
+                            formData.sensors.includes(sensor.key)
                               ? 'border-green-500 bg-green-50'
                               : 'border-slate-300 hover:border-green-300'
                           }`}
                         >
                           <div
                             className={`w-5 h-5 border-2 rounded flex items-center justify-center ${
-                              formData.sensors?.[sensor.key as keyof typeof formData.sensors]
+                              formData.sensors.includes(sensor.key)
                                 ? 'border-green-500 bg-green-500'
                                 : 'border-slate-300'
                             }`}
                           >
-                            {formData.sensors?.[sensor.key as keyof typeof formData.sensors] && (
+                            {formData.sensors.includes(sensor.key) && (
                               <div className="w-2 h-2 bg-white rounded-sm"></div>
                             )}
                           </div>
@@ -673,6 +815,56 @@ const Register = () => {
                         </button>
                       );
                     })}
+                    
+                    {/* Others toggle button */}
+                    <button
+                      onClick={() => setShowOtherSensors(!showOtherSensors)}
+                      className="w-full p-4 border-2 border-slate-300 rounded-lg flex items-center justify-center space-x-2 hover:border-green-300 transition-all"
+                    >
+                      <span className="font-medium text-slate-700">
+                        {showOtherSensors ? 'Hide Other Sensors' : 'Show Other Sensors'}
+                      </span>
+                      <ChevronRight className={`w-5 h-5 text-slate-600 transition-transform ${showOtherSensors ? 'rotate-90' : ''}`} />
+                    </button>
+                    
+                    {/* Other sensors - shown when toggle is active */}
+                    {showOtherSensors && (
+                      <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-lg">
+                        {[
+                          { key: 'ammonia', label: 'Ammonia Sensor' },
+                          { key: 'co2', label: 'CO2 Sensor' },
+                          { key: 'feed_level', label: 'Feed Level Sensor' },
+                          { key: 'motion', label: 'Motion Sensor' },
+                          { key: 'activity', label: 'Activity Sensor' },
+                          { key: 'body_weight', label: 'Body Weight Sensor' },
+                          { key: 'body_temperature', label: 'Body Temperature Sensor' },
+                          { key: 'cough_detection', label: 'Cough Detection' },
+                        ].map((sensor) => (
+                          <button
+                            key={sensor.key}
+                            onClick={() => handleSensorToggle(sensor.key)}
+                            className={`p-2 border rounded-md text-xs flex items-center space-x-2 transition-all ${
+                              formData.sensors.includes(sensor.key)
+                                ? 'border-green-500 bg-green-100 text-green-800'
+                                : 'border-slate-300 hover:border-green-300'
+                            }`}
+                          >
+                            <div
+                              className={`w-3 h-3 border rounded-sm ${
+                                formData.sensors.includes(sensor.key)
+                                  ? 'border-green-500 bg-green-500'
+                                  : 'border-slate-300'
+                              }`}
+                            >
+                              {formData.sensors.includes(sensor.key) && (
+                                <div className="w-1 h-1 bg-white rounded-sm mx-auto mt-0.5"></div>
+                              )}
+                            </div>
+                            <span className="truncate">{sensor.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -681,49 +873,85 @@ const Register = () => {
                     Monitoring Equipment
                   </label>
                   <div className="space-y-3">
+                    {/* Main monitoring equipment */}
                     {[
-                      { key: 'cctv', label: 'CCTV Installed', icon: Camera },
-                      { key: 'microphones', label: 'Microphones Installed', icon: Mic },
+                      { key: 'cctv_basic', label: 'CCTV Basic', icon: Camera },
+                      { key: 'microphone_ai', label: 'AI Microphones', icon: Mic },
                     ].map((equipment) => {
                       const Icon = equipment.icon;
                       return (
                         <button
                           key={equipment.key}
-                          onClick={() =>
-                            handleNestedChange(
-                              'monitoring',
-                              equipment.key,
-                              !formData.monitoring?.[
-                                equipment.key as keyof typeof formData.monitoring
-                              ]
-                            )
-                          }
+                          onClick={() => handleMonitoringToggle(equipment.key)}
                           className={`w-full p-4 border-2 rounded-lg flex items-center space-x-3 transition-all ${
-                            formData.monitoring?.[
-                              equipment.key as keyof typeof formData.monitoring
-                            ]
+                            formData.monitoring_equipment.includes(equipment.key)
                               ? 'border-green-500 bg-green-50'
                               : 'border-slate-300 hover:border-green-300'
                           }`}
                         >
                           <div
                             className={`w-5 h-5 border-2 rounded flex items-center justify-center ${
-                              formData.monitoring?.[
-                                equipment.key as keyof typeof formData.monitoring
-                              ]
+                              formData.monitoring_equipment.includes(equipment.key)
                                 ? 'border-green-500 bg-green-500'
                                 : 'border-slate-300'
                             }`}
                           >
-                            {formData.monitoring?.[
-                              equipment.key as keyof typeof formData.monitoring
-                            ] && <div className="w-2 h-2 bg-white rounded-sm"></div>}
+                            {formData.monitoring_equipment.includes(equipment.key) && (
+                              <div className="w-2 h-2 bg-white rounded-sm"></div>
+                            )}
                           </div>
                           <Icon className="w-5 h-5 text-slate-600" />
                           <span className="font-medium text-slate-700">{equipment.label}</span>
                         </button>
                       );
                     })}
+                    
+                    {/* Others toggle button */}
+                    <button
+                      onClick={() => setShowOtherMonitoring(!showOtherMonitoring)}
+                      className="w-full p-4 border-2 border-slate-300 rounded-lg flex items-center justify-center space-x-2 hover:border-green-300 transition-all"
+                    >
+                      <span className="font-medium text-slate-700">
+                        {showOtherMonitoring ? 'Hide Other Equipment' : 'Show Other Equipment'}
+                      </span>
+                      <ChevronRight className={`w-5 h-5 text-slate-600 transition-transform ${showOtherMonitoring ? 'rotate-90' : ''}`} />
+                    </button>
+                    
+                    {/* Other monitoring equipment - shown when toggle is active */}
+                    {showOtherMonitoring && (
+                      <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-lg">
+                        {[
+                          { key: 'cctv_ai', label: 'CCTV with AI' },
+                          { key: 'smart_door', label: 'Smart Door' },
+                          { key: 'rfid_gate', label: 'RFID Gate' },
+                          { key: 'smoke_detector', label: 'Smoke Detector' },
+                          { key: 'gas_leak_detector', label: 'Gas Leak Detector' },
+                        ].map((equipment) => (
+                          <button
+                            key={equipment.key}
+                            onClick={() => handleMonitoringToggle(equipment.key)}
+                            className={`p-2 border rounded-md text-xs flex items-center space-x-2 transition-all ${
+                              formData.monitoring_equipment.includes(equipment.key)
+                                ? 'border-green-500 bg-green-100 text-green-800'
+                                : 'border-slate-300 hover:border-green-300'
+                            }`}
+                          >
+                            <div
+                              className={`w-3 h-3 border rounded-sm ${
+                                formData.monitoring_equipment.includes(equipment.key)
+                                  ? 'border-green-500 bg-green-500'
+                                  : 'border-slate-300'
+                              }`}
+                            >
+                              {formData.monitoring_equipment.includes(equipment.key) && (
+                                <div className="w-1 h-1 bg-white rounded-sm mx-auto mt-0.5"></div>
+                              )}
+                            </div>
+                            <span className="truncate">{equipment.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -732,6 +960,91 @@ const Register = () => {
 
           {currentStep === 5 && (
             <div className="space-y-6">
+              <h2 className="text-2xl font-bold text-slate-800">Financial Profile</h2>
+              <div className="space-y-6">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-3">
+                    Loan Status
+                  </label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <button
+                      onClick={() => handleInputChange('has_loan', true)}
+                      className={`p-4 border-2 rounded-lg text-center ${
+                        formData.has_loan
+                          ? 'border-green-500 bg-green-50'
+                          : 'border-slate-300'
+                      }`}
+                    >
+                      Has Loan
+                    </button>
+                    <button
+                      onClick={() => handleInputChange('has_loan', false)}
+                      className={`p-4 border-2 rounded-lg text-center ${
+                        !formData.has_loan
+                          ? 'border-green-500 bg-green-50'
+                          : 'border-slate-300'
+                      }`}
+                    >
+                      No Loan
+                    </button>
+                  </div>
+                  {formData.has_loan && (
+                    <div className="mt-4">
+                      <input
+                        type="text"
+                        placeholder="Loan Type (e.g., Agriculture Loan, KCC)"
+                        value={formData.loan_type || ''}
+                        onChange={(e) => handleInputChange('loan_type', e.target.value || null)}
+                        className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-3">
+                    Insurance Status
+                  </label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <button
+                      onClick={() => handleInputChange('has_insurance', true)}
+                      className={`p-4 border-2 rounded-lg text-center ${
+                        formData.has_insurance
+                          ? 'border-green-500 bg-green-50'
+                          : 'border-slate-300'
+                      }`}
+                    >
+                      Has Insurance
+                    </button>
+                    <button
+                      onClick={() => handleInputChange('has_insurance', false)}
+                      className={`p-4 border-2 rounded-lg text-center ${
+                        !formData.has_insurance
+                          ? 'border-green-500 bg-green-50'
+                          : 'border-slate-300'
+                      }`}
+                    >
+                      No Insurance
+                    </button>
+                  </div>
+                  {formData.has_insurance && (
+                    <div className="mt-4">
+                      <input
+                        type="text"
+                        placeholder="Insurance Type (e.g., Crop Insurance, Livestock Insurance)"
+                        value={formData.insurance_type || ''}
+                        onChange={(e) => handleInputChange('insurance_type', e.target.value || null)}
+                        className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {currentStep === 6 && (
+            <div className="space-y-6">
               <h2 className="text-2xl font-bold text-slate-800">Create Password</h2>
               <div className="space-y-4">
                 <div className="relative">
@@ -739,6 +1052,8 @@ const Register = () => {
                   <input
                     type="password"
                     placeholder="Password"
+                    value={formData.password}
+                    onChange={(e) => handleInputChange('password', e.target.value)}
                     className="w-full pl-11 pr-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
                   />
                 </div>
@@ -748,6 +1063,8 @@ const Register = () => {
                   <input
                     type="password"
                     placeholder="Confirm Password"
+                    value={formData.confirmPassword}
+                    onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
                     className="w-full pl-11 pr-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
                   />
                 </div>
@@ -759,16 +1076,19 @@ const Register = () => {
                       <span className="font-medium">Name:</span> {formData.name || 'Not provided'}
                     </p>
                     <p>
-                      <span className="font-medium">Phone:</span>{' '}
-                      {formData.phone || 'Not provided'}
+                      <span className="font-medium">Phone:</span> {formData.phone || 'Not provided'}
                     </p>
                     <p>
-                      <span className="font-medium">Pincode:</span>{' '}
-                      {formData.pincode || 'Not provided'}
+                      <span className="font-medium">Pincode:</span> {formData.pincode || 'Not provided'}
                     </p>
                     <p>
-                      <span className="font-medium">Species:</span>{' '}
-                      {formData.species || 'Not selected'}
+                      <span className="font-medium">Species:</span> {formData.species_type || 'Not selected'}
+                    </p>
+                    <p>
+                      <span className="font-medium">Sensors:</span> {formData.sensors.length} selected
+                    </p>
+                    <p>
+                      <span className="font-medium">Monitoring Equipment:</span> {formData.monitoring_equipment.length} selected
                     </p>
                   </div>
                 </div>

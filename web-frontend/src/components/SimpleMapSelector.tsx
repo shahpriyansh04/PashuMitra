@@ -36,7 +36,7 @@ const SimpleMapSelector: React.FC<SimpleMapSelectorProps> = ({ onAreaCalculated 
           <span className="font-medium text-yellow-800">Simplified Farm Area Input</span>
         </div>
         <p className="text-yellow-700 text-sm">
-          Interactive map is loading. You can manually enter your farm area below.
+          You can manually enter your farm area below.
         </p>
       </div>
 
