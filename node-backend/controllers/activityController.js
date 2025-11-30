@@ -14,7 +14,7 @@ function getCurrentTimeString() {
 
 exports.createLog = async function (req, res) {
   try {
-    const { activity_type, value, entryDate, entryTime, exitDate, exitTime } = req.body || {};
+    const { activity_type, value, entryDate, entryTime, exitDate, exitTime, activity_json } = req.body || {};
 
     // basic validation
     if (!activity_type || !value) {
@@ -28,6 +28,20 @@ exports.createLog = async function (req, res) {
       res.locals.data = { isValid: false };
       res.locals.message = 'authentication required';
       return new JsonResponse(req, res).jsonError();
+    }
+
+    // Parse activity_json if it's a string (frontend might send it as JSON string)
+    let parsedActivityJson = {};
+    if (activity_json) {
+      try {
+        parsedActivityJson = typeof activity_json === 'string' 
+          ? JSON.parse(activity_json) 
+          : activity_json;
+      } catch (parseError) {
+        // If parsing fails, use empty object
+        console.warn('Failed to parse activity_json:', parseError);
+        parsedActivityJson = {};
+      }
     }
 
     // Call AI scoring helper
@@ -46,6 +60,7 @@ exports.createLog = async function (req, res) {
       entryTime: entryTime || getCurrentTimeString(),
       exitDate: exitDate ? new Date(exitDate) : null,
       exitTime: exitTime || '',
+      activity_json: parsedActivityJson,
       meta: { ...(req.body.meta || {}) }
     };
 
@@ -106,6 +121,19 @@ exports.createFromNote = async function (req, res) {
             const exitDate = entry.exitTime ? new Date(entry.date || new Date()) : null;
             const exitTime = entry.exitTime || '';
 
+            // Parse activity_json if provided
+            let parsedActivityJson = {};
+            if (req.body.activity_json) {
+              try {
+                parsedActivityJson = typeof req.body.activity_json === 'string' 
+                  ? JSON.parse(req.body.activity_json) 
+                  : req.body.activity_json;
+              } catch (parseError) {
+                console.warn('Failed to parse activity_json:', parseError);
+                parsedActivityJson = {};
+              }
+            }
+
             const doc = {
               farmer_id: req.apiUser._id,
               activity_type: entry.activity_type || 'general_note',
@@ -118,6 +146,7 @@ exports.createFromNote = async function (req, res) {
               entryTime,
               exitDate,
               exitTime,
+              activity_json: parsedActivityJson,
               meta: { ...(req.body.meta || {}), source: 'note-tabular', parsed_from_table: true }
             };
 
@@ -166,6 +195,19 @@ exports.createFromNote = async function (req, res) {
       ? req.body.exitTime 
       : (extractedTimes.exitTime || '');
 
+    // Parse activity_json if provided
+    let parsedActivityJson = {};
+    if (req.body.activity_json) {
+      try {
+        parsedActivityJson = typeof req.body.activity_json === 'string' 
+          ? JSON.parse(req.body.activity_json) 
+          : req.body.activity_json;
+      } catch (parseError) {
+        console.warn('Failed to parse activity_json:', parseError);
+        parsedActivityJson = {};
+      }
+    }
+
     const doc = {
       farmer_id: req.apiUser._id,
       activity_type: activityTypeToUse,
@@ -178,6 +220,7 @@ exports.createFromNote = async function (req, res) {
       entryTime,
       exitDate,
       exitTime,
+      activity_json: parsedActivityJson,
       meta: { ...(req.body.meta || {}), source: 'note' }
     };
 
@@ -230,7 +273,20 @@ exports.getAllLogs = async function (req, res) {
 
 exports.updateById = async function (req, res) {
   try {
-    const updated = await ActivityLog.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true }).exec();
+    // Parse activity_json if it's provided and is a string
+    const updateData = { ...req.body };
+    if (updateData.activity_json) {
+      try {
+        updateData.activity_json = typeof updateData.activity_json === 'string' 
+          ? JSON.parse(updateData.activity_json) 
+          : updateData.activity_json;
+      } catch (parseError) {
+        console.warn('Failed to parse activity_json in update:', parseError);
+        // Keep original value if parsing fails
+      }
+    }
+    
+    const updated = await ActivityLog.findByIdAndUpdate(req.params.id, { $set: updateData }, { new: true }).exec();
     new JsonResponse(req, res).jsonSuccess(updated, new Messages().SUCCESSFULLY_UPDATED);
   } catch (error) {
     res.locals.data = { isValid: false };
