@@ -38,6 +38,16 @@ exports.apiRegister = async function (req, res) {
     // extract fields from aadhar using external helper
     const extracted = await extractAadharFields(filePath);
 
+    // Debug: Log extracted data
+    console.log('Extracted Aadhaar data:', {
+      name: extracted.name,
+      aadhaar_number: extracted.aadhaar_number,
+      phone: extracted.phone,
+      district: extracted.district,
+      state: extracted.state,
+      pincode: extracted.pincode
+    });
+
     // Validate that name, phone, district, state were extracted from Aadhaar
     if (!extracted.name || !extracted.phone || !extracted.district || !extracted.state) {
       res.locals.data = { isValid: false };
@@ -68,7 +78,7 @@ exports.apiRegister = async function (req, res) {
         annual_income: req.body.annual_income || null
       },
       aadhar_fields: {
-        aadhaar_number: extracted.aadhar_number || '',
+        aadhaar_number: extracted.aadhaar_number || '',
         aadhar_name: extracted.name || '',
         aadhar_phone: extracted.phone || '',
         aadhar_district: extracted.district || '',
@@ -117,7 +127,9 @@ exports.apiRegister = async function (req, res) {
     
     // Debug: Log what we're about to save
     console.log('Extracted phone:', extracted.phone);
+    console.log('Extracted aadhaar_number:', extracted.aadhaar_number);
     console.log('FarmerData personal_details.phone:', farmerData.personal_details.phone);
+    console.log('FarmerData aadhar_fields.aadhaar_number:', farmerData.aadhar_fields.aadhaar_number);
     
     // Call the save method from FarmerModel directly
     // Get the underlying Mongoose model
@@ -126,7 +138,7 @@ exports.apiRegister = async function (req, res) {
     const mongooseFarmer = new FarmerModel(farmerData);
     
     // Debug: Log the document before saving
-    console.log('Document to save:', JSON.stringify(mongooseFarmer.toObject(), null, 2));
+    console.log('Document to save - aadhar_fields:', JSON.stringify(mongooseFarmer.toObject().aadhar_fields, null, 2));
     
     const saved = await mongooseFarmer.save();
 
@@ -262,12 +274,12 @@ exports.uploadAadhar = async function (req, res) {
         // update existing farmer with aadhar_fields
         const updateData = {
           aadhar_fields: {
-            name: extracted.name || '',
-            phone: extracted.phone || req.body.phone,
-            aadhar_number: extracted.aadhar_number || '',
-            district: extracted.district || '',
-            state: extracted.state || '',
-            pincode: extracted.pincode || ''
+            aadhar_name: extracted.name || '',
+            aadhar_phone: extracted.phone || req.body.phone,
+            aadhaar_number: extracted.aadhaar_number || '',
+            aadhar_district: extracted.district || '',
+            aadhar_state: extracted.state || '',
+            aadhar_pincode: extracted.pincode || ''
           }
         };
         await farmerModel.updateById(existing._id, updateData);
