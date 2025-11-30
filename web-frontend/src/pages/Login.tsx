@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 
 const Login = () => {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, isLoading: authLoading } = useAuth();
   const [formData, setFormData] = useState({
     identifier: '', // Can be Aadhar number or phone number
     password: '',
@@ -18,28 +18,28 @@ const Login = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Use the loading state from auth context instead of local state
+    const isFormDisabled = isLoading || authLoading;
+    
+    if (isFormDisabled) return; // Prevent multiple submissions
+    
     setIsLoading(true);
     
-    // Simulate login process
-    setTimeout(() => {
-      // In a real app, you would validate credentials here
-      login({
-        id: 'user-1',
-        name: 'Demo User',
-        phone: formData.identifier,
-        aadharNumber: formData.identifier,
-        pincode: '560001',
-        farmLocation: { lat: 11.2588, lng: 75.7804 },
-        farmBoundary: [],
-        calculatedArea: 0,
-        species: 'poultry',
-        sensors: { earTag: false, nfc: false, other: false },
-        monitoring: { cctv: false, microphones: false },
-        createdAt: new Date().toISOString(),
-      });
-      navigate('/dashboard');
+    try {
+      const result = await login(formData.identifier, formData.password);
+      
+      if (result.success) {
+        navigate('/dashboard');
+      } else {
+        alert(result.message || 'Login failed. Please try again.');
+      }
+    } catch (error) {
+      console.error('Login error:', error);
+      alert('An unexpected error occurred. Please try again.');
+    } finally {
       setIsLoading(false);
-    }, 1500);
+    }
   };
 
   return (
@@ -106,10 +106,10 @@ const Login = () => {
 
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isLoading || authLoading}
             className="w-full bg-green-600 text-white py-3 rounded-md font-medium hover:bg-green-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
-            {isLoading ? (
+            {(isLoading || authLoading) ? (
               <div className="flex items-center justify-center space-x-2">
                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
                 <span>Signing In...</span>
