@@ -1,0 +1,26 @@
+langchain
+langchain-openai
+python-dotenv
+groq
+langchain-groq
+langchain-google-genai
+google-genai
+# pillow
+langchain-core
+langchain-community 
+pypdf
+chromadb 
+langchain-chroma
+torch
+torchvision
+torchaudio
+# transformers
+sentence-transformers
+langchain-huggingface 
+langchain-text-splitters 
+PyPDF2
+langchain-tavily
+requests 
+beautifulsoup4
+pillow
+pytesseract

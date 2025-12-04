@@ -32,4 +32,10 @@ yarn-error.*
 .env
 
 # typescript
+
 *.tsbuildinfo
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints

@@ -1,0 +1,33 @@
+# Virtual environments
+.venv
+venv/
+my_env/
+env/
+ENV/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environment variables
+.env
+.env.local
+
+# # ChromaDB
+# chroma_db/
+# *.sqlite3
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb_checkpoints/
+
+# # Logs and execution files
+# *.log
+# execution*.json
+# *_log_*.json
+
+# # Temporary files
+# temp_*.json
+# *.tmp
