@@ -1,0 +1,478 @@
+[
+    {
+        "state_name": "KERALA",
+        "district_name": "Alappuzha",
+        "disease_name": "Babesiosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Alappuzha",
+        "disease_name": "Foot and mouth disease",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Alappuzha",
+        "disease_name": "Peste des petits ruminants",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Alappuzha",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Alappuzha",
+        "disease_name": "Trypanosomiasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Alappuzha",
+        "disease_name": "Avian Influenza",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Ernakulam",
+        "disease_name": "Babesiosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Ernakulam",
+        "disease_name": "Foot and mouth disease",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Ernakulam",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Ernakulam",
+        "disease_name": "African Swine Fever",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Idukki",
+        "disease_name": "Peste des petits ruminants",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Idukki",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Idukki",
+        "disease_name": "African Swine Fever",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kannur",
+        "disease_name": "Babesiosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kannur",
+        "disease_name": "Peste des petits ruminants",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kannur",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kannur",
+        "disease_name": "Trypanosomiasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kasaragod",
+        "disease_name": "Babesiosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kasaragod",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kollam",
+        "disease_name": "Babesiosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kollam",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kottayam",
+        "disease_name": "Babesiosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kottayam",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kottayam",
+        "disease_name": "Trypanosomiasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kottayam",
+        "disease_name": "Avian Influenza",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kottayam",
+        "disease_name": "African Swine Fever",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kozhikode",
+        "disease_name": "Babesiosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kozhikode",
+        "disease_name": "Foot and mouth disease",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kozhikode",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kozhikode",
+        "disease_name": "Trypanosomiasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kozhikode",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Malappuram",
+        "disease_name": "Babesiosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Malappuram",
+        "disease_name": "Foot and mouth disease",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Malappuram",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Malappuram",
+        "disease_name": "Trypanosomiasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Malappuram",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Palakkad",
+        "disease_name": "Babesiosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Palakkad",
+        "disease_name": "Peste des petits ruminants",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Palakkad",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Palakkad",
+        "disease_name": "Trypanosomiasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Palakkad",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Pathanamthitta",
+        "disease_name": "Babesiosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Pathanamthitta",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Thiruvananthapuram",
+        "disease_name": "Babesiosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Thiruvananthapuram",
+        "disease_name": "Enterotoxaemia",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Thiruvananthapuram",
+        "disease_name": "Fascioliasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Thiruvananthapuram",
+        "disease_name": "Peste des petits ruminants",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Thiruvananthapuram",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Thiruvananthapuram",
+        "disease_name": "Trypanosomiasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Thiruvananthapuram",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Thrissur",
+        "disease_name": "Babesiosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Thrissur",
+        "disease_name": "Foot and mouth disease",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Thrissur",
+        "disease_name": "Trypanosomiasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Thrissur",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Wayanad",
+        "disease_name": "Foot and mouth disease",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Wayanad",
+        "disease_name": "Haemorrhagic septicaemia",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Wayanad",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Wayanad",
+        "disease_name": "Trypanosomiasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Wayanad",
+        "disease_name": "African Swine Fever",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kozhikode",
+        "disease_name": "Avian Influenza",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kannur",
+        "disease_name": "Avian Influenza",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Malappuram",
+        "disease_name": "Avian Influenza",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Kottayam",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Thrissur",
+        "disease_name": "Avian Influenza",
+        "month": "December",
+        "outcome": "High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Idukki",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "December",
+        "outcome": "High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Ernakulam",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "December",
+        "outcome": "High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Wayanad",
+        "disease_name": "Avian Influenza",
+        "month": "December",
+        "outcome": "High Risk"
+    },
+    {
+        "state_name": "KERALA",
+        "district_name": "Thiruvananthapuram",
+        "disease_name": "Avian Influenza",
+        "month": "December",
+        "outcome": "High Risk"
+    }
+]

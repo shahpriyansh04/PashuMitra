@@ -1,0 +1,233 @@
+[
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Amravati",
+        "disease_name": "Peste des petits ruminants",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Ahmadnagar",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Akola",
+        "disease_name": "African Swine Fever",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Akola",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Satara",
+        "disease_name": "Haemorrhagic septicaemia",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Ahmadnagar",
+        "disease_name": "Peste des petits ruminants",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Akola",
+        "disease_name": "Theileriosis",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Dhule",
+        "disease_name": "Peste des petits ruminants",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Latur",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Nashik",
+        "disease_name": "Peste des petits ruminants",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Osmanabad",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Pune",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Sangli",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Solapur",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Yavatmal",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Ahmadnagar",
+        "disease_name": "Sheep & Goat pox",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Ahmadnagar",
+        "disease_name": "Classical Swine fever",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Akola",
+        "disease_name": "Trypanosomiasis",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Akola",
+        "disease_name": "Avian Influenza",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Amravati",
+        "disease_name": "Sheep & Goat pox",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Amravati",
+        "disease_name": "Classical Swine fever",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Dhule",
+        "disease_name": "Sheep & Goat pox",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Dhule",
+        "disease_name": "Classical Swine fever",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Nashik",
+        "disease_name": "Sheep & Goat pox",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Nashik",
+        "disease_name": "Classical Swine fever",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Solapur",
+        "disease_name": "Haemorrhagic septicaemia",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Sangli",
+        "disease_name": "Haemorrhagic septicaemia",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Ahmadnagar",
+        "disease_name": "Haemorrhagic septicaemia",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Pune",
+        "disease_name": "Haemorrhagic septicaemia",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Yavatmal",
+        "disease_name": "Haemorrhagic septicaemia",
+        "month": "November",
+        "outcome": "High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Mumbai",
+        "disease_name": "African Swine Fever",
+        "month": "November",
+        "outcome": "High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Latur",
+        "disease_name": "Haemorrhagic septicaemia",
+        "month": "November",
+        "outcome": "High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Osmanabad",
+        "disease_name": "Haemorrhagic septicaemia",
+        "month": "November",
+        "outcome": "High Risk"
+    }
+]
