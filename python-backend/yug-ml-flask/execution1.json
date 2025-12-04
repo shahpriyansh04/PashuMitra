@@ -1,0 +1,286 @@
+[
+  {
+    "timestamp": "2025-11-29T17:41:04.868318",
+    "query": "What is avian influenza?",
+    "metadata_filter": null,
+    "relevant_docs": [
+      {
+        "content": "Chapter 5:  This chapter is on Information, Education and Communication campaign on Avia n \ninfluenza and the advisories on biosecurity and hygiene.  \nChapter 6:  This chapter is regarding guidelines for zoological parks  \nChapter 7:  This chapter is regarding guidelines for establishment of avian influenza free \ncompartment in the country . \nThe Action  Plan is duly supported by advisories, annexures, proforma, links to international \nwebsites and the check lists.  \n 3 \n  \nINTRODUCTION  \n \nAvian influenza (AI), as per World Organization for Animal Health (OIE), is \ndefined as an infection  of poultry  caused by any influenza A virus of the H5 or H7 \nsubtypes or by any influenza A virus with an intravenous pathogenicity index (IVPI) \ngreater than 1.2 (or as an alternative at least 75%  mortality) as described below. These \nviruses are divided into high pathogenicity avian influenza viruses and low \npathogenicity avian influenza viruses :",
+        "metadata": {
+          "chunk_index": 7,
+          "line_number": 33,
+          "page_number": 3,
+          "filename": "avian_influenza.pdf"
+        },
+        "similarity_score": 0.49679386615753174
+      },
+      {
+        "content": "pathogenicity avian influenza viruses : \n High pathogenicity avian influenza (HPAI) viruses  have  an IVPI in six -week -old \nchicken greater than 1. 2 or, as an alternative, cause at least 75% mortality in four -to eight -\nweek -old chickens infected intravenously. H5 and H7 viruses which do not have an IVPI of \ngreater than 1.2 or cause less than 75% mortality in an intravenous lethality test should be \nsequenced to determine whether multiple basic amino acids are present at the cleavage site \nof the hemagglutinin  in molecule (HA0); if the amino acid motif is similar to that observed for \nother high pathogenicity avian influenza isolates, the isolate being tested should be \nconsidered as high pathogenicity avian influenza virus;  \nLow pathogenicity avian influenza viruses  are all influenza A viruses of H5 and \nH7sub -types that are not high pathogenicity avian influenza viruses.  \nAvian Influenza  (AI) viruses  have been circulating worldwide for centuries with",
+        "metadata": {
+          "filename": "avian_influenza.pdf",
+          "line_number": 10,
+          "chunk_index": 8,
+          "page_number": 4
+        },
+        "similarity_score": 0.6620854139328003
+      },
+      {
+        "content": "conditions. The downtime between successive chicken flocks must be maximized (a minimum of \n10 days is recommended).\n5.2.3 Avian Influenza \n5.2.3.1 Highly pathogenic avian influenza \nDefinition and Causative Agents\nHighly pathogenic avian influenza (HPAI) - also \nknown as fowl plague - is an acute, generalized, \nhighly infectious and dynamically evolving disease \nof domestic poultry and wild birds causing huge \nmorbidity and mortality. The recent wave of HPAI \nin Asia, Africa, Europe and America has made \nthe global impact of this transboundary animal \ndisease. The latest outbreaks are beyond the scope \nand resources of a single region to control. HPAI is \ncaused by infection with antigenically, genetically \nand biologically diverse influenza A viruses of the \nfamily Orthomyxoviridae. They are differentiated \ninto type A, type B, type C and type D influenza \nviruses on the basis of the identity of the major \ninternal protein antigens, the nucleoprotein (NP)",
+        "metadata": {
+          "line_number": 48,
+          "chunk_index": 913,
+          "page_number": 192,
+          "filename": "all_diseases.pdf"
+        },
+        "similarity_score": 0.6918601989746094
+      },
+      {
+        "content": "poultry or poultry products, even when these foods were contaminated with the \navian influenza virus.  \n \n\u2022 Does the viru s spread easily from birds to  humans?  \n \nThough human cases of H5 and H7 avian influenza virus have been reported \nin many countries, the avian influenza viruses did not spread easily from birds \nto humans as evidenced by the huge number of birds affected and the \nnumerous associated opportunities for human exposure, especially in areas \nwhere backyard flocks are common. It is not presently understood why some \npeople, and not others, become infected following similar exposures.  71 \n  \nSource: WHO website \nhttp://www.who.int/csr/disease/Avian_influenza/avian_faqs/en/  \n\u2022 Has any human case of avian influenza virus reported in India?  \n \nNo human case of avian influenza virus has been reported in Ind ia. \n \n\u2022 Why our domestic birds only are being culled? What about the crows \nand other birds? Can they not carry the  virus?",
+        "metadata": {
+          "filename": "avian_influenza.pdf",
+          "chunk_index": 206,
+          "page_number": 131,
+          "line_number": 22
+        },
+        "similarity_score": 0.7195549011230469
+      },
+      {
+        "content": "hastobedisinfectedinevery15da ysandagaintobesealed.  \n14. The RRT members to be briefed thoroughly for clear understanding of cleaning and \ndisinfection before starting the  procedure.  68 \n Frequently Asked Questions  \n \n\u2022 What is avianinfluenza?  \n \nAI, or \u201cbird flu\u201d, is a contagious disease of animals caused by viruses that \nnormally infect only birds and, less commonly, pigs. AI viruses are highly \nspecies -specific, but have, on rare occasions, crossed the species barrier to \ninfect humans.  \n \nIn domestic poultry, infection wit h AI viruses causes two forms of disease, \ndistinguished by low and high pathogenicity . The so -called \u201clow pathogenic\u201d \nform commonly causes only mild symptoms (ruffled feathers, a drop in egg \nproduction) and may easily go undetected. The highly pathogenic f orm is far \nmore severe . It spreads very rapidly through poultry flocks  affecting multiple \ninternal organs and may lead to death of the birds  that can approach 100%, \noften within 48hours.",
+        "metadata": {
+          "chunk_index": 201,
+          "line_number": 2,
+          "filename": "avian_influenza.pdf",
+          "page_number": 128
+        },
+        "similarity_score": 0.723345160484314
+      }
+    ],
+    "conversation_history_state": [
+      {
+        "role": "user",
+        "content": "What is avian influenza?"
+      },
+      {
+        "role": "assistant",
+        "content": "Avian influenza (AI), also known as \"bird flu,\" is a contagious disease of animals caused by viruses that normally infect only birds and, less commonly, pigs. AI viruses are highly species-specific, but have, on rare occasions, crossed the species barrier to infect humans. In domestic poultry, infection with AI viruses causes two forms of disease: a low pathogenic form, which usually causes mild symptoms, and a highly pathogenic form, which spreads rapidly and can cause death rates approaching 100% within 48 hours in poultry flocks (avian_influenza.pdf, p. 128).\n\nAccording to the World Organization for Animal Health (OIE), avian influenza is defined as an infection of poultry caused by any influenza A virus of the H5 or H7 subtypes, or by any influenza A virus with an intravenous pathogenicity index (IVPI) greater than 1.2, or causing at least 75% mortality in certain tests (avian_influenza.pdf, p. 3)."
+      }
+    ],
+    "ai_response": "Avian influenza (AI), also known as \"bird flu,\" is a contagious disease of animals caused by viruses that normally infect only birds and, less commonly, pigs. AI viruses are highly species-specific, but have, on rare occasions, crossed the species barrier to infect humans. In domestic poultry, infection with AI viruses causes two forms of disease: a low pathogenic form, which usually causes mild symptoms, and a highly pathogenic form, which spreads rapidly and can cause death rates approaching 100% within 48 hours in poultry flocks (avian_influenza.pdf, p. 128).\n\nAccording to the World Organization for Animal Health (OIE), avian influenza is defined as an infection of poultry caused by any influenza A virus of the H5 or H7 subtypes, or by any influenza A virus with an intravenous pathogenicity index (IVPI) greater than 1.2, or causing at least 75% mortality in certain tests (avian_influenza.pdf, p. 3)."
+  },
+  {
+    "timestamp": "2025-11-29T17:41:12.056755",
+    "query": "What are the surveillance plans?",
+    "metadata_filter": {
+      "filename": "avian_influenza.pdf"
+    },
+    "relevant_docs": [
+      {
+        "content": "2. Activities to be carried out in the Surveillance (High Alert) Zone : (up to  10 kilometers \noutside infected  zone ) \ni. Visit all  commercial poultry and backyard premises - clinical surveillance followed by \nsampling of sick/ dead birds on daily basis.  \nii. Visit live bird markets, poultry distributors, slaughter facilities, and other key \nstakeholders on daily basis . \niii. Conduct community dialogue and sample collection as indicated based on clinical \nsurveillance on daily basis . \n \nPartIII: - Surveillance for 60 days after the completion of control and containment \noperation (Post Operation Surveillance Plan)  \n \nFormation of the Surveillance Team  87 \n The number of surveillance teams shall depend upon number and size of the outbreak, and risk. \nSuch teams shall be appointed by Director, AH. Such teams shall formulate surveillance \nprogram and road map in their respective areas as per the  post-operative surveillance plan.",
+        "metadata": {
+          "page_number": 87,
+          "line_number": 22,
+          "filename": "avian_influenza.pdf",
+          "chunk_index": 159
+        },
+        "similarity_score": 0.8940666317939758
+      },
+      {
+        "content": "plan  ( Section  3.9) \n8. Disposal  \u2022 Dispose carcasses and other related \nmaterial as per  Action   Plan \n(Section 3.10) \n9. Compensation  \u2022 Pay compensation on GOI  approved  \nrates, on the spot of culling, and \nkeep records.  \n10. Clean -up and \nDisinfection  \u2022 As per Action Plan ( Section 3.11) \n \n 64 \n Annexure 3 \nSurveillance Plan for Avian Influenza  \n \nDisease surveillance is an integral and key component of all government veterinary \nservices. It is of utmost importance for animal disease emergency preparedness particularly for \nthe diseases like Avian Influenza. This is important for early warning of dis eases, planning and \nmonitoring of disease control programmes, provision of sound animal health advice to farmers, \ncertification of export livestock / livestock products, internat ional reporting and evidence of \nfreedom from  diseases.  \n \nHow will it benefit?  \ni. Surveillance will help in early detection of the disease and hence in taking the preventive  \nactions",
+        "metadata": {
+          "filename": "avian_influenza.pdf",
+          "line_number": 3,
+          "page_number": 64,
+          "chunk_index": 113
+        },
+        "similarity_score": 0.9474232792854309
+      },
+      {
+        "content": "in the Country. The current Action Plan has been updated based on the expe rience gained and \nlessons learnt from the outbreaks in wild birds in zoological parks and poultry in various parts of the \ncountry and the latest scientific information. The document on Action Plan is comprised of seven \nchapters:  \nChapter 1:  It advises the S tates on pre -outbreak preparedness, which includes:  \na) General Preparedness - Assessment of logistics, training/ capacity -building of the key -persons, \nwho are likely to be involved in the operations needs to be done well in advance before the outbreak \nis confirmed.  \nb) Surveillance  \u2013All the States/UTs would follow the surveillance plan devised by the Government \nof India. Surveillance (Active and Targeted) therefore, includes both migratory birds and poultry with \nspecial emphasis on ducks, live bird markets, i nternational borders and wetlands. Clinical, virological",
+        "metadata": {
+          "chunk_index": 1,
+          "page_number": 2,
+          "filename": "avian_influenza.pdf",
+          "line_number": 10
+        },
+        "similarity_score": 1.0317564010620117
+      },
+      {
+        "content": "different aspects of control and containment operation of AI in the \ndistrict.  \n\u2022 Augmentation  of information  sharing  between  all\n concerned departments  \n\u2022 Collection of information regarding details of nearest paramilitary units, \nnearest rail head, nearest airports, helipads with coordinates  etc. as a \npart of preparedness plan . \n\u2022 Imposition and execution of legislative power . \n\u2022 Implementation of ban on movements of vehicles from epicenter of \ninfection, if any outbreak is suspected . \n\u2022 Reporting of activities to concerned higher authorities . \n\u2022 Restriction of movement of persons and vehicle s. \n\u2022 Imposition of movement control of poultry birds, feed, farm supplies, farm \npersonnel  etc. \n\u2022 Cordoning off the culling and surveillance zone for easy identification 91 \n and awareness of the villagers . \n\u2022 Arrangement of manpower, financial, logistical support incl uding \nvehicles, equipment s and quarantine.",
+        "metadata": {
+          "chunk_index": 166,
+          "page_number": 91,
+          "filename": "avian_influenza.pdf",
+          "line_number": 19
+        },
+        "similarity_score": 1.0354374647140503
+      },
+      {
+        "content": "Surveillance during outbreak : \n \nSurveillance Team may include DAHO/ Veterinarian , Veterinary Technician and Helper. The \nnumber of surveillance teams shall depend upon number and size of the outbreak, and risk. \nSuch teams shall be appointed by Director, AH of the State and shall work in association with \ncontrol room. Such teams  shall formulate surveillance program and road map in their respective \nareas as per the surveillance plan.  \n \n1. Activities to be carried out in the Infection Zone: (up to 1 kilometer  radius)  \ni. AI surveillance shall be carried out during culling activities  \nii. After culling, cleaning, and disinfection, environmental sampling shall be carried out  \niii. When re -stocking is allowed, clinical observation and sampling s hall be carried  out \niv. Infected premises shall be visited by the veterinarian weekly for three months to inspect \nthe sealed gate, burial site, and to confirm no restocking of poultry .",
+        "metadata": {
+          "filename": "avian_influenza.pdf",
+          "chunk_index": 158,
+          "line_number": 7,
+          "page_number": 87
+        },
+        "similarity_score": 1.0441203117370605
+      }
+    ],
+    "conversation_history_state": [
+      {
+        "role": "user",
+        "content": "What is avian influenza?"
+      },
+      {
+        "role": "assistant",
+        "content": "Avian influenza (AI), also known as \"bird flu,\" is a contagious disease of animals caused by viruses that normally infect only birds and, less commonly, pigs. AI viruses are highly species-specific, but have, on rare occasions, crossed the species barrier to infect humans. In domestic poultry, infection with AI viruses causes two forms of disease: a low pathogenic form, which usually causes mild symptoms, and a highly pathogenic form, which spreads rapidly and can cause death rates approaching 100% within 48 hours in poultry flocks (avian_influenza.pdf, p. 128).\n\nAccording to the World Organization for Animal Health (OIE), avian influenza is defined as an infection of poultry caused by any influenza A virus of the H5 or H7 subtypes, or by any influenza A virus with an intravenous pathogenicity index (IVPI) greater than 1.2, or causing at least 75% mortality in certain tests (avian_influenza.pdf, p. 3)."
+      },
+      {
+        "role": "user",
+        "content": "What are the surveillance plans?"
+      },
+      {
+        "role": "assistant",
+        "content": "The surveillance plans for avian influenza are detailed and structured to ensure early detection, control, and evidence of disease freedom. The main components are:\n\n1. **Pre-Outbreak Preparedness:**\n   - All States/UTs must follow a surveillance plan devised by the Government of India.\n   - Surveillance includes both migratory birds and poultry, with special emphasis on ducks, live bird markets, international borders, and wetlands.\n   - Both clinical and virological surveillance are emphasized (avian_influenza.pdf, p. 2).\n\n2. **Surveillance During Outbreak:**\n   - Surveillance teams (including veterinarians, technicians, and helpers) are formed based on the outbreak's size and risk.\n   - In the Infection Zone (up to 1 km radius):\n     - Surveillance during culling.\n     - Environmental sampling after culling, cleaning, and disinfection.\n     - Clinical observation and sampling when restocking is allowed.\n     - Weekly visits for three months to inspect sealed gates, burial sites, and confirm no restocking (avian_influenza.pdf, p. 87).\n   - In the Surveillance (High Alert) Zone (up to 10 km outside infected zone):\n     - Daily visits to all commercial and backyard poultry premises for clinical surveillance and sampling.\n     - Daily visits to live bird markets, distributors, slaughter facilities, and other stakeholders.\n     - Community dialogue and sample collection as indicated (avian_influenza.pdf, p. 87).\n\n3. **Post Operation Surveillance Plan (for 60 days after control and containment):**\n   - Surveillance teams continue to monitor the area as per a formulated program and road map (avian_influenza.pdf, p. 87).\n\n4. **General Benefits of Surveillance:**\n   - Early detection of disease.\n   - Enables preventive actions.\n   - Supports planning and monitoring of disease control programs.\n   - Provides sound animal health advice, certification for exports, international reporting, and evidence of disease freedom (avian_influenza.pdf, p. 64).\n\nIn summary, the surveillance plan is a multi-phase, systematic approach involving active monitoring, sampling, and community engagement to control and prevent avian influenza outbreaks (avian_influenza.pdf, pp. 2, 64, 87)."
+      }
+    ],
+    "ai_response": "The surveillance plans for avian influenza are detailed and structured to ensure early detection, control, and evidence of disease freedom. The main components are:\n\n1. **Pre-Outbreak Preparedness:**\n   - All States/UTs must follow a surveillance plan devised by the Government of India.\n   - Surveillance includes both migratory birds and poultry, with special emphasis on ducks, live bird markets, international borders, and wetlands.\n   - Both clinical and virological surveillance are emphasized (avian_influenza.pdf, p. 2).\n\n2. **Surveillance During Outbreak:**\n   - Surveillance teams (including veterinarians, technicians, and helpers) are formed based on the outbreak's size and risk.\n   - In the Infection Zone (up to 1 km radius):\n     - Surveillance during culling.\n     - Environmental sampling after culling, cleaning, and disinfection.\n     - Clinical observation and sampling when restocking is allowed.\n     - Weekly visits for three months to inspect sealed gates, burial sites, and confirm no restocking (avian_influenza.pdf, p. 87).\n   - In the Surveillance (High Alert) Zone (up to 10 km outside infected zone):\n     - Daily visits to all commercial and backyard poultry premises for clinical surveillance and sampling.\n     - Daily visits to live bird markets, distributors, slaughter facilities, and other stakeholders.\n     - Community dialogue and sample collection as indicated (avian_influenza.pdf, p. 87).\n\n3. **Post Operation Surveillance Plan (for 60 days after control and containment):**\n   - Surveillance teams continue to monitor the area as per a formulated program and road map (avian_influenza.pdf, p. 87).\n\n4. **General Benefits of Surveillance:**\n   - Early detection of disease.\n   - Enables preventive actions.\n   - Supports planning and monitoring of disease control programs.\n   - Provides sound animal health advice, certification for exports, international reporting, and evidence of disease freedom (avian_influenza.pdf, p. 64).\n\nIn summary, the surveillance plan is a multi-phase, systematic approach involving active monitoring, sampling, and community engagement to control and prevent avian influenza outbreaks (avian_influenza.pdf, pp. 2, 64, 87)."
+  },
+  {
+    "timestamp": "2025-11-29T17:41:14.306202",
+    "query": "What is mentioned in the first page?",
+    "metadata_filter": {
+      "page_number": 1
+    },
+    "relevant_docs": [
+      {
+        "content": "0 \n  \n \n \n \n \n \n \n \n \n \n \n \n \nMinistry of Fisheries, Animal Husbandry and Dairying  \nDepartment of Animal Husbandry and Dairying  \nGovernment of India  2021 \n \n \n \n \nAction Plan for Prevention, \nControl & Containment of \nAvian Influenza  \n(Revised \u2013 2021) \n 1 \n Executive Summary  \n        In view of the threat of global outbreaks of Avian Influenza and apprehensions of a human \npandemic, Government of India had prepared an action plan in 2005 to deal with eventuality, if any, \nand circulated it to the States in November, 2005. This pr oved very useful to contain and control the \nfirst outbreak of Avian Influenza in Maharashtra, Gujarat and Madhya Pradesh. Since then, several \noutbreaks of highly pathogenic avian influenza have been reported from different parts of the country. \nBased on th e subsequent outbreaks in the poultry, the action plan was revised in 2006, 2012 and \n2015 for guidance of State Government for prevention, control and containment of Avian Influenza",
+        "metadata": {
+          "page_number": 1,
+          "filename": "avian_influenza.pdf",
+          "chunk_index": 0,
+          "line_number": 1
+        },
+        "similarity_score": 1.9293158054351807
+      }
+    ],
+    "conversation_history_state": [
+      {
+        "role": "user",
+        "content": "What is avian influenza?"
+      },
+      {
+        "role": "assistant",
+        "content": "Avian influenza (AI), also known as \"bird flu,\" is a contagious disease of animals caused by viruses that normally infect only birds and, less commonly, pigs. AI viruses are highly species-specific, but have, on rare occasions, crossed the species barrier to infect humans. In domestic poultry, infection with AI viruses causes two forms of disease: a low pathogenic form, which usually causes mild symptoms, and a highly pathogenic form, which spreads rapidly and can cause death rates approaching 100% within 48 hours in poultry flocks (avian_influenza.pdf, p. 128).\n\nAccording to the World Organization for Animal Health (OIE), avian influenza is defined as an infection of poultry caused by any influenza A virus of the H5 or H7 subtypes, or by any influenza A virus with an intravenous pathogenicity index (IVPI) greater than 1.2, or causing at least 75% mortality in certain tests (avian_influenza.pdf, p. 3)."
+      },
+      {
+        "role": "user",
+        "content": "What are the surveillance plans?"
+      },
+      {
+        "role": "assistant",
+        "content": "The surveillance plans for avian influenza are detailed and structured to ensure early detection, control, and evidence of disease freedom. The main components are:\n\n1. **Pre-Outbreak Preparedness:**\n   - All States/UTs must follow a surveillance plan devised by the Government of India.\n   - Surveillance includes both migratory birds and poultry, with special emphasis on ducks, live bird markets, international borders, and wetlands.\n   - Both clinical and virological surveillance are emphasized (avian_influenza.pdf, p. 2).\n\n2. **Surveillance During Outbreak:**\n   - Surveillance teams (including veterinarians, technicians, and helpers) are formed based on the outbreak's size and risk.\n   - In the Infection Zone (up to 1 km radius):\n     - Surveillance during culling.\n     - Environmental sampling after culling, cleaning, and disinfection.\n     - Clinical observation and sampling when restocking is allowed.\n     - Weekly visits for three months to inspect sealed gates, burial sites, and confirm no restocking (avian_influenza.pdf, p. 87).\n   - In the Surveillance (High Alert) Zone (up to 10 km outside infected zone):\n     - Daily visits to all commercial and backyard poultry premises for clinical surveillance and sampling.\n     - Daily visits to live bird markets, distributors, slaughter facilities, and other stakeholders.\n     - Community dialogue and sample collection as indicated (avian_influenza.pdf, p. 87).\n\n3. **Post Operation Surveillance Plan (for 60 days after control and containment):**\n   - Surveillance teams continue to monitor the area as per a formulated program and road map (avian_influenza.pdf, p. 87).\n\n4. **General Benefits of Surveillance:**\n   - Early detection of disease.\n   - Enables preventive actions.\n   - Supports planning and monitoring of disease control programs.\n   - Provides sound animal health advice, certification for exports, international reporting, and evidence of disease freedom (avian_influenza.pdf, p. 64).\n\nIn summary, the surveillance plan is a multi-phase, systematic approach involving active monitoring, sampling, and community engagement to control and prevent avian influenza outbreaks (avian_influenza.pdf, pp. 2, 64, 87)."
+      },
+      {
+        "role": "user",
+        "content": "What is mentioned in the first page?"
+      },
+      {
+        "role": "assistant",
+        "content": "The first page of the document \"avian_influenza.pdf\" contains the following information:\n\n- It is issued by the Ministry of Fisheries, Animal Husbandry and Dairying, Department of Animal Husbandry and Dairying, Government of India (2021).\n- The document is titled \"Action Plan for Prevention, Control & Containment of Avian Influenza (Revised \u2013 2021)\".\n- The executive summary explains that, due to the threat of global outbreaks of Avian Influenza and concerns about a potential human pandemic, the Government of India prepared an action plan in 2005, which was circulated to the States in November 2005. This plan was useful in containing and controlling the first outbreak in Maharashtra, Gujarat, and Madhya Pradesh.\n- Since then, several outbreaks of highly pathogenic avian influenza have been reported in different parts of the country.\n- The action plan was revised in 2006, 2012, and 2015 to guide State Governments in the prevention, control, and containment of Avian Influenza (avian_influenza.pdf, p. 1)."
+      }
+    ],
+    "ai_response": "The first page of the document \"avian_influenza.pdf\" contains the following information:\n\n- It is issued by the Ministry of Fisheries, Animal Husbandry and Dairying, Department of Animal Husbandry and Dairying, Government of India (2021).\n- The document is titled \"Action Plan for Prevention, Control & Containment of Avian Influenza (Revised \u2013 2021)\".\n- The executive summary explains that, due to the threat of global outbreaks of Avian Influenza and concerns about a potential human pandemic, the Government of India prepared an action plan in 2005, which was circulated to the States in November 2005. This plan was useful in containing and controlling the first outbreak in Maharashtra, Gujarat, and Madhya Pradesh.\n- Since then, several outbreaks of highly pathogenic avian influenza have been reported in different parts of the country.\n- The action plan was revised in 2006, 2012, and 2015 to guide State Governments in the prevention, control, and containment of Avian Influenza (avian_influenza.pdf, p. 1)."
+  },
+  {
+    "timestamp": "2025-11-29T17:41:19.750958",
+    "query": "Can you elaborate more on the prevention methods?",
+    "metadata_filter": null,
+    "relevant_docs": [
+      {
+        "content": "lesions with antiseptic solutions. Administer \nantibiotics to treat secondary bacterial infections. \nNSAIDs like meloxicam or flunixin meglumine \nmay be used to reduce pain and inflammation. \nApplication of soothing topical ointments or creams \nto affected areas to reduce discomfort.\nThe validated ethnoveterinary medicine practices \nfor treatment and better health management of \npseudo-cowpox cases are in use to reduce the \nirrational use of antibiotics/medicines and thereby \nreducing the cost of treatment. \nPrevention and Control\nControl of pseudocowpox relies on good milking \nhygiene, management practices, and biosecurity \nmeasures. Various measures include ensuring proper \ncleaning and disinfection of milking equipment and \nteats before and after milking, isolating affected \nanimals to prevent the spread of the virus, regular \ndisinfection of housing, equipment and feeding \nareas to reduce environmental contamination. \nImplement measures to control flies and other insects",
+        "metadata": {
+          "line_number": 66,
+          "chunk_index": 583,
+          "page_number": 109,
+          "filename": "all_diseases.pdf"
+        },
+        "similarity_score": 0.9604395627975464
+      },
+      {
+        "content": "days for disease monitoring before introducing into \nthe herd, immediate isolating the LSDV-infected or \nsuspected animals to prevent disease transmission \nand restricting the access to only essential personnel \nfor their entry into livestock areas. It is effective to \ncarry out proper disinfection procedures using one of \nthe disinfectants like 3 percent sodium hypochlorite, 4-5 percent acetic acid, 4 percent sodium carbonate, \nand 2 percent sodium hydroxide and phenolic \ncompounds for footwear and equipment, and farm-\nspecific clothing to avoid cross-contamination. \nImportant steps to minimize the vector population \nat farm premises include application of insecticides \n(malathion, propoxur, plant oils like neem, garlic, \nor citronella) to animal housing and surrounding \nareas to manage mosquito, fly, and tick populations; \ninstalling fine mesh screens on windows and doors; \nremoval of standing water, and proper disposal of \nwastes, etc .  \n9.3.2 Foot and Mouth Disease",
+        "metadata": {
+          "filename": "all_diseases.pdf",
+          "line_number": 41,
+          "chunk_index": 1551,
+          "page_number": 354
+        },
+        "similarity_score": 0.972300112247467
+      },
+      {
+        "content": "iv) Remove \u2018d angri\u2019 with attached hood  \nv) Remove disposable protective glasses(goggles)  \nvi) Remove face masks (for other than direct handlers)/ N95 standard (for direct \nhandlers)  \nvii) Dispose of all the above articles by burning  \nviii)  Wash hands with disinfectants  \n \n( i i i ) Safety of Personnel Engaged in Control Operations  \nPersons engaged in control operations have high chances of exposure to infection. \nIt is therefore, of utmost importance to ensure the safety measures as explained in \nsucceeding paras  -  \n\u2022 Health checkup  of personnel before start of operations  \nThe members of the RRTs must be physically and mentally he althy.  \n \n( i v) Safety of Personnel Engaged in Control Operation s \nPersons engaged in control operations have high chances of exposure to infection. \nIt is therefore, of utmost importance to ensure the safety measures as explained in \nsucceeding paras:  \n \n\u2022 Health checku p of personnel before start of operations",
+        "metadata": {
+          "chunk_index": 47,
+          "page_number": 24,
+          "line_number": 15,
+          "filename": "avian_influenza.pdf"
+        },
+        "similarity_score": 0.9846966862678528
+      },
+      {
+        "content": "glycerine) can be used on the mouth lesions for \nquick recovery. \nControl\nDisease can be controlled by identifying and \neliminating the source of infection, which can \nbe achieved by epidemiological surveillance \nprogrammes. Contact between infected and healthy, \nbut susceptible, animals should be avoided. The \nsusceptible animal population can be reduced by \nvaccination. Ring vaccination around the affected \narea can contain the disease to some extent. FMD-\nfree countries or areas prevent the entry of disease by \nimparting strict import rules on animals and their \nproducts. The most convenient strategy to control \nand prevent the disease can be chosen locally on \nthe basis of the epidemiological status, recovery of \nanimals and economic resources.   \nBiosecurity measures\nWOAH recommends the following four steps to \nprotect animals from the disease:   Clean: All surfaces should be scraped, scrubbed and \nswept regularly to remove organic waste.",
+        "metadata": {
+          "filename": "all_diseases.pdf",
+          "chunk_index": 1060,
+          "page_number": 231,
+          "line_number": 28
+        },
+        "similarity_score": 1.0018255710601807
+      },
+      {
+        "content": "should target at least 80 percent of the population \nto achieve herd immunity. In India, sheep and goat \nare vaccinated using inactivated trivalent (O, A, \nAsia 1) vaccine at six-monthly intervals under the \nflagship scheme National Animal Disease Control \nProgramme (NADCP) funded by Government of \nIndia. The protective immune response shall be \nmonitored by routine sero-surveillance. \nBiosecurity Measures\nSound biosecurity practices are a must on farms \nto prevent the introduction and spread of the \nFMDV into facilities, and further restrict its spread. \nVarious measures include strict movement control \nof animals, people, and vehicles in and out of \naffected areas; proper cleaning and disinfection of \npremises, equipment, and vehicles of affected farms, \nimmediate reporting of the outbreak, if any, to \nrestrain further spread of infection; use of protective \nclothing and disinfection protocols for visitors and \nfarm workers; and strict regulations on import of",
+        "metadata": {
+          "page_number": 147,
+          "line_number": 10,
+          "filename": "all_diseases.pdf",
+          "chunk_index": 735
+        },
+        "similarity_score": 1.010676622390747
+      }
+    ],
+    "conversation_history_state": [
+      {
+        "role": "user",
+        "content": "What is avian influenza?"
+      },
+      {
+        "role": "assistant",
+        "content": "Avian influenza (AI), also known as \"bird flu,\" is a contagious disease of animals caused by viruses that normally infect only birds and, less commonly, pigs. AI viruses are highly species-specific, but have, on rare occasions, crossed the species barrier to infect humans. In domestic poultry, infection with AI viruses causes two forms of disease: a low pathogenic form, which usually causes mild symptoms, and a highly pathogenic form, which spreads rapidly and can cause death rates approaching 100% within 48 hours in poultry flocks (avian_influenza.pdf, p. 128).\n\nAccording to the World Organization for Animal Health (OIE), avian influenza is defined as an infection of poultry caused by any influenza A virus of the H5 or H7 subtypes, or by any influenza A virus with an intravenous pathogenicity index (IVPI) greater than 1.2, or causing at least 75% mortality in certain tests (avian_influenza.pdf, p. 3)."
+      },
+      {
+        "role": "user",
+        "content": "What are the surveillance plans?"
+      },
+      {
+        "role": "assistant",
+        "content": "The surveillance plans for avian influenza are detailed and structured to ensure early detection, control, and evidence of disease freedom. The main components are:\n\n1. **Pre-Outbreak Preparedness:**\n   - All States/UTs must follow a surveillance plan devised by the Government of India.\n   - Surveillance includes both migratory birds and poultry, with special emphasis on ducks, live bird markets, international borders, and wetlands.\n   - Both clinical and virological surveillance are emphasized (avian_influenza.pdf, p. 2).\n\n2. **Surveillance During Outbreak:**\n   - Surveillance teams (including veterinarians, technicians, and helpers) are formed based on the outbreak's size and risk.\n   - In the Infection Zone (up to 1 km radius):\n     - Surveillance during culling.\n     - Environmental sampling after culling, cleaning, and disinfection.\n     - Clinical observation and sampling when restocking is allowed.\n     - Weekly visits for three months to inspect sealed gates, burial sites, and confirm no restocking (avian_influenza.pdf, p. 87).\n   - In the Surveillance (High Alert) Zone (up to 10 km outside infected zone):\n     - Daily visits to all commercial and backyard poultry premises for clinical surveillance and sampling.\n     - Daily visits to live bird markets, distributors, slaughter facilities, and other stakeholders.\n     - Community dialogue and sample collection as indicated (avian_influenza.pdf, p. 87).\n\n3. **Post Operation Surveillance Plan (for 60 days after control and containment):**\n   - Surveillance teams continue to monitor the area as per a formulated program and road map (avian_influenza.pdf, p. 87).\n\n4. **General Benefits of Surveillance:**\n   - Early detection of disease.\n   - Enables preventive actions.\n   - Supports planning and monitoring of disease control programs.\n   - Provides sound animal health advice, certification for exports, international reporting, and evidence of disease freedom (avian_influenza.pdf, p. 64).\n\nIn summary, the surveillance plan is a multi-phase, systematic approach involving active monitoring, sampling, and community engagement to control and prevent avian influenza outbreaks (avian_influenza.pdf, pp. 2, 64, 87)."
+      },
+      {
+        "role": "user",
+        "content": "What is mentioned in the first page?"
+      },
+      {
+        "role": "assistant",
+        "content": "The first page of the document \"avian_influenza.pdf\" contains the following information:\n\n- It is issued by the Ministry of Fisheries, Animal Husbandry and Dairying, Department of Animal Husbandry and Dairying, Government of India (2021).\n- The document is titled \"Action Plan for Prevention, Control & Containment of Avian Influenza (Revised \u2013 2021)\".\n- The executive summary explains that, due to the threat of global outbreaks of Avian Influenza and concerns about a potential human pandemic, the Government of India prepared an action plan in 2005, which was circulated to the States in November 2005. This plan was useful in containing and controlling the first outbreak in Maharashtra, Gujarat, and Madhya Pradesh.\n- Since then, several outbreaks of highly pathogenic avian influenza have been reported in different parts of the country.\n- The action plan was revised in 2006, 2012, and 2015 to guide State Governments in the prevention, control, and containment of Avian Influenza (avian_influenza.pdf, p. 1)."
+      },
+      {
+        "role": "user",
+        "content": "Can you elaborate more on the prevention methods?"
+      },
+      {
+        "role": "assistant",
+        "content": "Certainly! The prevention methods for avian influenza, as outlined in the provided context, focus on strict biosecurity, hygiene, and surveillance measures to minimize the risk of introduction and spread of the virus. Key prevention strategies include:\n\n1. **Biosecurity Measures:**\n   - Restrict movement of animals, people, and vehicles in and out of poultry farms and affected areas.\n   - Ensure proper cleaning and disinfection of premises, equipment, and vehicles.\n   - Use protective clothing and follow disinfection protocols for visitors and farm workers.\n   - Implement strict regulations on the import of animals and animal products (all_diseases.pdf, p. 147).\n\n2. **Hygiene Practices:**\n   - Regularly clean and disinfect all surfaces, equipment, and animal housing.\n   - Remove organic waste by scraping, scrubbing, and sweeping (all_diseases.pdf, p. 231).\n\n3. **Personnel Safety:**\n   - Conduct health checkups for personnel before starting control operations.\n   - Use personal protective equipment (PPE) such as disposable gloves, protective glasses, face masks (N95 for direct handlers), and farm-specific clothing.\n   - Properly dispose of used PPE by burning and wash hands with disinfectants after removal (avian_influenza.pdf, p. 24).\n\n4. **Vector and Environmental Control:**\n   - Apply insecticides (e.g., malathion, propoxur, plant oils like neem, garlic, or citronella) to animal housing and surrounding areas to control mosquitoes, flies, and ticks.\n   - Install fine mesh screens on windows and doors.\n   - Remove standing water and ensure proper disposal of waste to reduce vector breeding sites (all_diseases.pdf, p. 354).\n\n5. **Surveillance and Early Detection:**\n   - Implement regular surveillance programs for early detection of disease in both poultry and wild birds.\n   - Immediate reporting and isolation of suspected or infected animals to prevent further spread (avian_influenza.pdf, p. 2; all_diseases.pdf, p. 231).\n\n6. **Vaccination (where applicable):**\n   - In some cases, vaccination of susceptible populations may be considered as part of a broader control strategy (all_diseases.pdf, p. 147).\n\nThese combined measures are essential to prevent the introduction and spread of avian influenza in poultry populations and to protect both animal and human health.\n\n**Sources:**  \n- avian_influenza.pdf, p. 24  \n- all_diseases.pdf, pp. 147, 231, 354"
+      }
+    ],
+    "ai_response": "Certainly! The prevention methods for avian influenza, as outlined in the provided context, focus on strict biosecurity, hygiene, and surveillance measures to minimize the risk of introduction and spread of the virus. Key prevention strategies include:\n\n1. **Biosecurity Measures:**\n   - Restrict movement of animals, people, and vehicles in and out of poultry farms and affected areas.\n   - Ensure proper cleaning and disinfection of premises, equipment, and vehicles.\n   - Use protective clothing and follow disinfection protocols for visitors and farm workers.\n   - Implement strict regulations on the import of animals and animal products (all_diseases.pdf, p. 147).\n\n2. **Hygiene Practices:**\n   - Regularly clean and disinfect all surfaces, equipment, and animal housing.\n   - Remove organic waste by scraping, scrubbing, and sweeping (all_diseases.pdf, p. 231).\n\n3. **Personnel Safety:**\n   - Conduct health checkups for personnel before starting control operations.\n   - Use personal protective equipment (PPE) such as disposable gloves, protective glasses, face masks (N95 for direct handlers), and farm-specific clothing.\n   - Properly dispose of used PPE by burning and wash hands with disinfectants after removal (avian_influenza.pdf, p. 24).\n\n4. **Vector and Environmental Control:**\n   - Apply insecticides (e.g., malathion, propoxur, plant oils like neem, garlic, or citronella) to animal housing and surrounding areas to control mosquitoes, flies, and ticks.\n   - Install fine mesh screens on windows and doors.\n   - Remove standing water and ensure proper disposal of waste to reduce vector breeding sites (all_diseases.pdf, p. 354).\n\n5. **Surveillance and Early Detection:**\n   - Implement regular surveillance programs for early detection of disease in both poultry and wild birds.\n   - Immediate reporting and isolation of suspected or infected animals to prevent further spread (avian_influenza.pdf, p. 2; all_diseases.pdf, p. 231).\n\n6. **Vaccination (where applicable):**\n   - In some cases, vaccination of susceptible populations may be considered as part of a broader control strategy (all_diseases.pdf, p. 147).\n\nThese combined measures are essential to prevent the introduction and spread of avian influenza in poultry populations and to protect both animal and human health.\n\n**Sources:**  \n- avian_influenza.pdf, p. 24  \n- all_diseases.pdf, pp. 147, 231, 354"
+  }
+]

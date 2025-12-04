@@ -1,0 +1,128 @@
+[
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Cuddalore",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Dindigul",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Erode",
+        "disease_name": "Anthrax",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Erode",
+        "disease_name": "Babesiosis",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Erode",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Erode",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Kancheepuram",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Karur",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Madurai",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Sivaganga",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Thanjavur",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Thiruvarur",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Thiruvarur",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Tiruchirappalli",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Viluppuram",
+        "disease_name": "Anthrax",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Viluppuram",
+        "disease_name": "Babesiosis",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Viluppuram",
+        "disease_name": "Foot and mouth disease",
+        "month": "November",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "TAMIL NADU",
+        "district_name": "Chengalpattu",
+        "disease_name": "African Swine Fever",
+        "month": "November",
+        "outcome": "High Risk"
+    }
+]
