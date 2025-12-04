@@ -1,0 +1,50 @@
+{
+    "CURRENT_FARMER_ID": "CURRENT_FARMER",
+    "alerts": [
+        {
+            "user_id": "USER002",
+            "farm_type": "pigs",
+            "pincode": "400002",
+            "problem_reported": "African swine fever suspected. 3 pigs died suddenly.",
+            "reported_date": "2025-11-29",
+            "severity": "critical",
+            "lat": 18.9537173,
+            "long": 72.8325804,
+            "distance_calculated_haversine": 5.67,
+            "is_within_7km": "yes",
+            "days_back_from_current": 3,
+            "is_same_farm_type": "yes",
+            "use_for_alerts": "yes"
+        },
+        {
+            "user_id": "USER004",
+            "farm_type": "pigs",
+            "pincode": "400004",
+            "problem_reported": "Pigs showing respiratory symptoms. Classical swine fever suspected.",
+            "reported_date": "2025-11-27",
+            "severity": "high",
+            "lat": 18.9613401,
+            "long": 72.8252344,
+            "distance_calculated_haversine": 5.36,
+            "is_within_7km": "yes",
+            "days_back_from_current": 5,
+            "is_same_farm_type": "yes",
+            "use_for_alerts": "yes"
+        },
+        {
+            "user_id": "USER010",
+            "farm_type": "pigs",
+            "pincode": "400008",
+            "problem_reported": "African swine fever confirmed by lab tests. All pigs quarantined.",
+            "reported_date": "2025-12-01",
+            "severity": "critical",
+            "lat": 18.9450515,
+            "long": 72.8572069,
+            "distance_calculated_haversine": 6.04,
+            "is_within_7km": "yes",
+            "days_back_from_current": 1,
+            "is_same_farm_type": "yes",
+            "use_for_alerts": "yes"
+        }
+    ]
+}
