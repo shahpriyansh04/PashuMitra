@@ -134,6 +134,8 @@ export default function VetScreen() {
   const [mapError, setMapError] = useState(false);
   const [mapLoading, setMapLoading] = useState(true);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [webViewError, setWebViewError] = useState<string | null>(null);
+  const [webViewUrl, setWebViewUrl] = useState<string | null>(null);
 
   // Load Inter fonts for 100ms (required by react-native-room-kit)
   const [fontsLoaded, fontError] = useFonts({
@@ -275,77 +277,113 @@ export default function VetScreen() {
 
   // Show 100ms video conference when video call is initiated
   if (showVideoConference && selectedRoomCode) {
-    // Check execution environment first - don't even try to load in Expo Go
-    const isExpoGo = Constants.executionEnvironment === 'storeClient';
+    // Get device IP from Expo manifest URL (e.g., http://192.168.0.101:8081)
+    const getWebAppUrl = () => {
+      try {
+        // Try to get IP from Expo manifest (same IP as Metro bundler)
 
-    // Lazy load 100ms only when needed (requires development build, not Expo Go)
-    const HMSPrebuilt = isExpoGo ? null : getHMSPrebuilt();
-    if (!HMSPrebuilt) {
+
+
+        // Vite default port is 5173 - change this if your web app runs on a different port
+        // Check your terminal where you ran `npm run dev` or `vite` to see the actual port
+        const webPort = '5173';
+        const url = `http://192.168.0.101:${webPort}/video-conference?code=${selectedRoomCode}`;
+        console.log('Loading video conference from:', url);
+        console.log('Make sure this URL matches the "Network:" URL in your Vite terminal!');
+        return url;
+      } catch (e) {
+        console.error('Error constructing web app URL:', e);
+        // Fallback
+        return `http://192.168.0.101:5173/video-conference?code=${selectedRoomCode}`;
+      }
+    };
+
+    const webAppUrl = webViewUrl || getWebAppUrl();
+    if (!webViewUrl) {
+      setWebViewUrl(webAppUrl);
+    }
+
+    // Show error if WebView failed to load
+    if (webViewError) {
       return (
         <View style={styles.videoConferenceContainer}>
-          <Text style={styles.errorText}>
-            {isExpoGo
-              ? '100ms requires a development build.\nPlease build the app with: npx expo run:ios'
-              : '100ms native module not properly linked.\n\nPlease rebuild the app:\n1. npx expo prebuild --clean\n2. cd ios && pod install && cd ..\n3. npx expo run:ios'
-            }
-          </Text>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => {
-              setShowVideoConference(false);
-              setSelectedRoomCode(null);
-            }}
-          >
-            <Text style={styles.backButtonText}>Go Back</Text>
-          </TouchableOpacity>
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorTitle}>Connection Error</Text>
+            <Text style={styles.errorMessage}>{webViewError}</Text>
+            <Text style={styles.errorUrl}>Trying to connect to:{'\n'}{webAppUrl}</Text>
+            <Text style={styles.errorHint}>
+              Make sure:{'\n'}
+              1. Web app is running (npm run dev in web-frontend){'\n'}
+              2. Port matches (currently: 5173){'\n'}
+              3. Device and computer are on same network
+            </Text>
+            <TouchableOpacity
+              style={styles.retryButton}
+              onPress={() => {
+                setWebViewError(null);
+                setWebViewUrl(null);
+              }}
+            >
+              <Text style={styles.retryButtonText}>Retry</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => {
+                setShowVideoConference(false);
+                setSelectedRoomCode(null);
+                setWebViewError(null);
+                setWebViewUrl(null);
+              }}
+            >
+              <Text style={styles.backButtonText}>Go Back</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       );
     }
 
-    // Wait for fonts to load before showing HMSPrebuilt
-    if (!fontsLoaded && !fontError) {
-      return (
-        <View style={styles.videoConferenceContainer}>
-          <Text style={styles.loadingText}>Loading video conference...</Text>
-        </View>
-      );
-    }
-
-    if (fontError) {
-      return (
-        <View style={styles.videoConferenceContainer}>
-          <Text style={styles.errorText}>Error loading fonts. Please restart the app.</Text>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => {
-              setShowVideoConference(false);
-              setSelectedRoomCode(null);
-            }}
-          >
-            <Text style={styles.backButtonText}>Go Back</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
+    // Always use WebView to load the web app (works everywhere)
     return (
-      <GestureHandlerRootView style={styles.videoConferenceContainer}>
-        <HMSPrebuilt
-          roomCode="mmw-qwdc-mex"
-          options={{
-            userName: user?.name || 'User',
-            ios: {
-              appGroup: 'group.rnroomkit',
-              preferredExtension: 'live.100ms.reactnative.RNExampleBroadcastUpload',
-            },
-            userId: user?.id || `user_${Date.now()}`,
+      <View style={styles.videoConferenceContainer}>
+        <WebView
+          source={{ uri: webAppUrl }}
+          style={styles.webView}
+          javaScriptEnabled={true}
+          domStorageEnabled={true}
+          mediaPlaybackRequiresUserAction={false}
+          allowsInlineMediaPlayback={true}
+          allowsFullscreenVideo={true}
+          startInLoadingState={true}
+          mixedContentMode="always"
+          originWhitelist={['*']}
+          allowsBackForwardNavigationGestures={true}
+          onError={(syntheticEvent) => {
+            const { nativeEvent } = syntheticEvent;
+            console.warn('WebView error: ', nativeEvent);
+            const errorMsg = nativeEvent.description || 'Unknown error';
+            const errorCode = nativeEvent.code || '';
+            setWebViewError(`Could not connect to server.\n\nError Code: ${errorCode}\nError: ${errorMsg}`);
           }}
-          onLeave={() => {
-            setShowVideoConference(false);
-            setSelectedRoomCode(null);
+          onHttpError={(syntheticEvent) => {
+            const { nativeEvent } = syntheticEvent;
+            console.warn('WebView HTTP error: ', nativeEvent);
+            setWebViewError(`HTTP Error ${nativeEvent.statusCode}: ${nativeEvent.description || 'Server error'}`);
+          }}
+          onLoadStart={() => {
+            // Clear previous errors when starting to load
+            setWebViewError(null);
+          }}
+          onLoadEnd={() => {
+            // Clear error on successful load
+            setWebViewError(null);
+          }}
+          onShouldStartLoadWithRequest={(request) => {
+            // Allow navigation within the same origin
+            console.log('WebView navigation request:', request.url);
+            return true;
           }}
         />
-      </GestureHandlerRootView>
+      </View>
     );
   }
 
@@ -544,6 +582,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#000000',
   },
+  webView: {
+    flex: 1,
+    backgroundColor: '#000000',
+  },
   loadingText: {
     color: '#ffffff',
     fontSize: 16,
@@ -556,6 +598,59 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 50,
     padding: 20,
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    backgroundColor: '#000000',
+  },
+  errorTitle: {
+    color: '#ef4444',
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  errorMessage: {
+    color: '#ffffff',
+    fontSize: 16,
+    textAlign: 'center',
+    marginBottom: 16,
+    lineHeight: 24,
+  },
+  errorUrl: {
+    color: '#9ca3af',
+    fontSize: 12,
+    textAlign: 'center',
+    marginBottom: 24,
+    fontFamily: 'monospace',
+    padding: 12,
+    backgroundColor: '#1f2937',
+    borderRadius: 8,
+    width: '100%',
+  },
+  errorHint: {
+    color: '#d1d5db',
+    fontSize: 14,
+    textAlign: 'left',
+    marginBottom: 24,
+    lineHeight: 20,
+    paddingHorizontal: 16,
+  },
+  retryButton: {
+    marginBottom: 12,
+    backgroundColor: '#2563eb',
+    paddingHorizontal: 32,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignSelf: 'center',
+  },
+  retryButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '600',
   },
   backButton: {
     marginTop: 20,
