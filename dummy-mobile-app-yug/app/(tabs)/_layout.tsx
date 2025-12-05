@@ -4,7 +4,7 @@ import { View, TouchableOpacity, StyleSheet, Text, Alert, Modal, FlatList } from
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage, Language } from '@/context/LanguageContext';
 import { router } from 'expo-router';
-import { Hop as Home, FileText, MessageCircle, Users, GraduationCap, Scan, FileCheck, Bell, Phone, LogOut, Plus, Globe } from 'lucide-react-native';
+import { Hop as Home, FileText, MessageCircle, Users, GraduationCap, Scan, FileCheck, Bell, Phone, LogOut, Plus, Globe, Stethoscope } from 'lucide-react-native';
 import { mockAlerts } from '@/data/mockData';
 
 function HeaderRight() {
@@ -73,7 +73,7 @@ function HeaderRight() {
         )}
       </TouchableOpacity>
 
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.iconButton}
         onPress={handleTherapyCall}
       >
@@ -205,6 +205,13 @@ export default function TabLayout() {
         options={{
           title: 'Schemes',
           tabBarIcon: ({ size, color }) => <FileCheck size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="vet"
+        options={{
+          title: 'Vet',
+          tabBarIcon: ({ size, color }) => <Stethoscope size={size} color={color} />,
         }}
       />
       {/* Hide assistant tab since it's moved to header */}

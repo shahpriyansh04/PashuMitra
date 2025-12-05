@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { Stethoscope, Mic, MicOff, Heart, Shield, Clock, MessageCircle, Star, Sparkles } from 'lucide-react';
+import { Mic, MicOff, MessageCircle, Star, Sparkles, MapPin, Phone, Video, Send, Heart } from 'lucide-react';
 import StreamingAvatar, {
   AvatarQuality,
   StreamingEvents,
@@ -23,6 +23,20 @@ const AIVet = () => {
   const HEYGEN_TOKEN = "sk_V2_hgu_kqDHWHu8BAL_5E6SmQ09MJWOKiiwwyEaxDvuZhqp2akv";
   const AVATAR_NAME = 'Thaddeus_ProfessionalLook_public'; // From the original embed URL
   const KNOWLEDGE_BASE_ID = '342288c56d7d491495fa9936abcefac6'; // From the original embed URL
+
+  // TODO: Get pincode from database
+  const pincode = '682001'; // Random pincode for now, will come from database
+
+  const nearbyVets = [
+    { id: '1', name: 'Dr. Rajesh Kumar', specialty: 'Poultry Specialist', location: 'Wayanad', distance: '5 km', available: true, rating: 4.8 },
+    { id: '2', name: 'Dr. Lakshmi Menon', specialty: 'Livestock Veterinarian', location: 'Kalpetta', distance: '12 km', available: true, rating: 4.9 },
+    { id: '3', name: 'Dr. Suresh Babu', specialty: 'Farm Animal Health', location: 'Mananthavady', distance: '18 km', available: false, rating: 4.7 },
+  ];
+
+  // Google Maps embed URL for veterinarians near the pincode
+  // Using Google Maps embed format that works without API key
+  // This dynamically updates when pincode changes
+  const googleMapsUrl = `https://www.google.com/maps?q=veterinarians+near+${pincode}+India&output=embed&zoom=13`;
 
   useEffect(() => {
     return () => {
@@ -385,185 +399,186 @@ const AIVet = () => {
   }
 
   return (
-    <div className={`${isAvatarVisible ? 'h-screen overflow-hidden' : 'min-h-screen'} bg-gradient-to-br from-blue-50 via-white to-cyan-50`}>
-      <div className={`${isAvatarVisible ? 'h-full' : 'container mx-auto px-4 py-8'}`}>
-        <div className="text-center mb-12">
-          <h1 className="text-5xl font-bold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent mb-4">
-            AI Veterinarian
-          </h1>
-          <p className="text-xl text-slate-600 max-w-2xl mx-auto">
-            Experience the future of livestock healthcare with our advanced 3D AI veterinarian
-          </p>
-        </div>
-
-        {!isAvatarVisible ? (
-          <div className="max-w-6xl mx-auto">
-            {/* Hero Section */}
-            <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 p-12 mb-12 relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-blue-100 to-cyan-100 rounded-full -translate-y-32 translate-x-32 opacity-50"></div>
-              <div className="absolute bottom-0 left-0 w-48 h-48 bg-gradient-to-tr from-purple-100 to-pink-100 rounded-full translate-y-24 -translate-x-24 opacity-50"></div>
-
-              <div className="relative text-center">
-                <div className="relative inline-block mb-8">
-                  <div className="w-40 h-40 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-3xl flex items-center justify-center mx-auto transform rotate-3 shadow-2xl">
-                    <Stethoscope className="w-20 h-20 text-white" />
-                  </div>
-                  <div className="absolute -top-3 -right-3 w-12 h-12 bg-green-400 rounded-full flex items-center justify-center animate-bounce shadow-lg">
-                    <Star className="w-6 h-6 text-white" />
-                  </div>
-                </div>
-
-                <h2 className="text-4xl font-bold text-slate-800 mb-6">
-                  Meet Your AI Veterinarian
-                </h2>
-                <p className="text-xl text-slate-600 mb-10 max-w-3xl mx-auto leading-relaxed">
-                  Revolutionary 3D AI technology brings expert veterinary care directly to your farm.
-                  Get instant diagnoses, treatment plans, and health guidance for your livestock.
-                </p>
-
-                <button
-                  onClick={startConsultation}
-                  className="group bg-gradient-to-r from-blue-600 to-cyan-600 text-white px-12 py-5 rounded-2xl font-bold text-lg hover:from-blue-700 hover:to-cyan-700 transition-all duration-300 transform hover:scale-105 shadow-2xl hover:shadow-3xl relative overflow-hidden"
-                >
-                  <span className="relative z-10 flex items-center space-x-3">
-                    <MessageCircle className="w-6 h-6" />
-                    <span>Start Consultation</span>
-                    <Sparkles className="w-5 h-5 group-hover:rotate-12 transition-transform" />
-                  </span>
-                  <div className="absolute inset-0 bg-white opacity-0 group-hover:opacity-20 transition-opacity"></div>
-                </button>
-              </div>
+    <>
+      {isAvatarVisible ? (
+        <div className="fixed inset-0 z-[10000] bg-black flex flex-col">
+          {/* Controls Bar - Fixed at top */}
+          <div className="flex justify-between items-center p-4 bg-white/90 backdrop-blur-sm border-b border-slate-200 z-10">
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">AI Veterinarian Consultation Active</h3>
+              <p className="text-sm text-slate-600">Your AI veterinarian is ready to help</p>
             </div>
-
-            {/* Features Grid */}
-            <div className="grid md:grid-cols-3 gap-8 mb-12">
-              <div className="group bg-white rounded-2xl shadow-xl border border-slate-200 p-8 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2">
-                <div className="w-16 h-16 bg-gradient-to-br from-green-400 to-emerald-500 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                  <Heart className="w-8 h-8 text-white" />
-                </div>
-                <h3 className="text-xl font-bold text-slate-800 mb-4">Instant Diagnosis</h3>
-                <p className="text-slate-600 leading-relaxed">
-                  Advanced AI analyzes symptoms and provides immediate, accurate diagnoses with personalized treatment recommendations for your livestock.
-                </p>
-              </div>
-
-              <div className="group bg-white rounded-2xl shadow-xl border border-slate-200 p-8 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2">
-                <div className="w-16 h-16 bg-gradient-to-br from-blue-400 to-cyan-500 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                  <MessageCircle className="w-8 h-8 text-white" />
-                </div>
-                <h3 className="text-xl font-bold text-slate-800 mb-4">Natural Conversation</h3>
-                <p className="text-slate-600 leading-relaxed">
-                  Speak naturally with our AI veterinarian in multiple languages. No complex interfaces - just natural, human-like conversation.
-                </p>
-              </div>
-
-              <div className="group bg-white rounded-2xl shadow-xl border border-slate-200 p-8 hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2">
-                <div className="w-16 h-16 bg-gradient-to-br from-purple-400 to-pink-500 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                  <Clock className="w-8 h-8 text-white" />
-                </div>
-                <h3 className="text-xl font-bold text-slate-800 mb-4">24/7 Availability</h3>
-                <p className="text-slate-600 leading-relaxed">
-                  Emergency veterinary support whenever you need it. Day or night, our AI veterinarian is always ready to help your animals.
-                </p>
-              </div>
-            </div>
-
-            {/* Additional Benefits */}
-            <div className="bg-gradient-to-r from-slate-50 to-blue-50 rounded-2xl border border-slate-200 p-8">
-              <div className="text-center mb-8">
-                <h3 className="text-2xl font-bold text-slate-800 mb-4">Why Choose AI Veterinarian?</h3>
-                <p className="text-slate-600">Experience the most advanced livestock healthcare technology available today</p>
-              </div>
-
-              <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div className="text-center">
-                  <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                    <Shield className="w-6 h-6 text-green-600" />
-                  </div>
-                  <h4 className="font-semibold text-slate-800 mb-2">Expert Knowledge</h4>
-                  <p className="text-sm text-slate-600">Trained on vast veterinary databases</p>
-                </div>
-                <div className="text-center">
-                  <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                    <Sparkles className="w-6 h-6 text-blue-600" />
-                  </div>
-                  <h4 className="font-semibold text-slate-800 mb-2">AI-Powered</h4>
-                  <p className="text-sm text-slate-600">Latest machine learning technology</p>
-                </div>
-                <div className="text-center">
-                  <div className="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                    <Heart className="w-6 h-6 text-purple-600" />
-                  </div>
-                  <h4 className="font-semibold text-slate-800 mb-2">Compassionate Care</h4>
-                  <p className="text-sm text-slate-600">Designed with animal welfare in mind</p>
-                </div>
-                <div className="text-center">
-                  <div className="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                    <Clock className="w-6 h-6 text-orange-600" />
-                  </div>
-                  <h4 className="font-semibold text-slate-800 mb-2">Instant Results</h4>
-                  <p className="text-sm text-slate-600">No waiting for appointments</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="w-full h-full flex flex-col">
-            {/* Controls Bar - Fixed at top */}
-            <div className="flex justify-between items-center p-4 bg-white/90 backdrop-blur-sm border-b border-slate-200 z-10">
-              <div>
-                <h3 className="text-xl font-bold text-slate-800">AI Veterinarian Consultation Active</h3>
-                <p className="text-sm text-slate-600">Your AI veterinarian is ready to help</p>
-              </div>
-              <div className="flex space-x-4">
-                <button
-                  onClick={toggleMic}
-                  className={`p-3 rounded-full transition-all transform hover:scale-105 ${isMicEnabled
-                    ? 'bg-green-100 text-green-600 hover:bg-green-200 shadow-lg'
-                    : 'bg-red-100 text-red-600 hover:bg-red-200 shadow-lg'
-                    }`}
-                >
-                  {isMicEnabled ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
-                </button>
-                <button
-                  onClick={endConsultation}
-                  className="bg-red-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-red-700 transition-all transform hover:scale-105 shadow-lg"
-                >
-                  End Consultation
-                </button>
-              </div>
-            </div>
-
-            {/* Video Container - Takes up remaining space */}
-            <div className="flex-1 w-full bg-black relative" style={{ height: 'calc(100vh - 100px)' }}>
-              <div
-                ref={videoContainerRef}
-                className="w-full h-full flex items-center justify-center relative"
+            <div className="flex space-x-4">
+              <button
+                onClick={toggleMic}
+                className={`p-3 rounded-full transition-all transform hover:scale-105 ${isMicEnabled
+                  ? 'bg-green-100 text-green-600 hover:bg-green-200 shadow-lg'
+                  : 'bg-red-100 text-red-600 hover:bg-red-200 shadow-lg'
+                  }`}
               >
-              </div>
-            </div>
-
-            {error && (
-              <div className="absolute top-20 left-4 right-4 bg-red-50 border border-red-200 rounded-xl p-4 z-20">
-                <p className="text-red-800 font-semibold">Error: {error}</p>
-              </div>
-            )}
-
-            {/* Info Overlay - Bottom right */}
-            <div className="absolute bottom-4 right-4 bg-white/90 backdrop-blur-sm rounded-xl border border-blue-200 p-4 max-w-sm shadow-lg z-10">
-              <div className="flex items-center space-x-2 mb-2">
-                <div className="w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>
-                <p className="text-blue-800 font-semibold text-sm">AI Veterinarian is ready</p>
-                <Sparkles className="w-4 h-4 text-blue-600 animate-spin" />
-              </div>
-              <p className="text-blue-700 text-xs">
-                Speak naturally to describe your livestock's symptoms or health concerns.
-              </p>
+                {isMicEnabled ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
+              </button>
+              <button
+                onClick={endConsultation}
+                className="bg-red-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-red-700 transition-all transform hover:scale-105 shadow-lg"
+              >
+                End Consultation
+              </button>
             </div>
           </div>
-        )}
-      </div>
-    </div>
+
+          {/* Video Container - Takes up remaining space */}
+          <div className="flex-1 w-full bg-black relative overflow-hidden">
+            <div
+              ref={videoContainerRef}
+              className="w-full h-full flex items-center justify-center relative"
+            >
+            </div>
+          </div>
+
+          {error && (
+            <div className="absolute top-20 left-4 right-4 bg-red-50 border border-red-200 rounded-xl p-4 z-20">
+              <p className="text-red-800 font-semibold">Error: {error}</p>
+            </div>
+          )}
+
+          {/* Info Overlay - Bottom right */}
+          <div className="absolute bottom-4 right-4 bg-white/90 backdrop-blur-sm rounded-xl border border-blue-200 p-4 max-w-sm shadow-lg z-10">
+            <div className="flex items-center space-x-2 mb-2">
+              <div className="w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>
+              <p className="text-blue-800 font-semibold text-sm">AI Veterinarian is ready</p>
+              <Sparkles className="w-4 h-4 text-blue-600 animate-spin" />
+            </div>
+            <p className="text-blue-700 text-xs">
+              Speak naturally to describe your livestock's symptoms or health concerns.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="min-h-screen bg-slate-50">
+          <div className="container mx-auto px-4 py-8">
+            <div className="space-y-6">
+              {/* Main Header */}
+              <div>
+                <h1 className="text-3xl font-bold text-slate-800">Veterinary Consultation</h1>
+                <p className="text-slate-600 mt-1">Connect with experienced veterinarians near you for expert advice</p>
+              </div>
+
+              {/* Veterinary Consultation Section - Main Content */}
+              <div className="space-y-6">
+                <div className="bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-lg p-4">
+                  <h3 className="font-semibold text-blue-800 mb-2">Find Nearby Veterinarians</h3>
+                  <p className="text-sm text-blue-700">Click on map markers or contact directly</p>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+                  <div className="lg:col-span-3 bg-white rounded-lg border border-slate-200 overflow-hidden" style={{ minHeight: '600px', height: '100%' }}>
+                    <div style={{ height: '100%', width: '100%' }}>
+                      <iframe
+                        key={pincode}
+                        src={googleMapsUrl}
+                        width="100%"
+                        height="100%"
+                        style={{ border: 0 }}
+                        allowFullScreen
+                        referrerPolicy="no-referrer-when-downgrade"
+                        title="Veterinarians Near Me"
+                        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"
+                      ></iframe>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {/* AI Veterinarian Card - Positioned at top of right column */}
+                    <div className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-xl shadow-md border-2 border-blue-200 p-4 hover:shadow-lg transition-shadow">
+                      <div className="flex items-center mb-3">
+                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center mr-3">
+                          <Sparkles className="w-5 h-5 text-white" />
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-slate-800 text-sm">AI Veterinarian</h3>
+                          <p className="text-xs text-slate-600">Instant consultation</p>
+                        </div>
+                      </div>
+                      <p className="text-xs text-blue-700 mb-3">
+                        Get instant AI-powered veterinary advice anytime
+                      </p>
+                      <button
+                        onClick={startConsultation}
+                        className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white px-4 py-2 rounded-lg font-semibold hover:from-blue-700 hover:to-cyan-700 transition-all duration-300 transform hover:scale-[1.02] shadow-md flex items-center justify-center space-x-2 text-xs"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        <span>Start AI Consultation</span>
+                      </button>
+                    </div>
+
+                    <div className="bg-white border border-slate-200 rounded-lg p-3">
+                      <h4 className="font-semibold text-slate-800 mb-3 text-sm flex items-center">
+                        <MapPin className="w-4 h-4 mr-2 text-blue-600" />
+                        Nearby Veterinarians
+                      </h4>
+                      <p className="text-xs text-slate-600 mb-3">Click on map markers or contact directly</p>
+                    </div>
+                    {nearbyVets.map((vet) => (
+                      <div key={vet.id} className="bg-white border border-slate-200 rounded-xl p-4 hover:shadow-md transition-shadow">
+                        <div className="flex items-start space-x-3">
+                          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-400 to-cyan-500 text-white font-bold flex items-center justify-center">
+                            {vet.name.charAt(0)}
+                          </div>
+                          <div className="flex-1">
+                            <div className="flex items-center justify-between">
+                              <h4 className="font-semibold text-slate-800 text-sm">{vet.name}</h4>
+                              {vet.available && (
+                                <span className="px-2 py-0.5 bg-green-100 text-green-700 text-[10px] rounded">Available</span>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-600">{vet.specialty}</p>
+                            <div className="flex items-center justify-between mt-2">
+                              <span className="text-xs text-slate-500 flex items-center">
+                                <MapPin className="w-3 h-3 mr-1" /> {vet.location} • {vet.distance}
+                              </span>
+                              <span className="text-xs text-amber-500 flex items-center"><Star className="w-3 h-3 mr-1" /> {vet.rating}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="mt-3 grid grid-cols-3 gap-2">
+                          <button className="px-2 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center justify-center text-xs">
+                            <Phone className="w-4 h-4" />
+                          </button>
+                          <a
+                            href={`/video-conference?code=mmw-qwdc-mex`}
+                            target='_blank'
+                            className="px-2 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center justify-center text-xs"
+                          >
+                            <Video className="w-4 h-4" />
+                          </a>
+                          <button className="px-2 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 flex items-center justify-center text-xs">
+                            <Send className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                  <h4 className="font-semibold text-amber-800 mb-2 text-sm">Emergency Veterinary Services</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <p className="text-amber-700 font-medium">24/7 Emergency Hotline</p>
+                      <p className="text-amber-600">📞 1800-XXX-XXXX (Toll Free)</p>
+                    </div>
+                    <div>
+                      <p className="text-amber-700 font-medium">Disease Outbreak Reporting</p>
+                      <p className="text-amber-600">📱 +91-9876543210 (WhatsApp)</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 };
 
