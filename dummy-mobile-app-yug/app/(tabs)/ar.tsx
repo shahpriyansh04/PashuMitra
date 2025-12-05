@@ -93,9 +93,9 @@ export default function ARScreen() {
   const [farmData, setFarmData] = useState({
     date: 'WEDNESDAY, DEC 6',
     greeting: 'Farm Monitor',
-    score: 98,
-    statusTitle: 'Health Score',
-    statusDesc: 'Flock #24 is showing excellent vitals. No irregularities detected.',
+    label: 'Healthy',
+    statusTitle: 'Status : ',
+    statusDesc: 'Flock is showing excellent vitals. No irregularities detected.',
     temp: '24°C',
     humidity: '45%',
     vitals: 'Normal',
@@ -117,7 +117,7 @@ export default function ARScreen() {
       // Switching to BAD State
       setFarmData({
         ...farmData,
-        score: 64,
+        label: "Unhealthy",
         statusTitle: 'Critical Risk',
         statusDesc: 'Viral markers detected in Zone B. Immediate isolation recommended.',
         temp: '38°C',
@@ -134,7 +134,7 @@ export default function ARScreen() {
       // Switching to GOOD State
       setFarmData({
         ...farmData,
-        score: 98,
+        label: "Healthy",
         statusTitle: 'Health Score',
         statusDesc: 'Flock #24 is showing excellent vitals. No irregularities detected.',
         temp: '24°C',
@@ -210,7 +210,7 @@ export default function ARScreen() {
             
             <View style={styles.heroMainContent}>
               <Text style={[styles.heroScore, { color: isHealthy ? COLORS.textMain : COLORS.danger }]}>
-                {farmData.score}<Text style={styles.heroScoreSmall}>%</Text>
+                {farmData.label}<Text style={styles.heroScoreSmall}>%</Text>
               </Text>
               <Text style={styles.heroLabel}>{farmData.statusTitle}</Text>
               <Text style={styles.heroSub}>{farmData.statusDesc}</Text>
