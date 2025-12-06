@@ -1091,3 +1091,62 @@ exports.getMonthlyChecklistSummary = async function (req, res) {
     new JsonResponse(req, res).jsonError();
   }
 };
+
+/**
+ * Get activities by type for a farmer identified by phone number
+ * Requires authentication
+ */
+exports.getActivitiesByTypeAndPhone = async function (req, res) {
+  try {
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Authentication required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const { phone, activity_type } = req.params;
+
+    // Validate inputs
+    if (!phone) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Phone number is required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    if (!activity_type) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Activity type is required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Find farmer by phone
+    const Farmer = require('../models/Farmer');
+    const farmer = await Farmer.findByPhone(phone);
+
+    if (!farmer) {
+      res.locals.data = { isValid: false };
+      res.locals.message = `No farmer found with phone number ${phone}`;
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Fetch activities for this farmer with the specified activity_type
+    const activities = await ActivityLog.find({
+      farmer_id: farmer._id,
+      activity_type: activity_type
+    }).sort({ entryDate: -1 }).exec();
+
+    const response = {
+      farmer_id: farmer._id,
+      phone: phone,
+      activity_type: activity_type,
+      total_activities: activities.length,
+      activities: activities
+    };
+
+    new JsonResponse(req, res).jsonSuccess(response, `${activities.length} ${activity_type} activities found`);
+  } catch (error) {
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};

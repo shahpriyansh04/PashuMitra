@@ -24,6 +24,9 @@ router.get('/get-by-id/:id', AuthHelper.verifyToken, new TryCatch(activityContro
 // Get activities for a farmer (protected)
 router.get('/get-by-farmer/:farmer_id', AuthHelper.verifyToken, new TryCatch(activityController.getByFarmerId).tryCatchGlobe());
 
+// Get activities by type for a farmer identified by phone number (protected)
+router.get('/get-by-phone/:phone/type/:activity_type', AuthHelper.verifyToken, new TryCatch(activityController.getActivitiesByTypeAndPhone).tryCatchGlobe());
+
 // Get all logs (protected)
 router.get('/get-all', AuthHelper.verifyToken, new TryCatch(activityController.getAllLogs).tryCatchGlobe());
 

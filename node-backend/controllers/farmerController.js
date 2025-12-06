@@ -328,3 +328,43 @@ exports.deleteById = async function (req, res) {
   await farmer.deleteById(req.params.id);
   new JsonResponse(req, res).jsonSuccess(true, new Messages().SUCCESSFULLY_DELETED);
 };
+
+/**
+ * Get farmer details by phone number (No authentication required)
+ */
+exports.getFarmerByPhone = async function (req, res) {
+  try {
+    const { phone } = req.params;
+
+    // Validate phone number is provided
+    if (!phone) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Phone number is required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Find farmer by phone using the static method
+    const farmer = await Farmer.findByPhone(phone);
+
+    if (!farmer) {
+      res.locals.data = { isValid: false };
+      res.locals.message = `No farmer found with phone number ${phone}`;
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const response = {
+      _id: farmer._id,
+      personal_details: farmer.personal_details,
+      location: farmer.location,
+      species: farmer.species,
+      monitoring: farmer.monitoring,
+      financial_profile: farmer.financial_profile
+    };
+
+    new JsonResponse(req, res).jsonSuccess(response, 'Farmer details retrieved successfully');
+  } catch (error) {
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
