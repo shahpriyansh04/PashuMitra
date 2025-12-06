@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   FileText,
   Mic,
@@ -35,6 +35,7 @@ import {
   Clock,
   MapPin,
   User,
+  RefreshCw,
 } from 'lucide-react';
 import { mockActivityLogs } from '../data/mockData';
 import pdfGenerationService from '../services/pdfGenerationService';
@@ -44,14 +45,15 @@ import { GlowCard } from '../components/ui/glow-card';
 import { StatCard } from '../components/ui/stat-card';
 import { GradientText } from '../components/ui/sparkles-text';
 import { cn } from '../lib/utils';
+import { useAuth } from '../context/AuthContext';
 
 type TabType = 'make' | 'view' | 'compliance';
 type LogInputType = 'notes' | 'form' | 'voice';
-type LogFormType = 
-  | 'visitor_entry' 
-  | 'vehicle_entry' 
-  | 'vaccination' 
-  | 'mortality' 
+type LogFormType =
+  | 'visitor_entry'
+  | 'vehicle_entry'
+  | 'vaccination'
+  | 'mortality'
   | 'footbath_disinfection'
   | 'shed_disinfection'
   | 'water_disinfection'
@@ -87,13 +89,18 @@ const Logs = () => {
   const [logInputType, setLogInputType] = useState<LogInputType>('form');
   const [selectedLogType, setSelectedLogType] = useState<LogFormType>('visitor_entry');
   const [isRecording, setIsRecording] = useState(false);
+  const [transcribedText, setTranscribedText] = useState('');
+  const [recognition, setRecognition] = useState<any>(null);
+  const accumulatedTextRef = useRef('');
   const [isReportExpanded, setIsReportExpanded] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisComplete, setAnalysisComplete] = useState(false);
   const logsPerPage = 10;
-
+  const user = useAuth();
+  const [activityLogs, setActivityLogs] = useState<any[]>([]);
+  const [isLoadingLogs, setIsLoadingLogs] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [uploadedFileUrl, setUploadedFileUrl] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -103,6 +110,7 @@ const Logs = () => {
     date.setMonth(date.getMonth() - 1);
     return date.toISOString().slice(0, 10);
   });
+  console.log(user);
   const [endDate, setEndDate] = useState(() => {
     return new Date().toISOString().slice(0, 10);
   });
@@ -168,16 +176,16 @@ const Logs = () => {
     sanitation: { protocols: 15, completedOnTime: 15, disinfectionRate: 100 },
     health: { mortalityRate: 2.1, treatmentSuccess: 95, vaccinationCoverage: 98 }
   };
-  
+
   const missedTasks = [
     'Perimeter fence inspection delayed by 1 day (Sep 15)',
     'One visitor entry without proper disinfection protocol (Sep 16)',
     'Daily mortality log submission delayed by 4 hours (Sep 22)'
   ];
-  
+
   const keyAchievements = [
     '100% sanitation protocol compliance',
-    '98.4% access control compliance', 
+    '98.4% access control compliance',
     'Successful containment of health incident',
     'Zero cross-shed contamination',
     'Enhanced emergency response procedures',
@@ -200,8 +208,324 @@ const Logs = () => {
     { priority: 6, title: 'Climate Control Systems', description: 'Develop weather-adaptive ventilation control systems to maintain optimal shed conditions' },
   ];
 
-  const handleSaveLog = () => {
-    toast.success('Log saved successfully!');
+  const buildActivityJson = (): any => {
+    switch (selectedLogType) {
+      case 'visitor_entry':
+        return {
+          visitor_name: visitorForm.visitor_name,
+          purpose: visitorForm.purpose,
+          ppe_used: visitorForm.ppe_used,
+          footbath_used: visitorForm.footbath_used,
+          entry_date: visitorForm.entry_date,
+          entry_time: visitorForm.entry_time,
+          exit_date: visitorForm.exit_date,
+          exit_time: visitorForm.exit_time,
+        };
+      case 'vehicle_entry':
+        return {
+          vehicle_number: vehicleForm.vehicle_number,
+          purpose: vehicleForm.purpose,
+          vehicle_disinfected: vehicleForm.vehicle_disinfected,
+          entry_date: vehicleForm.entry_date,
+          entry_time: vehicleForm.entry_time,
+          exit_date: vehicleForm.exit_date,
+          exit_time: vehicleForm.exit_time,
+        };
+      case 'vaccination':
+        return {
+          vaccination_name: vaccinationForm.vaccination_name,
+          location: vaccinationForm.location,
+          date: vaccinationForm.date,
+          time: vaccinationForm.time,
+        };
+      case 'mortality':
+        return {
+          date: mortalityForm.date,
+          count: mortalityForm.count,
+          disposal_method: mortalityForm.disposal_method,
+          mortality_percent: mortalityForm.mortality_percent,
+        };
+      case 'footbath_disinfection':
+        return {
+          location: footbathForm.location,
+          status: footbathForm.status,
+          date: footbathForm.date,
+          time: footbathForm.time,
+        };
+      case 'shed_disinfection':
+        return {
+          location: shedDisinfectionForm.location,
+          status: shedDisinfectionForm.status,
+          date: shedDisinfectionForm.date,
+          time: shedDisinfectionForm.time,
+        };
+      case 'water_disinfection':
+        return {
+          date: waterDisinfectionForm.date,
+          time: waterDisinfectionForm.time,
+          chlorine_added: waterDisinfectionForm.chlorine_added,
+        };
+      case 'waste_disposal':
+        return {
+          waste_type: wasteDisposalForm.waste_type,
+          location: wasteDisposalForm.location,
+          disposal_method: wasteDisposalForm.disposal_method,
+          date: wasteDisposalForm.date,
+          time: wasteDisposalForm.time,
+        };
+      case 'disease_report':
+        return {
+          location: diseaseReportForm.location,
+          disease_name: diseaseReportForm.disease_name,
+          date: diseaseReportForm.date,
+          time: diseaseReportForm.time,
+        };
+      case 'morbidity':
+        return {
+          morbidity_reported: morbidityForm.morbidity_reported.filter(item => item.trim() !== ''),
+        };
+      case 'egg_production':
+        return {
+          count_status: eggProductionForm.count_status,
+          defect_noticed: eggProductionForm.defect_noticed,
+        };
+      case 'feed_check':
+        return {
+          date: feedCheckForm.date,
+          time: feedCheckForm.time,
+          feed_given_percent: feedCheckForm.percentage,
+          feed_consumed_percent: feedCheckForm.percentage, // Using same value as default, can be updated later if needed
+        };
+      case 'general_note':
+        return {
+          location: generalNoteForm.location,
+          note: generalNoteForm.note,
+          date: generalNoteForm.date,
+          time: generalNoteForm.time,
+        };
+      default:
+        return {};
+    }
+  };
+
+  const getEntryExitDates = () => {
+    switch (selectedLogType) {
+      case 'visitor_entry':
+        return {
+          entryDate: visitorForm.entry_date || undefined,
+          entryTime: visitorForm.entry_time || undefined,
+          exitDate: visitorForm.exit_date || undefined,
+          exitTime: visitorForm.exit_time || undefined,
+        };
+      case 'vehicle_entry':
+        return {
+          entryDate: vehicleForm.entry_date || undefined,
+          entryTime: vehicleForm.entry_time || undefined,
+          exitDate: vehicleForm.exit_date || undefined,
+          exitTime: vehicleForm.exit_time || undefined,
+        };
+      default:
+        // For other types, use date and time fields
+        const formMap: Record<string, { date?: string; time?: string }> = {
+          vaccination: vaccinationForm,
+          mortality: { date: mortalityForm.date },
+          footbath_disinfection: footbathForm,
+          shed_disinfection: shedDisinfectionForm,
+          water_disinfection: waterDisinfectionForm,
+          waste_disposal: wasteDisposalForm,
+          disease_report: diseaseReportForm,
+          feed_check: feedCheckForm,
+          general_note: generalNoteForm,
+        };
+        const form = formMap[selectedLogType];
+        return {
+          entryDate: form?.date || undefined,
+          entryTime: form?.time || undefined,
+          exitDate: undefined,
+          exitTime: undefined,
+        };
+    }
+  };
+
+  const handleSaveVoiceLog = async () => {
+    try {
+      // Check if user is authenticated (token exists)
+      const token = localStorage.getItem('token');
+      if (!token) {
+        toast.error('Please login to save log entries');
+        return;
+      }
+
+      // Validate transcribed text
+      if (!transcribedText.trim()) {
+        toast.error('Please record or enter some text');
+        return;
+      }
+
+      // Show loading toast
+      toast.loading('Saving voice log...', { id: 'save-voice-log' });
+
+      // Call API with value field (AI will parse it)
+      await api.post('/activity/create', {
+        activity_type: selectedLogType,
+        value: transcribedText.trim(),
+      });
+
+      toast.success('Voice log saved successfully!', { id: 'save-voice-log' });
+
+      // Clear transcribed text and reset accumulated text ref
+      setTranscribedText('');
+      accumulatedTextRef.current = '';
+
+      // Refresh logs if View Logs tab is active
+      if (activeTab === 'view') {
+        fetchActivityLogs();
+      }
+    } catch (error: any) {
+      console.error('Error saving voice log:', error);
+      const errorMessage = error.response?.data?.message || error.message || 'Failed to save voice log';
+      toast.error(errorMessage, { id: 'save-voice-log' });
+    }
+  };
+
+  const handleSaveLog = async () => {
+    try {
+      // Check if user is authenticated (token exists)
+      const token = localStorage.getItem('token');
+      if (!token) {
+        toast.error('Please login to save log entries');
+        return;
+      }
+
+      // Build activity_json from current form state
+      const activity_json = buildActivityJson();
+
+      // Validate required fields based on type
+      if (selectedLogType === 'visitor_entry' && !visitorForm.visitor_name) {
+        toast.error('Please enter visitor name');
+        return;
+      }
+      if (selectedLogType === 'vehicle_entry' && !vehicleForm.vehicle_number) {
+        toast.error('Please enter vehicle number');
+        return;
+      }
+      if (selectedLogType === 'vaccination' && !vaccinationForm.vaccination_name) {
+        toast.error('Please enter vaccination name');
+        return;
+      }
+      if (selectedLogType === 'morbidity' && morbidityForm.morbidity_reported.every(item => !item.trim())) {
+        toast.error('Please enter at least one morbidity case');
+        return;
+      }
+      if (selectedLogType === 'general_note' && !generalNoteForm.note.trim()) {
+        toast.error('Please enter a note');
+        return;
+      }
+
+      // Get entry/exit dates and times
+      const { entryDate, entryTime, exitDate, exitTime } = getEntryExitDates();
+
+      // Show loading toast
+      toast.loading('Saving log entry...', { id: 'save-log' });
+
+      // Call API (token is automatically included via api interceptor)
+      await api.post('/activity/create', {
+        activity_type: selectedLogType,
+        activity_json,
+        entryDate,
+        entryTime,
+        exitDate,
+        exitTime,
+      });
+
+      toast.success('Log saved successfully!', { id: 'save-log' });
+
+      // Refresh logs if View Logs tab is active
+      if (activeTab === 'view') {
+        fetchActivityLogs();
+      }
+
+      // Reset form based on type
+      switch (selectedLogType) {
+        case 'visitor_entry':
+          setVisitorForm({
+            visitor_name: '', purpose: '', ppe_used: 'yes', footbath_used: 'yes',
+            entry_date: new Date().toISOString().slice(0, 10), entry_time: '',
+            exit_date: '', exit_time: ''
+          });
+          break;
+        case 'vehicle_entry':
+          setVehicleForm({
+            vehicle_number: '', purpose: '', vehicle_disinfected: 'yes',
+            entry_date: new Date().toISOString().slice(0, 10), entry_time: '',
+            exit_date: '', exit_time: ''
+          });
+          break;
+        case 'vaccination':
+          setVaccinationForm({
+            vaccination_name: '', location: 'poultry_shed_1',
+            date: new Date().toISOString().slice(0, 10), time: ''
+          });
+          break;
+        case 'mortality':
+          setMortalityForm({
+            date: new Date().toISOString().slice(0, 10), count: 0,
+            disposal_method: '', mortality_percent: 0
+          });
+          break;
+        case 'footbath_disinfection':
+          setFootbathForm({
+            location: 'poultry_shed_1', status: 'yes',
+            date: new Date().toISOString().slice(0, 10), time: ''
+          });
+          break;
+        case 'shed_disinfection':
+          setShedDisinfectionForm({
+            location: 'poultry_shed_1', status: 'yes',
+            date: new Date().toISOString().slice(0, 10), time: ''
+          });
+          break;
+        case 'water_disinfection':
+          setWaterDisinfectionForm({
+            date: new Date().toISOString().slice(0, 10), time: '', chlorine_added: 'yes'
+          });
+          break;
+        case 'waste_disposal':
+          setWasteDisposalForm({
+            waste_type: 'litter', location: 'poultry_shed_1',
+            disposal_method: 'compost_pit',
+            date: new Date().toISOString().slice(0, 10), time: ''
+          });
+          break;
+        case 'disease_report':
+          setDiseaseReportForm({
+            location: 'poultry_shed_1', disease_name: '',
+            date: new Date().toISOString().slice(0, 10), time: ''
+          });
+          break;
+        case 'morbidity':
+          setMorbidityForm({ morbidity_reported: [''] });
+          break;
+        case 'egg_production':
+          setEggProductionForm({ count_status: 'medium', defect_noticed: 'no' });
+          break;
+        case 'feed_check':
+          setFeedCheckForm({
+            date: new Date().toISOString().slice(0, 10), time: '', percentage: 0
+          });
+          break;
+        case 'general_note':
+          setGeneralNoteForm({
+            location: 'poultry_shed_1', note: '',
+            date: new Date().toISOString().slice(0, 10), time: ''
+          });
+          break;
+      }
+    } catch (error: any) {
+      console.error('Error saving log:', error);
+      const errorMessage = error.response?.data?.message || error.message || 'Failed to save log entry';
+      toast.error(errorMessage, { id: 'save-log' });
+    }
   };
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -216,18 +540,85 @@ const Logs = () => {
 
   const processFileWithOCR = async (file: File) => {
     setIsProcessing(true);
-    toast.loading('Extracting data from uploaded file...', { id: 'ocr-loading' });
-    
+    toast.loading('Extracting data from uploaded file... This may take 30-40 seconds.', { id: 'ocr-loading', duration: Infinity });
+
     try {
-      await new Promise(resolve => setTimeout(resolve, 3000));
-      const mockExtractedLogs = [
-        { id: 'extracted-1', timestamp: '2025-10-05T08:30:00', type: 'visitor_entry', description: 'Visitor entry logged', metadata: { visitorName: 'Dr. Rajesh Kumar', purpose: 'Veterinary inspection', status: 'Disinfected' } },
-        { id: 'extracted-2', timestamp: '2025-10-05T10:15:00', type: 'health', description: 'Health inspection completed', metadata: { location: 'Shed A-1', sick: '2', mortality: '0', status: 'Completed' } },
-      ];
-      setExtractedLogs(mockExtractedLogs);
-      toast.success('Data extracted successfully!', { id: 'ocr-loading' });
-    } catch (error) {
-      toast.error('Failed to extract data from file.', { id: 'ocr-loading' });
+      // Check if user is authenticated
+      const token = localStorage.getItem('token');
+      if (!token) {
+        toast.error('Please login to upload notes', { id: 'ocr-loading' });
+        setIsProcessing(false);
+        return;
+      }
+
+      // Create FormData to send file
+      const formData = new FormData();
+      formData.append('note', file);
+
+      // Call API endpoint with extended timeout for OCR/AI processing (60 seconds)
+      const response = await api.post('/activity/create-from-note', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+        timeout: 60000, // 60 seconds timeout for OCR and AI processing
+      });
+
+      // Handle response - can be single activity or multiple activities (tabular)
+      const responseData = response.data?.data || response.data;
+
+      if (responseData?.activities && Array.isArray(responseData.activities)) {
+        // Tabular data - multiple activities created
+        const activities = responseData.activities;
+        const transformedLogs = activities.map((activity: any) => ({
+          id: activity._id || activity.id,
+          timestamp: activity.entryDate || activity.createdAt || new Date().toISOString(),
+          type: activity.activity_type || 'other',
+          description: activity.description || activity.value || 'No description',
+          metadata: {
+            status: activity.activity_json?.status || activity.meta?.status || '',
+            ...activity.activity_json,
+            ...activity.meta,
+          },
+        }));
+
+        setExtractedLogs(transformedLogs);
+        toast.success(`Successfully extracted ${activities.length} log entries!`, { id: 'ocr-loading' });
+      } else if (responseData) {
+        // Single activity created
+        const activity = responseData;
+        const transformedLog = {
+          id: activity._id || activity.id,
+          timestamp: activity.entryDate || activity.createdAt || new Date().toISOString(),
+          type: activity.activity_type || 'other',
+          description: activity.description || activity.value || 'No description',
+          metadata: {
+            status: activity.activity_json?.status || activity.meta?.status || '',
+            ...activity.activity_json,
+            ...activity.meta,
+          },
+        };
+
+        setExtractedLogs([transformedLog]);
+        toast.success('Activity logged from note successfully!', { id: 'ocr-loading' });
+      } else {
+        toast.error('Unexpected response format', { id: 'ocr-loading' });
+        setExtractedLogs([]);
+      }
+    } catch (error: any) {
+      console.error('Error processing file:', error);
+      let errorMessage = 'Failed to extract data from file';
+
+      // Check for timeout error
+      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        errorMessage = 'Request timed out. The file processing is taking longer than expected. Please try again with a smaller file or contact support.';
+      } else if (error.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
+      toast.error(errorMessage, { id: 'ocr-loading', duration: 5000 });
+      setExtractedLogs([]);
     } finally {
       setIsProcessing(false);
     }
@@ -238,6 +629,18 @@ const Logs = () => {
     setUploadedFileUrl('');
     setExtractedLogs([]);
     if (uploadedFileUrl) URL.revokeObjectURL(uploadedFileUrl);
+  };
+
+  const handleSaveExtractedLogs = () => {
+    // Logs are already created on the backend, just clear UI and refresh
+    toast.success(`${extractedLogs.length} log(s) have been saved successfully!`);
+
+    // Clear uploaded file and extracted logs
+    removeUploadedFile();
+
+    // Switch to View Logs tab and refresh
+    setActiveTab('view');
+    // fetchActivityLogs will be called by the useEffect when tab changes
   };
 
   const handleAnalyzeLogs = async () => {
@@ -257,7 +660,7 @@ const Logs = () => {
   const handleGenerateReport = async () => {
     try {
       setIsDownloading(true);
-      
+
       // Get the logged-in farmer's ID from localStorage
       const storedFarmer = localStorage.getItem('farmer');
       if (!storedFarmer) {
@@ -265,160 +668,79 @@ const Logs = () => {
         setIsDownloading(false);
         return;
       }
-      
+
       const farmerData = JSON.parse(storedFarmer);
       const farmerId = farmerData.id;
-      
+
       if (!farmerId) {
         toast.error('Farmer ID not found. Please login again.', { duration: 3000 });
         setIsDownloading(false);
         return;
       }
-      
+
       toast.loading('Fetching activity data...', { id: 'report-loading', duration: Infinity });
-      
+
       // Fetch data from the API endpoint using the logged-in farmer's ID
       const response = await api.get(`/activity/get-by-farmer/${farmerId}`);
-      
+
       // Console log the fetched data
       console.log('Fetched Activity Data:', response.data);
       console.log('Number of activities:', response.data?.activities?.length || 0);
       console.log('Farmer ID:', farmerId);
-      
+
       toast.loading('Generating PDF report...', { id: 'report-loading', duration: Infinity });
-      
+
       // Parse the API response data
       const apiActivities = response.data?.data || [];
-      
-      // Group activities by type
-      const groupedActivities = {
-        visitor_entry: [] as any[],
-        vehicle_entry: [] as any[],
-        vaccination: [] as any[],
-        mortality: [] as any[],
-        footbath_disinfection: [] as any[],
-        shed_disinfection: [] as any[],
-        water_disinfection: [] as any[],
-        waste_disposal: [] as any[],
-        disease_report: [] as any[],
-        morbidity: [] as any[],
-        egg_production: [] as any[],
-        feed_check: [] as any[],
-        general_note: [] as any[],
-      };
-      
-      // Group activities by their type
-      apiActivities.forEach((activity: any) => {
-        const activityType = activity.activity_type;
-        if (groupedActivities[activityType as keyof typeof groupedActivities]) {
-          groupedActivities[activityType as keyof typeof groupedActivities].push(activity);
-        }
+
+      // Filter activities by date range
+      const startDateObj = new Date(startDate);
+      const endDateObj = new Date(endDate);
+      endDateObj.setHours(23, 59, 59, 999); // Include the entire end date
+
+      const filteredActivities = apiActivities.filter((activity: any) => {
+        const activityDate = new Date(activity.entryDate || activity.createdAt);
+        return activityDate >= startDateObj && activityDate <= endDateObj;
       });
-      
-      // Calculate compliance metrics based on actual data
-      const totalActivities = apiActivities.length;
-      const complianceMetrics = {
-        overallScore: Math.min(95, 70 + totalActivities * 2),
-        visitorEntryCompliance: groupedActivities.visitor_entry.length > 0 ? 98 : 85,
-        vehicleEntryCompliance: groupedActivities.vehicle_entry.length > 0 ? 95 : 80,
-        vaccinationCompliance: groupedActivities.vaccination.length > 0 ? 100 : 75,
-        mortalityManagement: groupedActivities.mortality.length > 0 ? 88 : 90,
-        shedDisinfectionCompliance: groupedActivities.shed_disinfection.length > 0 ? 94 : 85,
-        footbathDisinfectionCompliance: groupedActivities.footbath_disinfection.length > 0 ? 96 : 88,
-        waterDisinfectionCompliance: groupedActivities.water_disinfection.length > 0 ? 91 : 83,
-        wasteDisposalCompliance: groupedActivities.waste_disposal.length > 0 ? 89 : 80,
-      };
-      
-      // Prepare report data with actual API data
-      const reportData = {
-        farmInfo: {
-          name: farmerData.name || 'Farm',
-          registrationId: farmerId,
-          reportPeriod: `${startDate} to ${endDate}`,
-          farmerName: farmerData.name || 'Farmer',
-          contact: farmerData.phone || 'N/A',
+
+      // Transform API activities to match the Activity interface expected by PDF service
+      const transformedActivities = filteredActivities.map((activity: any) => ({
+        _id: activity._id || activity.id || '',
+        farmer_id: activity.farmer_id || farmerId,
+        activity_type: activity.activity_type || 'general_note',
+        value: activity.value || activity.description || '',
+        impact_score: activity.impact_score || 0,
+        weight: activity.weight || 1,
+        description: activity.description || activity.value || '',
+        confidence: activity.confidence || 0,
+        entryDate: activity.entryDate || activity.createdAt || new Date().toISOString(),
+        entryTime: activity.entryTime || '',
+        activity_json: activity.activity_json || {},
+        meta: {
+          location: activity.meta?.location || activity.activity_json?.location || '',
+          quantity: activity.meta?.quantity || 0,
         },
-        complianceMetrics,
-        activities: {
-          visitor_entry: groupedActivities.visitor_entry.map((a: any) => ({
-            entry_date: new Date(a.entryDate).toLocaleDateString(),
-            visitor_name: a.activity_json?.visitor_name || 'N/A',
-            purpose: a.activity_json?.purpose || 'N/A',
-            ppe_used: a.activity_json?.ppe_used || 'N/A',
-            footbath_used: a.activity_json?.footbath_used || 'N/A',
-          })),
-          vehicle_entry: groupedActivities.vehicle_entry.map((a: any) => ({
-            entry_date: new Date(a.entryDate).toLocaleDateString(),
-            vehicle_number: a.activity_json?.vehicle_number || 'N/A',
-            purpose: a.activity_json?.purpose || 'N/A',
-            vehicle_disinfected: a.activity_json?.vehicle_disinfected || 'N/A',
-          })),
-          vaccination: groupedActivities.vaccination.map((a: any) => ({
-            date: new Date(a.entryDate).toLocaleDateString(),
-            time: a.activity_json?.time || a.entryTime || 'N/A',
-            vaccination_name: a.activity_json?.vaccination_name || 'N/A',
-            location: a.activity_json?.location?.replace(/_/g, ' ') || 'N/A',
-          })),
-          mortality: groupedActivities.mortality.map((a: any) => ({
-            date: new Date(a.entryDate).toLocaleDateString(),
-            count: a.activity_json?.count || 0,
-            disposal_method: a.activity_json?.disposal_method || 'N/A',
-            mortality_percent: a.activity_json?.mortality_percent || 0,
-          })),
-          footbath_disinfection: groupedActivities.footbath_disinfection.map((a: any) => ({
-            date: new Date(a.entryDate).toLocaleDateString(),
-            time: a.activity_json?.time || a.entryTime || 'N/A',
-            location: a.activity_json?.location?.replace(/_/g, ' ') || 'N/A',
-            status: a.activity_json?.status === 'yes' ? 'Completed' : 'Pending',
-          })),
-          shed_disinfection: groupedActivities.shed_disinfection.map((a: any) => ({
-            date: new Date(a.entryDate).toLocaleDateString(),
-            time: a.activity_json?.time || a.entryTime || 'N/A',
-            location: a.activity_json?.location?.replace(/_/g, ' ') || 'N/A',
-            status: a.activity_json?.status === 'yes' ? 'Completed' : 'Pending',
-          })),
-          water_disinfection: groupedActivities.water_disinfection.map((a: any) => ({
-            date: new Date(a.entryDate).toLocaleDateString(),
-            time: a.activity_json?.time || a.entryTime || 'N/A',
-            location: 'Water Tank',
-            status: a.activity_json?.chlorine_added === 'yes' ? 'Completed' : 'Pending',
-          })),
-          waste_disposal: groupedActivities.waste_disposal.map((a: any) => ({
-            date: new Date(a.entryDate).toLocaleDateString(),
-            waste_type: a.activity_json?.waste_type?.replace(/_/g, ' ') || 'N/A',
-            location: a.activity_json?.location?.replace(/_/g, ' ') || 'N/A',
-            disposal_method: a.activity_json?.disposal_method?.replace(/_/g, ' ') || 'N/A',
-          })),
-          disease_report: groupedActivities.disease_report.map((a: any) => ({
-            date: new Date(a.entryDate).toLocaleDateString(),
-            disease_name: a.activity_json?.disease_name || 'N/A',
-            location: a.activity_json?.location?.replace(/_/g, ' ') || 'N/A',
-            description: a.description || a.value || 'N/A',
-          })),
-          morbidity: groupedActivities.morbidity.map((a: any) => ({
-            date: new Date(a.entryDate).toLocaleDateString(),
-            symptoms: Array.isArray(a.activity_json?.morbidity_reported) 
-              ? a.activity_json.morbidity_reported.join(', ') 
-              : (a.description || a.value || 'N/A'),
-          })),
-          egg_production: groupedActivities.egg_production.map((a: any) => ({
-            date: new Date(a.entryDate).toLocaleDateString(),
-            count_status: a.activity_json?.count_status || 'N/A',
-            defect_noticed: a.activity_json?.defect_noticed ? 'Yes' : 'No',
-          })),
-          feed_check: groupedActivities.feed_check.map((a: any) => ({
-            date: new Date(a.entryDate).toLocaleDateString(),
-            time: a.activity_json?.time || a.entryTime || 'N/A',
-            location: a.activity_json?.location?.replace(/_/g, ' ') || 'N/A',
-            percentage: a.activity_json?.feed_given_percent || a.activity_json?.percentage || 0,
-          })),
-          general_note: [],
-        },
+      }));
+
+      // Prepare farm info
+      const farmInfo = {
+        name: farmerData.name || 'Farm',
+        registrationId: farmerId,
+        reportPeriod: `${startDate} to ${endDate}`,
+        farmerName: farmerData.name || 'Farmer',
+        contact: farmerData.phone || 'N/A',
       };
-      
+
+      // Use the processDataForReport method to generate proper ReportData
+      const reportData = pdfGenerationService.processDataForReport(
+        transformedActivities,
+        farmInfo,
+        `${startDate} to ${endDate}`
+      );
+
       // Generate PDF with actual data
       const blob = await pdfGenerationService.generateComplianceReport(reportData);
-      
+
       // Download the PDF
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -428,7 +750,7 @@ const Logs = () => {
       link.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(link);
-      
+
       toast.success('Report downloaded successfully!', { id: 'report-loading', duration: 4000 });
     } catch (error) {
       console.error('Error generating report:', error);
@@ -453,6 +775,140 @@ const Logs = () => {
     setMorbidityForm({ ...morbidityForm, morbidity_reported: updated.length ? updated : [''] });
   };
 
+  // Fetch activity logs from API
+  const fetchActivityLogs = async () => {
+    try {
+      // Get farmer ID from user context or localStorage
+      const farmerId = user?.farmer?.id || (() => {
+        const storedFarmer = localStorage.getItem('farmer');
+        if (storedFarmer) {
+          const farmerData = JSON.parse(storedFarmer);
+          return farmerData.id;
+        }
+        return null;
+      })();
+
+      if (!farmerId) {
+        toast.error('Please login to view logs');
+        return;
+      }
+
+      setIsLoadingLogs(true);
+      const response = await api.get(`/activity/get-by-farmer/${farmerId}`);
+
+      // Transform API response to match UI format
+      const transformedLogs = (response.data?.data || response.data || []).map((log: any) => ({
+        id: log._id || log.id,
+        timestamp: log.entryDate || log.createdAt || new Date().toISOString(),
+        type: log.activity_type || 'other',
+        description: log.description || log.value || 'No description',
+        metadata: {
+          status: log.activity_json?.status || log.meta?.status || '',
+          ...log.activity_json,
+          ...log.meta,
+        },
+      }));
+
+      setActivityLogs(transformedLogs);
+      setCurrentPage(1); // Reset to first page when logs are fetched
+    } catch (error: any) {
+      console.error('Error fetching activity logs:', error);
+      toast.error(error.response?.data?.message || 'Failed to fetch activity logs');
+      setActivityLogs([]);
+    } finally {
+      setIsLoadingLogs(false);
+    }
+  };
+
+  // Fetch logs when View Logs tab is active
+  useEffect(() => {
+    if (activeTab === 'view') {
+      fetchActivityLogs();
+    }
+  }, [activeTab]);
+
+  // Initialize Speech Recognition
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      if (SpeechRecognition) {
+        const recognitionInstance = new SpeechRecognition();
+        recognitionInstance.continuous = true;
+        recognitionInstance.interimResults = true;
+        recognitionInstance.lang = 'en-US';
+
+        recognitionInstance.onresult = (event: any) => {
+          let interimTranscript = '';
+          let finalTranscript = '';
+
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const transcript = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalTranscript += transcript + ' ';
+            } else {
+              interimTranscript += transcript;
+            }
+          }
+
+          // Update accumulated text using ref
+          accumulatedTextRef.current += finalTranscript;
+          setTranscribedText(accumulatedTextRef.current + interimTranscript);
+        };
+
+        recognitionInstance.onerror = (event: any) => {
+          console.error('Speech recognition error:', event.error);
+          if (event.error === 'no-speech') {
+            toast.error('No speech detected. Please try again.');
+          } else if (event.error === 'not-allowed') {
+            toast.error('Microphone permission denied. Please enable microphone access.');
+          } else if (event.error !== 'aborted') {
+            toast.error('Speech recognition error. Please try again.');
+          }
+          setIsRecording(false);
+        };
+
+        recognitionInstance.onend = () => {
+          setIsRecording(false);
+        };
+
+        setRecognition(recognitionInstance);
+      } else {
+        console.warn('Speech recognition is not supported in your browser');
+      }
+    }
+  }, []);
+
+  // Handle recording start/stop
+  useEffect(() => {
+    if (recognition) {
+      if (isRecording) {
+        // Reset accumulated text when starting a new recording
+        // This ensures each recording session starts fresh
+        accumulatedTextRef.current = transcribedText || '';
+        try {
+          recognition.start();
+        } catch (error) {
+          console.error('Error starting recognition:', error);
+          setIsRecording(false);
+        }
+      } else {
+        try {
+          recognition.stop();
+        } catch (error) {
+          console.error('Error stopping recognition:', error);
+        }
+      }
+    }
+  }, [isRecording, recognition]);
+
+  // Reset transcribed text when log type changes
+  useEffect(() => {
+    if (logInputType === 'voice') {
+      setTranscribedText('');
+      accumulatedTextRef.current = '';
+    }
+  }, [selectedLogType, logInputType]);
+
   const renderFormFields = () => {
     const inputClass = "w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all text-sm text-slate-800";
     const labelClass = "block text-sm font-medium text-slate-700 mb-1.5";
@@ -462,89 +918,89 @@ const Logs = () => {
       case 'visitor_entry':
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Visitor Name</label><input type="text" value={visitorForm.visitor_name} onChange={(e) => setVisitorForm({...visitorForm, visitor_name: e.target.value})} className={inputClass} placeholder="Enter visitor name" /></div>
-            <div><label className={labelClass}>Purpose</label><input type="text" value={visitorForm.purpose} onChange={(e) => setVisitorForm({...visitorForm, purpose: e.target.value})} className={inputClass} placeholder="Purpose of visit" /></div>
-            <div><label className={labelClass}>PPE Used</label><select value={visitorForm.ppe_used} onChange={(e) => setVisitorForm({...visitorForm, ppe_used: e.target.value})} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
-            <div><label className={labelClass}>Footbath Used</label><select value={visitorForm.footbath_used} onChange={(e) => setVisitorForm({...visitorForm, footbath_used: e.target.value})} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
-            <div><label className={labelClass}>Entry Date</label><input type="date" value={visitorForm.entry_date} onChange={(e) => setVisitorForm({...visitorForm, entry_date: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Entry Time</label><input type="time" value={visitorForm.entry_time} onChange={(e) => setVisitorForm({...visitorForm, entry_time: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Exit Date</label><input type="date" value={visitorForm.exit_date} onChange={(e) => setVisitorForm({...visitorForm, exit_date: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Exit Time</label><input type="time" value={visitorForm.exit_time} onChange={(e) => setVisitorForm({...visitorForm, exit_time: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Visitor Name</label><input type="text" value={visitorForm.visitor_name} onChange={(e) => setVisitorForm({ ...visitorForm, visitor_name: e.target.value })} className={inputClass} placeholder="Enter visitor name" /></div>
+            <div><label className={labelClass}>Purpose</label><input type="text" value={visitorForm.purpose} onChange={(e) => setVisitorForm({ ...visitorForm, purpose: e.target.value })} className={inputClass} placeholder="Purpose of visit" /></div>
+            <div><label className={labelClass}>PPE Used</label><select value={visitorForm.ppe_used} onChange={(e) => setVisitorForm({ ...visitorForm, ppe_used: e.target.value })} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
+            <div><label className={labelClass}>Footbath Used</label><select value={visitorForm.footbath_used} onChange={(e) => setVisitorForm({ ...visitorForm, footbath_used: e.target.value })} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
+            <div><label className={labelClass}>Entry Date</label><input type="date" value={visitorForm.entry_date} onChange={(e) => setVisitorForm({ ...visitorForm, entry_date: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Entry Time</label><input type="time" value={visitorForm.entry_time} onChange={(e) => setVisitorForm({ ...visitorForm, entry_time: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Exit Date</label><input type="date" value={visitorForm.exit_date} onChange={(e) => setVisitorForm({ ...visitorForm, exit_date: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Exit Time</label><input type="time" value={visitorForm.exit_time} onChange={(e) => setVisitorForm({ ...visitorForm, exit_time: e.target.value })} className={inputClass} /></div>
           </div>
         );
       case 'vehicle_entry':
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Vehicle Number</label><input type="text" value={vehicleForm.vehicle_number} onChange={(e) => setVehicleForm({...vehicleForm, vehicle_number: e.target.value})} className={inputClass} placeholder="e.g., MH-12-AB-1234" /></div>
-            <div><label className={labelClass}>Purpose</label><input type="text" value={vehicleForm.purpose} onChange={(e) => setVehicleForm({...vehicleForm, purpose: e.target.value})} className={inputClass} placeholder="Purpose of entry" /></div>
-            <div><label className={labelClass}>Vehicle Disinfected</label><select value={vehicleForm.vehicle_disinfected} onChange={(e) => setVehicleForm({...vehicleForm, vehicle_disinfected: e.target.value})} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
-            <div><label className={labelClass}>Entry Date</label><input type="date" value={vehicleForm.entry_date} onChange={(e) => setVehicleForm({...vehicleForm, entry_date: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Entry Time</label><input type="time" value={vehicleForm.entry_time} onChange={(e) => setVehicleForm({...vehicleForm, entry_time: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Exit Date</label><input type="date" value={vehicleForm.exit_date} onChange={(e) => setVehicleForm({...vehicleForm, exit_date: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Exit Time</label><input type="time" value={vehicleForm.exit_time} onChange={(e) => setVehicleForm({...vehicleForm, exit_time: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Vehicle Number</label><input type="text" value={vehicleForm.vehicle_number} onChange={(e) => setVehicleForm({ ...vehicleForm, vehicle_number: e.target.value })} className={inputClass} placeholder="e.g., MH-12-AB-1234" /></div>
+            <div><label className={labelClass}>Purpose</label><input type="text" value={vehicleForm.purpose} onChange={(e) => setVehicleForm({ ...vehicleForm, purpose: e.target.value })} className={inputClass} placeholder="Purpose of entry" /></div>
+            <div><label className={labelClass}>Vehicle Disinfected</label><select value={vehicleForm.vehicle_disinfected} onChange={(e) => setVehicleForm({ ...vehicleForm, vehicle_disinfected: e.target.value })} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
+            <div><label className={labelClass}>Entry Date</label><input type="date" value={vehicleForm.entry_date} onChange={(e) => setVehicleForm({ ...vehicleForm, entry_date: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Entry Time</label><input type="time" value={vehicleForm.entry_time} onChange={(e) => setVehicleForm({ ...vehicleForm, entry_time: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Exit Date</label><input type="date" value={vehicleForm.exit_date} onChange={(e) => setVehicleForm({ ...vehicleForm, exit_date: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Exit Time</label><input type="time" value={vehicleForm.exit_time} onChange={(e) => setVehicleForm({ ...vehicleForm, exit_time: e.target.value })} className={inputClass} /></div>
           </div>
         );
       case 'vaccination':
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Vaccination Name</label><input type="text" value={vaccinationForm.vaccination_name} onChange={(e) => setVaccinationForm({...vaccinationForm, vaccination_name: e.target.value})} className={inputClass} placeholder="e.g., Newcastle Disease" /></div>
-            <div><label className={labelClass}>Location</label><select value={vaccinationForm.location} onChange={(e) => setVaccinationForm({...vaccinationForm, location: e.target.value})} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Date</label><input type="date" value={vaccinationForm.date} onChange={(e) => setVaccinationForm({...vaccinationForm, date: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={vaccinationForm.time} onChange={(e) => setVaccinationForm({...vaccinationForm, time: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Vaccination Name</label><input type="text" value={vaccinationForm.vaccination_name} onChange={(e) => setVaccinationForm({ ...vaccinationForm, vaccination_name: e.target.value })} className={inputClass} placeholder="e.g., Newcastle Disease" /></div>
+            <div><label className={labelClass}>Location</label><select value={vaccinationForm.location} onChange={(e) => setVaccinationForm({ ...vaccinationForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={vaccinationForm.date} onChange={(e) => setVaccinationForm({ ...vaccinationForm, date: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={vaccinationForm.time} onChange={(e) => setVaccinationForm({ ...vaccinationForm, time: e.target.value })} className={inputClass} /></div>
           </div>
         );
       case 'mortality':
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Date</label><input type="date" value={mortalityForm.date} onChange={(e) => setMortalityForm({...mortalityForm, date: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Count</label><input type="number" min="0" value={mortalityForm.count} onChange={(e) => setMortalityForm({...mortalityForm, count: parseInt(e.target.value) || 0})} className={inputClass} /></div>
-            <div><label className={labelClass}>Disposal Method</label><input type="text" value={mortalityForm.disposal_method} onChange={(e) => setMortalityForm({...mortalityForm, disposal_method: e.target.value})} className={inputClass} placeholder="e.g., Deep burial" /></div>
-            <div><label className={labelClass}>Mortality Percentage</label><input type="number" min="0" max="100" step="0.1" value={mortalityForm.mortality_percent} onChange={(e) => setMortalityForm({...mortalityForm, mortality_percent: parseFloat(e.target.value) || 0})} className={inputClass} /></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={mortalityForm.date} onChange={(e) => setMortalityForm({ ...mortalityForm, date: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Count</label><input type="number" min="0" value={mortalityForm.count} onChange={(e) => setMortalityForm({ ...mortalityForm, count: parseInt(e.target.value) || 0 })} className={inputClass} /></div>
+            <div><label className={labelClass}>Disposal Method</label><input type="text" value={mortalityForm.disposal_method} onChange={(e) => setMortalityForm({ ...mortalityForm, disposal_method: e.target.value })} className={inputClass} placeholder="e.g., Deep burial" /></div>
+            <div><label className={labelClass}>Mortality Percentage</label><input type="number" min="0" max="100" step="0.1" value={mortalityForm.mortality_percent} onChange={(e) => setMortalityForm({ ...mortalityForm, mortality_percent: parseFloat(e.target.value) || 0 })} className={inputClass} /></div>
           </div>
         );
       case 'footbath_disinfection':
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Location</label><select value={footbathForm.location} onChange={(e) => setFootbathForm({...footbathForm, location: e.target.value})} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Status</label><select value={footbathForm.status} onChange={(e) => setFootbathForm({...footbathForm, status: e.target.value})} className={selectClass}><option value="yes">Completed</option><option value="no">Not Completed</option></select></div>
-            <div><label className={labelClass}>Date</label><input type="date" value={footbathForm.date} onChange={(e) => setFootbathForm({...footbathForm, date: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={footbathForm.time} onChange={(e) => setFootbathForm({...footbathForm, time: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Location</label><select value={footbathForm.location} onChange={(e) => setFootbathForm({ ...footbathForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Status</label><select value={footbathForm.status} onChange={(e) => setFootbathForm({ ...footbathForm, status: e.target.value })} className={selectClass}><option value="yes">Completed</option><option value="no">Not Completed</option></select></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={footbathForm.date} onChange={(e) => setFootbathForm({ ...footbathForm, date: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={footbathForm.time} onChange={(e) => setFootbathForm({ ...footbathForm, time: e.target.value })} className={inputClass} /></div>
           </div>
         );
       case 'shed_disinfection':
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Location</label><select value={shedDisinfectionForm.location} onChange={(e) => setShedDisinfectionForm({...shedDisinfectionForm, location: e.target.value})} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Status</label><select value={shedDisinfectionForm.status} onChange={(e) => setShedDisinfectionForm({...shedDisinfectionForm, status: e.target.value})} className={selectClass}><option value="yes">Completed</option><option value="no">Not Completed</option></select></div>
-            <div><label className={labelClass}>Date</label><input type="date" value={shedDisinfectionForm.date} onChange={(e) => setShedDisinfectionForm({...shedDisinfectionForm, date: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={shedDisinfectionForm.time} onChange={(e) => setShedDisinfectionForm({...shedDisinfectionForm, time: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Location</label><select value={shedDisinfectionForm.location} onChange={(e) => setShedDisinfectionForm({ ...shedDisinfectionForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Status</label><select value={shedDisinfectionForm.status} onChange={(e) => setShedDisinfectionForm({ ...shedDisinfectionForm, status: e.target.value })} className={selectClass}><option value="yes">Completed</option><option value="no">Not Completed</option></select></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={shedDisinfectionForm.date} onChange={(e) => setShedDisinfectionForm({ ...shedDisinfectionForm, date: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={shedDisinfectionForm.time} onChange={(e) => setShedDisinfectionForm({ ...shedDisinfectionForm, time: e.target.value })} className={inputClass} /></div>
           </div>
         );
       case 'water_disinfection':
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Date</label><input type="date" value={waterDisinfectionForm.date} onChange={(e) => setWaterDisinfectionForm({...waterDisinfectionForm, date: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={waterDisinfectionForm.time} onChange={(e) => setWaterDisinfectionForm({...waterDisinfectionForm, time: e.target.value})} className={inputClass} /></div>
-            <div className="md:col-span-2"><label className={labelClass}>Chlorine Added</label><select value={waterDisinfectionForm.chlorine_added} onChange={(e) => setWaterDisinfectionForm({...waterDisinfectionForm, chlorine_added: e.target.value})} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={waterDisinfectionForm.date} onChange={(e) => setWaterDisinfectionForm({ ...waterDisinfectionForm, date: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={waterDisinfectionForm.time} onChange={(e) => setWaterDisinfectionForm({ ...waterDisinfectionForm, time: e.target.value })} className={inputClass} /></div>
+            <div className="md:col-span-2"><label className={labelClass}>Chlorine Added</label><select value={waterDisinfectionForm.chlorine_added} onChange={(e) => setWaterDisinfectionForm({ ...waterDisinfectionForm, chlorine_added: e.target.value })} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
           </div>
         );
       case 'waste_disposal':
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Waste Type</label><select value={wasteDisposalForm.waste_type} onChange={(e) => setWasteDisposalForm({...wasteDisposalForm, waste_type: e.target.value})} className={selectClass}>{wasteTypeOptions.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Location</label><select value={wasteDisposalForm.location} onChange={(e) => setWasteDisposalForm({...wasteDisposalForm, location: e.target.value})} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Disposal Method</label><select value={wasteDisposalForm.disposal_method} onChange={(e) => setWasteDisposalForm({...wasteDisposalForm, disposal_method: e.target.value})} className={selectClass}>{disposalMethodOptions.map(m => <option key={m} value={m}>{m.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Date</label><input type="date" value={wasteDisposalForm.date} onChange={(e) => setWasteDisposalForm({...wasteDisposalForm, date: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={wasteDisposalForm.time} onChange={(e) => setWasteDisposalForm({...wasteDisposalForm, time: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Waste Type</label><select value={wasteDisposalForm.waste_type} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, waste_type: e.target.value })} className={selectClass}>{wasteTypeOptions.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Location</label><select value={wasteDisposalForm.location} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Disposal Method</label><select value={wasteDisposalForm.disposal_method} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, disposal_method: e.target.value })} className={selectClass}>{disposalMethodOptions.map(m => <option key={m} value={m}>{m.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={wasteDisposalForm.date} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, date: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={wasteDisposalForm.time} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, time: e.target.value })} className={inputClass} /></div>
           </div>
         );
       case 'disease_report':
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Location</label><select value={diseaseReportForm.location} onChange={(e) => setDiseaseReportForm({...diseaseReportForm, location: e.target.value})} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Disease Name</label><input type="text" value={diseaseReportForm.disease_name} onChange={(e) => setDiseaseReportForm({...diseaseReportForm, disease_name: e.target.value})} className={inputClass} placeholder="Enter disease name" /></div>
-            <div><label className={labelClass}>Date</label><input type="date" value={diseaseReportForm.date} onChange={(e) => setDiseaseReportForm({...diseaseReportForm, date: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={diseaseReportForm.time} onChange={(e) => setDiseaseReportForm({...diseaseReportForm, time: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Location</label><select value={diseaseReportForm.location} onChange={(e) => setDiseaseReportForm({ ...diseaseReportForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Disease Name</label><input type="text" value={diseaseReportForm.disease_name} onChange={(e) => setDiseaseReportForm({ ...diseaseReportForm, disease_name: e.target.value })} className={inputClass} placeholder="Enter disease name" /></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={diseaseReportForm.date} onChange={(e) => setDiseaseReportForm({ ...diseaseReportForm, date: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={diseaseReportForm.time} onChange={(e) => setDiseaseReportForm({ ...diseaseReportForm, time: e.target.value })} className={inputClass} /></div>
           </div>
         );
       case 'morbidity':
@@ -569,7 +1025,7 @@ const Logs = () => {
               <label className={labelClass}>Count Status</label>
               <div className="grid grid-cols-3 gap-3 mt-1">
                 {(['low', 'medium', 'high'] as const).map((status) => (
-                  <button key={status} type="button" onClick={() => setEggProductionForm({...eggProductionForm, count_status: status})}
+                  <button key={status} type="button" onClick={() => setEggProductionForm({ ...eggProductionForm, count_status: status })}
                     className={cn('px-4 py-2.5 rounded-xl border-2 text-sm font-medium capitalize transition-all',
                       eggProductionForm.count_status === status ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-600 hover:border-emerald-300'
                     )}>{status}</button>
@@ -580,7 +1036,7 @@ const Logs = () => {
               <label className={labelClass}>Defect Noticed</label>
               <div className="grid grid-cols-2 gap-3 mt-1">
                 {(['yes', 'no'] as const).map((val) => (
-                  <button key={val} type="button" onClick={() => setEggProductionForm({...eggProductionForm, defect_noticed: val})}
+                  <button key={val} type="button" onClick={() => setEggProductionForm({ ...eggProductionForm, defect_noticed: val })}
                     className={cn('px-4 py-2.5 rounded-xl border-2 text-sm font-medium capitalize transition-all',
                       eggProductionForm.defect_noticed === val ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-600 hover:border-emerald-300'
                     )}>{val}</button>
@@ -592,12 +1048,12 @@ const Logs = () => {
       case 'feed_check':
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Date</label><input type="date" value={feedCheckForm.date} onChange={(e) => setFeedCheckForm({...feedCheckForm, date: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={feedCheckForm.time} onChange={(e) => setFeedCheckForm({...feedCheckForm, time: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={feedCheckForm.date} onChange={(e) => setFeedCheckForm({ ...feedCheckForm, date: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={feedCheckForm.time} onChange={(e) => setFeedCheckForm({ ...feedCheckForm, time: e.target.value })} className={inputClass} /></div>
             <div className="md:col-span-2">
               <label className={labelClass}>Percentage of Feed Given</label>
               <div className="relative">
-                <input type="number" min="0" max="100" value={feedCheckForm.percentage} onChange={(e) => setFeedCheckForm({...feedCheckForm, percentage: parseFloat(e.target.value) || 0})} className={inputClass} />
+                <input type="number" min="0" max="100" value={feedCheckForm.percentage} onChange={(e) => setFeedCheckForm({ ...feedCheckForm, percentage: parseFloat(e.target.value) || 0 })} className={inputClass} />
                 <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400">%</span>
               </div>
               <div className="mt-2 h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -609,10 +1065,10 @@ const Logs = () => {
       case 'general_note':
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Location</label><select value={generalNoteForm.location} onChange={(e) => setGeneralNoteForm({...generalNoteForm, location: e.target.value})} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Date</label><input type="date" value={generalNoteForm.date} onChange={(e) => setGeneralNoteForm({...generalNoteForm, date: e.target.value})} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={generalNoteForm.time} onChange={(e) => setGeneralNoteForm({...generalNoteForm, time: e.target.value})} className={inputClass} /></div>
-            <div className="md:col-span-2"><label className={labelClass}>Note</label><textarea value={generalNoteForm.note} onChange={(e) => setGeneralNoteForm({...generalNoteForm, note: e.target.value})} rows={4} className={cn(inputClass, 'resize-none')} placeholder="Enter your notes here..." /></div>
+            <div><label className={labelClass}>Location</label><select value={generalNoteForm.location} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={generalNoteForm.date} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, date: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={generalNoteForm.time} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, time: e.target.value })} className={inputClass} /></div>
+            <div className="md:col-span-2"><label className={labelClass}>Note</label><textarea value={generalNoteForm.note} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, note: e.target.value })} rows={4} className={cn(inputClass, 'resize-none')} placeholder="Enter your notes here..." /></div>
           </div>
         );
       default:
@@ -623,7 +1079,7 @@ const Logs = () => {
   return (
     <div className="min-h-screen">
       <Toaster position="top-right" />
-      
+
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-slate-800 mb-2">
@@ -683,8 +1139,8 @@ const Logs = () => {
                 >
                   <div className={cn(
                     'w-12 h-12 rounded-xl flex items-center justify-center mb-4 transition-all',
-                    isSelected 
-                      ? 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/30' 
+                    isSelected
+                      ? 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/30'
                       : 'bg-slate-100 text-slate-500 group-hover:bg-emerald-100 group-hover:text-emerald-600'
                   )}>
                     <Icon className="w-6 h-6" />
@@ -783,7 +1239,7 @@ const Logs = () => {
                           <CheckCircle2 className="w-5 h-5" />
                           <span className="font-semibold">Extracted {extractedLogs.length} entries</span>
                         </div>
-                        <button onClick={handleSaveLog} className="w-full px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold">Save Extracted Logs</button>
+                        <button onClick={handleSaveExtractedLogs} className="w-full px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg transition-all">Done - View Logs</button>
                       </div>
                     )}
                   </div>
@@ -795,24 +1251,104 @@ const Logs = () => {
           {/* Voice Log */}
           {logInputType === 'voice' && (
             <GlowCard glowColor="purple">
-              <div className="text-center py-12">
-                <button
-                  onClick={() => setIsRecording(!isRecording)}
-                  className={cn(
-                    'w-24 h-24 rounded-full flex items-center justify-center mb-6 mx-auto transition-all duration-300',
-                    isRecording 
-                      ? 'bg-red-500 text-white shadow-2xl shadow-red-500/40 scale-110 animate-pulse' 
-                      : 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-xl shadow-emerald-500/30 hover:scale-105'
-                  )}
-                >
-                  <Mic className="w-10 h-10" />
-                </button>
-                <h3 className="text-xl font-bold text-slate-800 mb-2">
-                  {isRecording ? 'Recording in progress...' : 'Tap to Start Recording'}
-                </h3>
-                <p className="text-slate-600 max-w-md mx-auto">
-                  Speak naturally in your preferred language. AI will transcribe and format the log automatically.
-                </p>
+              {/* Log Type Selector */}
+              <div className="mb-8">
+                <label className="block text-sm font-semibold text-slate-700 mb-3">Select Log Type</label>
+                <div className="relative">
+                  <select
+                    value={selectedLogType}
+                    onChange={(e) => setSelectedLogType(e.target.value as LogFormType)}
+                    className="w-full md:w-96 px-4 py-3 pr-10 rounded-xl border-2 border-slate-200 bg-white text-slate-800 font-medium focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all appearance-none cursor-pointer"
+                  >
+                    {(Object.keys(logTypeConfig) as LogFormType[]).map((type) => (
+                      <option key={type} value={type}>
+                        {logTypeConfig[type].label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                </div>
+              </div>
+
+              <div className="bg-slate-50/50 rounded-2xl p-6 border border-slate-100 mb-6">
+                <div className="flex items-center gap-3 mb-4">
+                  {(() => { const Icon = logTypeConfig[selectedLogType].icon; return <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-violet-500 flex items-center justify-center shadow-lg shadow-purple-500/20"><Icon className="w-5 h-5 text-white" /></div>; })()}
+                  <div>
+                    <h3 className="font-bold text-slate-800">{logTypeConfig[selectedLogType].label}</h3>
+                    <p className="text-sm text-slate-500">Recording for this log type</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-6">
+                <div className="text-center py-6">
+                  <button
+                    onClick={() => setIsRecording(!isRecording)}
+                    className={cn(
+                      'w-24 h-24 rounded-full flex items-center justify-center mb-6 mx-auto transition-all duration-300',
+                      isRecording
+                        ? 'bg-red-500 text-white shadow-2xl shadow-red-500/40 scale-110 animate-pulse'
+                        : 'bg-gradient-to-br from-purple-500 to-violet-500 text-white shadow-xl shadow-purple-500/30 hover:scale-105'
+                    )}
+                  >
+                    <Mic className="w-10 h-10" />
+                  </button>
+                  <h3 className="text-xl font-bold text-slate-800 mb-2">
+                    {isRecording ? 'Recording in progress...' : 'Tap to Start Recording'}
+                  </h3>
+                  <p className="text-slate-600 max-w-md mx-auto">
+                    Speak naturally in your preferred language. AI will transcribe and format the log automatically for <strong>{logTypeConfig[selectedLogType].label}</strong>.
+                  </p>
+                </div>
+
+                {/* Transcribed Text Display */}
+                {(transcribedText || isRecording) && (
+                  <div className="bg-white rounded-xl border border-slate-200 p-6">
+                    <div className="flex items-center justify-between mb-4">
+                      <label className="block text-sm font-semibold text-slate-700">Transcribed Text</label>
+                      {transcribedText && (
+                        <button
+                          onClick={() => {
+                            setTranscribedText('');
+                            accumulatedTextRef.current = '';
+                          }}
+                          className="text-xs text-slate-400 hover:text-red-500 transition-colors"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                    <textarea
+                      value={transcribedText}
+                      onChange={(e) => {
+                        setTranscribedText(e.target.value);
+                        // Sync ref when user manually edits
+                        accumulatedTextRef.current = e.target.value;
+                      }}
+                      placeholder={isRecording ? 'Listening...' : 'Your transcribed text will appear here. You can edit it before saving.'}
+                      rows={6}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all resize-none"
+                    />
+                    {isRecording && (
+                      <div className="mt-3 flex items-center gap-2 text-purple-600 text-sm">
+                        <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                        <span>Recording...</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Save Button */}
+                {transcribedText.trim() && !isRecording && (
+                  <div className="flex justify-end">
+                    <button
+                      onClick={handleSaveVoiceLog}
+                      className="px-8 py-3 bg-gradient-to-r from-purple-500 to-violet-500 text-white rounded-xl font-semibold hover:shadow-xl hover:shadow-purple-500/30 transition-all hover:-translate-y-0.5 active:translate-y-0"
+                    >
+                      Save Voice Log
+                    </button>
+                  </div>
+                )}
               </div>
             </GlowCard>
           )}
@@ -835,6 +1371,14 @@ const Logs = () => {
                 </div>
                 <button className="p-2.5 border border-slate-200 rounded-xl hover:bg-slate-50 text-slate-600 transition-colors">
                   <Filter className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={fetchActivityLogs}
+                  disabled={isLoadingLogs}
+                  className="p-2.5 border border-slate-200 rounded-xl hover:bg-slate-50 text-slate-600 transition-colors disabled:opacity-50"
+                  title="Refresh logs"
+                >
+                  <RefreshCw className={cn("w-4 h-4", isLoadingLogs && "animate-spin")} />
                 </button>
                 <button onClick={() => setIsReportExpanded(!isReportExpanded)} className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-slate-800 to-slate-900 text-white rounded-xl text-sm font-semibold hover:shadow-lg transition-all">
                   <Download className="w-4 h-4" />
@@ -860,57 +1404,72 @@ const Logs = () => {
               </div>
             )}
 
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              <table className="w-full">
-                <thead className="bg-gradient-to-r from-slate-50 to-slate-100 border-b border-slate-200">
-                  <tr>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Date & Time</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Type</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Details</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {mockActivityLogs.slice((currentPage - 1) * logsPerPage, currentPage * logsPerPage).map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-semibold text-slate-800">{new Date(log.timestamp).toLocaleDateString()}</div>
-                        <div className="text-xs text-slate-400">{new Date(log.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={cn("inline-flex items-center px-3 py-1 rounded-lg text-xs font-semibold capitalize",
-                          log.type === 'health' ? "bg-red-100 text-red-700" :
-                          log.type === 'cleaning' ? "bg-blue-100 text-blue-700" :
-                          log.type === 'vehicle_entry' ? "bg-purple-100 text-purple-700" :
-                          log.type === 'visitor_entry' ? "bg-cyan-100 text-cyan-700" :
-                          "bg-slate-100 text-slate-700"
-                        )}>{log.type.replace('_', ' ')}</span>
-                      </td>
-                      <td className="px-6 py-4 text-sm text-slate-600 max-w-xs truncate">{log.description}</td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {log.metadata?.status && (
-                          <span className={cn("inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold",
-                            log.metadata.status.toLowerCase() === 'completed' || log.metadata.status.toLowerCase() === 'disinfected'
-                              ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
-                          )}>
-                            {(log.metadata.status.toLowerCase() === 'completed' || log.metadata.status.toLowerCase() === 'disinfected') && <CheckCircle2 className="w-3 h-3" />}
-                            {log.metadata.status}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex items-center justify-between mt-6 pt-6 border-t border-slate-100">
-              <p className="text-sm text-slate-500">Showing <span className="font-semibold text-slate-700">{(currentPage - 1) * logsPerPage + 1}-{Math.min(currentPage * logsPerPage, mockActivityLogs.length)}</span> of <span className="font-semibold text-slate-700">{mockActivityLogs.length}</span></p>
-              <div className="flex gap-2">
-                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="flex items-center gap-1 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 transition-colors"><ChevronLeft className="w-4 h-4" />Prev</button>
-                <button onClick={() => setCurrentPage(p => Math.min(Math.ceil(mockActivityLogs.length / logsPerPage), p + 1))} disabled={currentPage === Math.ceil(mockActivityLogs.length / logsPerPage)} className="flex items-center gap-1 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 transition-colors">Next<ChevronRight className="w-4 h-4" /></button>
+            {isLoadingLogs ? (
+              <div className="flex flex-col items-center justify-center py-12">
+                <Loader2 className="w-8 h-8 text-emerald-500 animate-spin mb-4" />
+                <p className="text-slate-600 font-medium">Loading activity logs...</p>
               </div>
-            </div>
+            ) : activityLogs.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12">
+                <FileText className="w-12 h-12 text-slate-300 mb-4" />
+                <p className="text-slate-600 font-medium">No activity logs found</p>
+                <p className="text-sm text-slate-400 mt-1">Start creating logs to see them here</p>
+              </div>
+            ) : (
+              <>
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                  <table className="w-full">
+                    <thead className="bg-gradient-to-r from-slate-50 to-slate-100 border-b border-slate-200">
+                      <tr>
+                        <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Date & Time</th>
+                        <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Type</th>
+                        <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Details</th>
+                        <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {activityLogs.slice((currentPage - 1) * logsPerPage, currentPage * logsPerPage).map((log) => (
+                        <tr key={log.id} className="hover:bg-slate-50/50 transition-colors">
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm font-semibold text-slate-800">{new Date(log.timestamp).toLocaleDateString()}</div>
+                            <div className="text-xs text-slate-400">{new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={cn("inline-flex items-center px-3 py-1 rounded-lg text-xs font-semibold capitalize",
+                              log.type === 'health' ? "bg-red-100 text-red-700" :
+                                log.type === 'cleaning' ? "bg-blue-100 text-blue-700" :
+                                  log.type === 'vehicle_entry' ? "bg-purple-100 text-purple-700" :
+                                    log.type === 'visitor_entry' ? "bg-cyan-100 text-cyan-700" :
+                                      "bg-slate-100 text-slate-700"
+                            )}>{log.type.replace('_', ' ')}</span>
+                          </td>
+                          <td className="px-6 py-4 text-sm text-slate-600 max-w-xs truncate">{log.description}</td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            {log.metadata?.status && (
+                              <span className={cn("inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold",
+                                log.metadata.status.toLowerCase() === 'completed' || log.metadata.status.toLowerCase() === 'disinfected'
+                                  ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+                              )}>
+                                {(log.metadata.status.toLowerCase() === 'completed' || log.metadata.status.toLowerCase() === 'disinfected') && <CheckCircle2 className="w-3 h-3" />}
+                                {log.metadata.status}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex items-center justify-between mt-6 pt-6 border-t border-slate-100">
+                  <p className="text-sm text-slate-500">Showing <span className="font-semibold text-slate-700">{(currentPage - 1) * logsPerPage + 1}-{Math.min(currentPage * logsPerPage, activityLogs.length)}</span> of <span className="font-semibold text-slate-700">{activityLogs.length}</span></p>
+                  <div className="flex gap-2">
+                    <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="flex items-center gap-1 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 transition-colors"><ChevronLeft className="w-4 h-4" />Prev</button>
+                    <button onClick={() => setCurrentPage(p => Math.min(Math.ceil(activityLogs.length / logsPerPage), p + 1))} disabled={currentPage === Math.ceil(activityLogs.length / logsPerPage)} className="flex items-center gap-1 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 transition-colors">Next<ChevronRight className="w-4 h-4" /></button>
+                  </div>
+                </div>
+              </>
+            )}
           </GlowCard>
         </div>
       )}
@@ -1015,8 +1574,8 @@ const Logs = () => {
                   {riskAlerts.map((alert, i) => (
                     <div key={i} className={cn(
                       'p-4 rounded-xl border-l-4 transition-all hover:shadow-md',
-                      alert.severity === 'high' 
-                        ? 'bg-red-50 border-red-500' 
+                      alert.severity === 'high'
+                        ? 'bg-red-50 border-red-500'
                         : 'bg-amber-50 border-amber-500'
                     )}>
                       <div className="flex items-start gap-3">
@@ -1037,8 +1596,8 @@ const Logs = () => {
                             )}>{alert.title}</h4>
                             <span className={cn(
                               'px-2 py-0.5 rounded text-xs font-medium uppercase',
-                              alert.severity === 'high' 
-                                ? 'bg-red-200 text-red-800' 
+                              alert.severity === 'high'
+                                ? 'bg-red-200 text-red-800'
                                 : 'bg-amber-200 text-amber-800'
                             )}>{alert.severity}</span>
                           </div>

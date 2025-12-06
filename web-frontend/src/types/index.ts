@@ -158,7 +158,7 @@ export interface DiseaseRisk {
 export interface ActivityLog {
   id: string;
   farmerId: string;
-  type: 'vehicle_entry' | 'visitor_entry' | 'vaccination' | 'vet_visit' | 'cleaning' | 'feeding' | 'other';
+  type: 'vehicle_entry' | 'visitor_entry' | 'vaccination' | 'vet_visit' | 'cleaning' | 'feeding' | 'health' | 'other';
   description: string;
   timestamp: string;
   metadata?: {
