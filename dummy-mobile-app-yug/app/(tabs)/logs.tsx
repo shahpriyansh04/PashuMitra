@@ -15,10 +15,11 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { useAuth } from '@/context/AuthContext';
 import { mockActivityLogs } from '@/data/mockData';
-import { Mic, Camera, FileText, List, FileDown, TrendingUp, Eye } from 'lucide-react-native';
+import { Mic, Camera, FileText, List, FileDown, TrendingUp, Eye, Scan } from 'lucide-react-native';
+import { router } from 'expo-router';
 
 type Tab = 'make' | 'view';
-type LogType = 'voice' | 'photo' | 'handwritten' | 'picklist' | 'manual' | 'viewlogs';
+type LogType = 'voice' | 'photo' | 'handwritten' | 'picklist' | 'manual' | 'viewlogs' | 'qrcode';
 
 export default function LogsScreen() {
   const { user } = useAuth();
@@ -191,6 +192,15 @@ export default function LogsScreen() {
               <List size={40} color="#8b5cf6" />
               <Text style={styles.logTypeTitle}>Quick Entry</Text>
               <Text style={styles.logTypeDesc}>From common tasks</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.logTypeCard}
+              onPress={() => router.push('/qr-scanner')}
+            >
+              <Scan size={40} color="#ec4899" />
+              <Text style={styles.logTypeTitle}>Scan QR Code</Text>
+              <Text style={styles.logTypeDesc}>Scan visitor QR</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
