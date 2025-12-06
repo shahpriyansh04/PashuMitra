@@ -10,15 +10,21 @@ export const WEB_APP_URL = 'http://192.168.68.50:5173';
 export const API_ENDPOINTS = {
   farmer: {
     login: `${API_BASE_URL}/farmer/login`,
+    getAll: `${API_BASE_URL}/farmer/get-all`,
   },
   vet: {
     login: `${API_BASE_URL}/vet/login`,
+    getAll: `${API_BASE_URL}/vet/get-all`,
   },
   auditor: {
     login: `${API_BASE_URL}/auditor/login`,
   },
   cleaner: {
     login: `${API_BASE_URL}/cleaner/login`,
+  },
+  chat: {
+    getChat: (userId: string, chatContactId: string) => `${API_BASE_URL}/chat/get-my-chat/${userId}/${chatContactId}`,
+    sendChat: `${API_BASE_URL}/chat/send-chat`,
   },
 };
 

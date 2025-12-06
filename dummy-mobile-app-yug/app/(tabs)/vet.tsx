@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -87,44 +87,37 @@ const getHMSPrebuilt = (): any => {
   }
 };
 import { useAuth } from '@/context/AuthContext';
+import { API_ENDPOINTS } from '@/lib/config';
+import { ActivityIndicator } from 'react-native';
 
 const { width } = Dimensions.get('window');
 
 // TODO: Get pincode from database/context
 const pincode = '682001'; // Random pincode for now, will come from database
 
-const nearbyVets = [
-  {
-    id: '1',
-    name: 'Dr. Rajesh Kumar',
-    specialty: 'Poultry Specialist',
-    location: 'Wayanad',
-    distance: '5 km',
-    available: true,
-    rating: 4.8,
-    roomCode: 'mmw-qwdc-mex', // 100ms room code
-  },
-  {
-    id: '2',
-    name: 'Dr. Lakshmi Menon',
-    specialty: 'Livestock Veterinarian',
-    location: 'Kalpetta',
-    distance: '12 km',
-    available: true,
-    rating: 4.9,
-    roomCode: 'mmw-qwdc-mex',
-  },
-  {
-    id: '3',
-    name: 'Dr. Suresh Babu',
-    specialty: 'Farm Animal Health',
-    location: 'Mananthavady',
-    distance: '18 km',
-    available: false,
-    rating: 4.7,
-    roomCode: 'mmw-qwdc-mex',
-  },
-];
+interface VetData {
+  _id: string;
+  name: string;
+  lName?: string;
+  email: string;
+  contactNumber?: string;
+  address?: string | null;
+  city?: string | null;
+  role: string;
+  createdAt: string;
+}
+
+interface VetDisplay {
+  id: string;
+  name: string;
+  specialty: string;
+  location: string;
+  distance: string;
+  available: boolean;
+  rating: number;
+  roomCode: string;
+  contactNumber?: string;
+}
 
 export default function VetScreen() {
   const router = useRouter();
@@ -136,6 +129,9 @@ export default function VetScreen() {
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [webViewError, setWebViewError] = useState<string | null>(null);
   const [webViewUrl, setWebViewUrl] = useState<string | null>(null);
+  const [nearbyVets, setNearbyVets] = useState<VetDisplay[]>([]);
+  const [vetsLoading, setVetsLoading] = useState(true);
+  const [vetsError, setVetsError] = useState<string | null>(null);
 
   // Load Inter fonts for 100ms (required by react-native-room-kit)
   const [fontsLoaded, fontError] = useFonts({
@@ -172,6 +168,67 @@ export default function VetScreen() {
       return () => clearTimeout(timeout);
     }
   }, [mapLoading, hasLoadedOnce]);
+
+  // Helper function to map API data to display format
+  const mapVetData = (vet: VetData): VetDisplay => {
+    const fullName = vet.lName ? `${vet.name} ${vet.lName}` : vet.name;
+    const displayName = fullName.startsWith('Dr.') ? fullName : `Dr. ${fullName}`;
+    
+    return {
+      id: vet._id,
+      name: displayName,
+      specialty: 'Veterinarian', // Default since API doesn't provide specialty
+      location: vet.city || vet.address || 'Location not specified',
+      distance: 'N/A', // Distance calculation would require location services
+      available: true, // Default to available
+      rating: 4.5, // Default rating since API doesn't provide
+      roomCode: 'mmw-qwdc-mex', // Default room code
+      contactNumber: vet.contactNumber || undefined,
+    };
+  };
+
+  // Fetch vets from API
+  const fetchVets = useCallback(async () => {
+    try {
+      setVetsLoading(true);
+      setVetsError(null);
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+
+      // Add Authorization header if user is authenticated
+      if (user?.token) {
+        headers['Authorization'] = `Bearer ${user.token}`;
+      }
+
+      const response = await fetch(API_ENDPOINTS.vet.getAll, {
+        method: 'GET',
+        headers,
+      });
+
+      const data = await response.json();
+
+      if (data.success && data.data && Array.isArray(data.data)) {
+        // Map API response to display format
+        const mappedVets: VetDisplay[] = data.data.map(mapVetData);
+        setNearbyVets(mappedVets);
+      } else {
+        throw new Error(data.message || 'Failed to fetch vets');
+      }
+    } catch (error: any) {
+      console.error('Error fetching vets:', error);
+      setVetsError(error.message || 'Failed to load veterinarians');
+      // Set empty array on error
+      setNearbyVets([]);
+    } finally {
+      setVetsLoading(false);
+    }
+  }, [user?.token]);
+
+  useEffect(() => {
+    fetchVets();
+  }, [fetchVets]);
 
   // Google Maps HTML with iframe - This works better in WebView
   const googleMapsHtml = `
@@ -218,17 +275,21 @@ export default function VetScreen() {
   // Fallback: Direct Google Maps URL (opens in browser)
   const googleMapsDirectUrl = `https://www.google.com/maps/search/veterinarians+near+${pincode}+India`;
 
-  const handlePhoneCall = (vetName: string) => {
+  const handlePhoneCall = (vetName: string, contactNumber?: string) => {
+    if (!contactNumber) {
+      Alert.alert('No Contact Number', `${vetName} does not have a contact number available.`);
+      return;
+    }
+
     Alert.alert(
       'Call Veterinarian',
-      `Would you like to call ${vetName}?`,
+      `Would you like to call ${vetName} at ${contactNumber}?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Call',
           onPress: () => {
-            // TODO: Implement actual phone call functionality
-            Alert.alert('Calling', `Calling ${vetName}...`);
+            Linking.openURL(`tel:${contactNumber}`);
           },
         },
       ]
@@ -240,21 +301,15 @@ export default function VetScreen() {
     setShowVideoConference(true);
   };
 
-  const handleMessage = (vetName: string) => {
-    Alert.alert(
-      'Message Veterinarian',
-      `Would you like to message ${vetName}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Message',
-          onPress: () => {
-            // TODO: Implement messaging functionality
-            Alert.alert('Messaging', `Opening chat with ${vetName}...`);
-          },
-        },
-      ]
-    );
+  const handleMessage = (vet: VetDisplay) => {
+    router.push({
+      pathname: `/chat/${vet.id}`,
+      params: {
+        name: vet.name,
+        phone: vet.contactNumber || '',
+        location: vet.location,
+      },
+    });
   };
 
 
@@ -490,8 +545,29 @@ export default function VetScreen() {
           Click on map markers or contact directly
         </Text>
 
-        {nearbyVets.map((vet) => (
-          <View key={vet.id} style={styles.vetCard}>
+        {vetsLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#2563eb" />
+            <Text style={styles.loadingText}>Loading veterinarians...</Text>
+          </View>
+        ) : vetsError ? (
+          <View style={styles.errorContainer}>
+            <AlertCircle size={24} color="#ef4444" />
+            <Text style={styles.errorText}>{vetsError}</Text>
+            <TouchableOpacity
+              style={styles.retryButton}
+              onPress={fetchVets}
+            >
+              <Text style={styles.retryButtonText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : nearbyVets.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyText}>No veterinarians found</Text>
+          </View>
+        ) : (
+          nearbyVets.map((vet) => (
+            <View key={vet.id} style={styles.vetCard}>
             <View style={styles.vetCardHeader}>
               <View style={styles.vetAvatar}>
                 <Text style={styles.vetAvatarText}>{vet.name.charAt(0)}</Text>
@@ -525,7 +601,7 @@ export default function VetScreen() {
             <View style={styles.vetActions}>
               <TouchableOpacity
                 style={[styles.actionButton, styles.phoneButton]}
-                onPress={() => handlePhoneCall(vet.name)}
+                onPress={() => handlePhoneCall(vet.name, vet.contactNumber)}
               >
                 <Phone size={16} color="#ffffff" />
               </TouchableOpacity>
@@ -537,13 +613,14 @@ export default function VetScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.actionButton, styles.messageButton]}
-                onPress={() => handleMessage(vet.name)}
+                onPress={() => handleMessage(vet)}
               >
                 <Send size={16} color="#ffffff" />
               </TouchableOpacity>
             </View>
           </View>
-        ))}
+          ))
+        )}
       </View>
 
       {/* Emergency Services Section */}
@@ -985,5 +1062,54 @@ const styles = StyleSheet.create({
   emergencyItemNumber: {
     fontSize: 14,
     color: '#a16207',
+  },
+  loadingContainer: {
+    padding: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#6b7280',
+    fontWeight: '500',
+  },
+  errorContainer: {
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fef2f2',
+    borderRadius: 12,
+    marginHorizontal: 20,
+    marginVertical: 16,
+  },
+  errorText: {
+    marginTop: 12,
+    marginBottom: 16,
+    fontSize: 14,
+    color: '#dc2626',
+    textAlign: 'center',
+    fontWeight: '500',
+  },
+  retryButton: {
+    backgroundColor: '#2563eb',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  emptyContainer: {
+    padding: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#6b7280',
+    fontWeight: '500',
   },
 });

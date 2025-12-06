@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 
 //imports here
+const chatRoutes = require("./chatRoutes");
 const auditorRoutes = require("./auditorRoutes");
 const cleanerRoutes = require("./cleanerRoutes");
 const vetRoutes = require("./vetRoutes");
@@ -15,6 +16,7 @@ const schemeRoutes = require('./schemeRoutes');
 
 
 //code here
+router.use("/chat", chatRoutes);
 router.use("/auditor", auditorRoutes);
 router.use("/cleaner", cleanerRoutes);
 router.use("/vet", vetRoutes);
