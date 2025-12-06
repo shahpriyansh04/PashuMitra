@@ -223,6 +223,16 @@ export default function TabLayout() {
         }}
       />
       
+      {/* Chats - visible only for non-farmers */}
+      <Tabs.Screen
+        name="chats"
+        options={{
+          title: 'Chats',
+          tabBarIcon: ({ size, color }) => <MessageCircle size={size} color={color} />,
+          href: isNonFarmer ? undefined : null,
+        }}
+      />
+
       {/* Profile - visible only for non-farmers */}
       <Tabs.Screen
         name="profile"
