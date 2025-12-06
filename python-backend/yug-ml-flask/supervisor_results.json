@@ -1,0 +1,18 @@
+{
+  "timestamp": "2025-12-07T04:29:42.156034",
+  "total_queries": 1,
+  "results": [
+    {
+      "query": "What disease forewarning should I be aware of for Maharashtra in January?",
+      "timestamp": "2025-12-07T04:29:42.156034",
+      "agents_called": [
+        "call_news_agent"
+      ],
+      "disease_agent_called": false,
+      "weather_agent_called": false,
+      "news_agent_called": true,
+      "override_active": false,
+      "response": "### Disease Forecasts for Maharashtra in January\n\n#### Pigs Farm Forecasts\nThere are significant disease forecasts for pigs farms in Maharashtra this January, with many diseases posing a very high risk. Below are the key forecasts:\n\n1. **Foot and Mouth Disease**\n   - **District**: Ahmadnagar\n   - **Risk Level**: Very High Risk\n\n2. **African Swine Fever** (Multiple Districts)\n   - **Districts**: Akola, Bid, Buldana, Chandrapur, Gadchiroli, Gondiya, Hingoli, Latur, Nagpur, Nanded, Parbhani, Pune, Satara, Solapur, Thane, Yavatmal\n   - **Risk Level**: Very High Risk\n\n3. **Classical Swine Fever**\n   - **Districts**: Pune, Nashik, Solapur\n   - **Risk Level**: Very High Risk\n\n4. **Haemorrhagic Septicaemia**\n   - **Districts**: Pune, Ahmadnagar\n   - **Risk Level**: Very High Risk\n\n5. **Mycoplasmosis** (Multiple Districts)\n   - **Districts**: Akola, Bid, Buldana, Chandrapur, Dhule, Gadchiroli, Gondiya, Hingoli, Latur, Nagpur, Nanded, Parbhani, Pune, Satara, Solapur, Thane, Yavatmal\n   - **Risk Level**: Very High Risk\n\n6. **Lumpy Skin Diseases**\n   - **Districts**: Multiple districts including Dhule, Gadchiroli, Nagpur\n   - **Risk Level**: High Risk\n\n#### Poultry Farm Forecasts\nFor poultry farms, there are forecasts related to **Avian Influenza** across several districts:\n\n1. **Avian Influenza** (Multiple Districts)\n   - **Districts**: Akola, Amravati, Bhandara, Bid, Buldana, Chandrapur, Dhule, Gadchiroli, Gondiya, Hingoli, Jalgaon, Jalna, Kolhapur, Mumbai, Nagpur, Nanded, Osmanabad, Parbhani, Pune, Satara, Sindhudurg, Solapur, Thane, Washim, Yavatmal\n   - **Risk Level**: Very High Risk (in most), High Risk (in Kolhapur, Sindhudurg)\n\n### Summary\nFarmers in Maharashtra should take immediate precautions, especially related to pigs farms given the high prevalence of African Swine Fever and other diseases forecasted for January. Poultry farms also need to remain vigilant due to the threats posed by Avian Influenza.\n\nStay safe and ensure your livestock are monitored closely! If you have specific areas of concern or need further assistance, feel free to ask."
+    }
+  ]
+}
