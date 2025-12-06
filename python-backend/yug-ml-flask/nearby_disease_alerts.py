@@ -78,11 +78,9 @@ def calculate_distances_and_save(current_farmer, db_records):
         results.append(result)
         print(f"{record['pincode']}: {distance_rounded} km - {result['is_within_7km']}")
     
-    # Save intermediate file
-    with open("intermediate_distance_calc_for_each_input_mockdb.json", 'w', encoding='utf-8') as f:
-        json.dump(results, f, indent=4, ensure_ascii=False)
-    
-    print(f"\n✓ Saved intermediate results to: intermediate_distance_calc_for_each_input_mockdb.json")
+    # Don't save intermediate file - only save final filtered results
+    # with open("intermediate_distance_calc_for_each_input_mockdb.json", 'w', encoding='utf-8') as f:
+    #     json.dump(results, f, indent=4, ensure_ascii=False)
     
     return results
 

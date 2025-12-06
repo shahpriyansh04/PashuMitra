@@ -8,8 +8,8 @@
         "severity": "high",
         "lat": 18.999392,
         "long": 72.8565051,
-        "distance_calculated_haversine": 0.0,
-        "is_within_7km": "yes"
+        "distance_calculated_haversine": 1158.7,
+        "is_within_7km": "no"
     },
     {
         "user_id": "USER002",
@@ -20,8 +20,8 @@
         "severity": "critical",
         "lat": 18.9537173,
         "long": 72.8325804,
-        "distance_calculated_haversine": 5.67,
-        "is_within_7km": "yes"
+        "distance_calculated_haversine": 1164.35,
+        "is_within_7km": "no"
     },
     {
         "user_id": "USER003",
@@ -32,8 +32,8 @@
         "severity": "medium",
         "lat": 18.9555322,
         "long": 72.8329511,
-        "distance_calculated_haversine": 5.47,
-        "is_within_7km": "yes"
+        "distance_calculated_haversine": 1164.15,
+        "is_within_7km": "no"
     },
     {
         "user_id": "USER004",
@@ -44,8 +44,8 @@
         "severity": "high",
         "lat": 18.9613401,
         "long": 72.8252344,
-        "distance_calculated_haversine": 5.36,
-        "is_within_7km": "yes"
+        "distance_calculated_haversine": 1163.85,
+        "is_within_7km": "no"
     },
     {
         "user_id": "USER005",
@@ -56,7 +56,7 @@
         "severity": "high",
         "lat": 18.9140205,
         "long": 72.8181597,
-        "distance_calculated_haversine": 10.31,
+        "distance_calculated_haversine": 1169.01,
         "is_within_7km": "no"
     },
     {
@@ -68,7 +68,7 @@
         "severity": "critical",
         "lat": 18.5324932,
         "long": 73.8775785,
-        "distance_calculated_haversine": 119.38,
+        "distance_calculated_haversine": 1172.93,
         "is_within_7km": "no"
     },
     {
@@ -80,7 +80,7 @@
         "severity": "medium",
         "lat": 18.5117306,
         "long": 73.8595026,
-        "distance_calculated_haversine": 118.71,
+        "distance_calculated_haversine": 1175.68,
         "is_within_7km": "no"
     },
     {
@@ -90,9 +90,9 @@
         "problem_reported": "Lumpy skin disease spreading rapidly. 8 cattle infected.",
         "reported_date": "2025-11-30",
         "severity": "high",
-        "lat": 18.9529666,
-        "long": 72.7994439,
-        "distance_calculated_haversine": 7.92,
+        "lat": 18.9530673,
+        "long": 72.7995056,
+        "distance_calculated_haversine": 1165.71,
         "is_within_7km": "no"
     },
     {
@@ -104,8 +104,8 @@
         "severity": "high",
         "lat": 19.004183,
         "long": 72.9153464,
-        "distance_calculated_haversine": 6.21,
-        "is_within_7km": "yes"
+        "distance_calculated_haversine": 1155.94,
+        "is_within_7km": "no"
     },
     {
         "user_id": "USER010",
@@ -116,8 +116,8 @@
         "severity": "critical",
         "lat": 18.9450515,
         "long": 72.8572069,
-        "distance_calculated_haversine": 6.04,
-        "is_within_7km": "yes"
+        "distance_calculated_haversine": 1164.29,
+        "is_within_7km": "no"
     },
     {
         "user_id": "USER011",
@@ -128,7 +128,7 @@
         "severity": "high",
         "lat": 18.5559652,
         "long": 73.8419866,
-        "distance_calculated_haversine": 114.87,
+        "distance_calculated_haversine": 1171.48,
         "is_within_7km": "no"
     },
     {
@@ -140,8 +140,8 @@
         "severity": "critical",
         "lat": 18.959065,
         "long": 72.8376949,
-        "distance_calculated_haversine": 4.9,
-        "is_within_7km": "yes"
+        "distance_calculated_haversine": 1163.6,
+        "is_within_7km": "no"
     },
     {
         "user_id": "USER013",
@@ -152,7 +152,7 @@
         "severity": "critical",
         "lat": 19.0877811,
         "long": 73.1517706,
-        "distance_calculated_haversine": 32.55,
+        "distance_calculated_haversine": 1138.37,
         "is_within_7km": "no"
     },
     {
@@ -164,7 +164,7 @@
         "severity": "medium",
         "lat": 18.5163319,
         "long": 73.8359809,
-        "distance_calculated_haversine": 116.28,
+        "distance_calculated_haversine": 1175.89,
         "is_within_7km": "no"
     },
     {
@@ -176,7 +176,7 @@
         "severity": "low",
         "lat": 18.9942307,
         "long": 72.8444232,
-        "distance_calculated_haversine": 1.39,
-        "is_within_7km": "yes"
+        "distance_calculated_haversine": 1159.71,
+        "is_within_7km": "no"
     }
 ]
