@@ -10,7 +10,8 @@ import {
   Platform,
   Pressable,
   ActivityIndicator,
-  Alert
+  Alert,
+  Image // Added Image import
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stack } from 'expo-router';
@@ -28,7 +29,10 @@ import {
   X,
   RefreshCw,
   Volume2, 
-  Square
+  Square,
+  Cpu, // Added icon for processing
+  Database,
+  FileText
 } from 'lucide-react-native';
 import Animated, { 
   FadeInDown, 
@@ -43,12 +47,12 @@ import Animated, {
   useAnimatedScrollHandler
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import TimelineDemo from '@/components/timeline-demo'; // Ensure this path is correct for your project
+import TimelineDemo from '@/components/timeline-demo'; 
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 // --- Configuration ---
-const API_URL = 'https://72fec1871ab8.ngrok-free.app'; 
+const API_URL = 'https://57d899b05a8b.ngrok-free.app'; 
 
 // --- Color Palette ---
 const COLORS = {
@@ -108,9 +112,11 @@ export default function ARScreen() {
   const [isScanning, setIsScanning] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [scanResult, setScanResult] = useState<any>(null);
-  
-  // Speech State
   const [isSpeaking, setIsSpeaking] = useState(false);
+  
+  // New States for Image & Loading Steps
+  const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [processText, setProcessText] = useState("Initializing...");
 
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
@@ -144,6 +150,8 @@ export default function ARScreen() {
 
   // --- Animations ---
   const pulseScale = useSharedValue(1);
+  const scanLineY = useSharedValue(0); // Scanner Line Y Position
+
   useEffect(() => {
     pulseScale.value = withRepeat(
       withSequence(withTiming(1.1, { duration: 1500 }), withTiming(1, { duration: 1500 })),
@@ -158,46 +166,52 @@ export default function ARScreen() {
     backgroundColor: isHealthy ? COLORS.primary : COLORS.danger 
   }));
 
-  // --- Speech Logic ---
+  // Scanner Line Animation Style
+  const animatedScanLineStyle = useAnimatedStyle(() => {
+    return {
+      transform: [{ translateY: scanLineY.value }],
+      opacity: isProcessing ? 1 : 0, 
+    };
+  });
 
-  // 1. Play Audio Function
+  // Trigger Scanner Animation loop
+  useEffect(() => {
+    if (isProcessing) {
+      scanLineY.value = withRepeat(
+        withTiming(SCREEN_WIDTH * 0.75, { duration: 1500 }), 
+        -1, 
+        true 
+      );
+    } else {
+      scanLineY.value = 0; 
+    }
+  }, [isProcessing]);
+
+
+  // --- Speech Logic ---
   const playHindiAudio = async () => {
     if (!scanResult?.text) return;
-
     try {
-      // Stop any existing speech first
       await Speech.stop();
       setIsSpeaking(true);
-
       Speech.speak(scanResult.text, {
-        language: 'hi-IN', // Hindi Locale
+        language: 'hi-IN', 
         pitch: 1.0,
         rate: 0.9,
         onDone: () => setIsSpeaking(false),
         onStopped: () => setIsSpeaking(false),
-        onError: (e) => {
-          console.log("Speech Error", e);
-          setIsSpeaking(false);
-        }
+        onError: () => setIsSpeaking(false)
       });
-    } catch (error) {
-      console.log("Speech Init Error", error);
-      setIsSpeaking(false);
-    }
+    } catch (error) { setIsSpeaking(false); }
   };
 
-  // 2. Auto-Play Trigger
   useEffect(() => {
     if (scanResult) {
-      // Small delay to ensure modal animation starts first
-      const timer = setTimeout(() => {
-        playHindiAudio();
-      }, 500);
+      const timer = setTimeout(() => { playHindiAudio(); }, 500);
       return () => clearTimeout(timer);
     }
   }, [scanResult]);
 
-  // 3. Manual Toggle
   const handleManualSpeechToggle = async () => {
     if (isSpeaking) {
       await Speech.stop();
@@ -207,72 +221,86 @@ export default function ARScreen() {
     }
   };
 
-  // 4. Cleanup on unmount
   useEffect(() => {
-    return () => {
-      Speech.stop();
-    };
+    return () => { Speech.stop(); };
   }, []);
 
 
-  // --- Scan Logic ---
+  // --- Scan & Process Logic ---
 
   const handleStartScan = async () => {
     if (!permission?.granted) {
       const { granted } = await requestPermission();
-      if (!granted) {
-        Alert.alert("Permission Required", "Camera access is needed to scan animals.");
-        return;
-      }
+      if (!granted) return;
     }
     setIsScanning(true);
     setScanResult(null);
+    setCapturedImage(null);
   };
 
   const handleCapture = async () => {
     if (cameraRef.current) {
       try {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        setIsProcessing(true);
         
         const photo = await cameraRef.current.takePictureAsync({
           quality: 0.7,
           base64: false, 
         });
 
-        await analyzeImage(photo.uri);
+        // 1. Freeze UI immediately
+        setCapturedImage(photo.uri);
+        setIsProcessing(true);
+        
+        // 2. Start the analysis sequence
+        await analyzeImageSequence(photo.uri);
 
       } catch (error) {
         Alert.alert("Error", "Failed to capture image");
         setIsProcessing(false);
+        setCapturedImage(null);
       }
     }
   };
 
-  const analyzeImage = async (imageUri: string) => {
+  // --- THE SEQUENCED ANALYSIS FUNCTION ---
+  const analyzeImageSequence = async (imageUri: string) => {
     try {
+      // Step 1: Analyzing Image (1.5 seconds)
+      setProcessText("Analyzing Image...");
+      
+      // Start API call in background, but don't await it yet
       const formData = new FormData();
       // @ts-ignore
-      formData.append('file', {
-        uri: imageUri,
-        type: 'image/jpeg',
-        name: 'scan.jpg',
-      });
+      formData.append('file', { uri: imageUri, type: 'image/jpeg', name: 'scan.jpg' });
 
-      const response = await fetch(`${API_URL}/predict/pig`, {
+      const apiPromise = fetch(`${API_URL}/predict/pig`, {
         method: 'POST',
         body: formData,
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
 
+      // Force wait for Step 1
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
+      // Step 2: Extracting Properties (1.5 seconds)
+      setProcessText("Extracting Properties...");
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
+      // Step 3: Generating Speech (1.0 second)
+      setProcessText("Generating Speech...");
+      
+      // Now ensure API is actually done
+      const response = await apiPromise;
       const data = await response.json();
       
+      // Small buffer for the final text to be read
+      await new Promise(resolve => setTimeout(resolve, 1000));
+
+      // Done - Show Result
       setScanResult({
         label: data.pred_label || "Unknown",
         confidence: data.confidence ? Math.round(data.confidence * 100) : 0,
-        // Fallback to Hindi if API fails to provide text
         text: data.text || "आपका सूअर संक्रमित है। कृपया डॉक्टर से संपर्क करें।"
       });
 
@@ -288,7 +316,8 @@ export default function ARScreen() {
         text: "सॉरी, इंटरनेट कनेक्शन में समस्या है।"
       });
     } finally {
-      setIsProcessing(false);
+      setIsProcessing(false); 
+      // Note: We keep capturedImage true so background stays blurred
     }
   };
 
@@ -319,59 +348,93 @@ export default function ARScreen() {
     setIsSpeaking(false);
     setIsScanning(false);
     setScanResult(null);
+    setCapturedImage(null);
+    setIsProcessing(false);
   };
 
-  // --- Render Functions ---
+  // --- Render ---
 
   const renderCameraView = () => (
     <View style={styles.cameraContainer}>
       <StatusBar barStyle="light-content" backgroundColor="#000" />
-      <CameraView style={StyleSheet.absoluteFill} ref={cameraRef} facing="back">
+      
+      {/* 1. LAYER 1: Image or Live Camera */}
+      {capturedImage ? (
+        <Image 
+          source={{ uri: capturedImage }} 
+          style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]} 
+          blurRadius={20} // Heavy blur for background
+          resizeMode="cover"
+        />
+      ) : (
+        <CameraView style={StyleSheet.absoluteFill} ref={cameraRef} facing="back" />
+      )}
         
-        <View style={styles.cameraOverlay}>
+      <View style={styles.cameraOverlay}>
+        
+        {/* Top Bar */}
+        <View style={styles.cameraHeader}>
+          <TouchableOpacity onPress={closeCamera} style={styles.closeButton}>
+            <X color="#FFF" size={24} />
+          </TouchableOpacity>
+          <View style={styles.cameraTag}>
+            <Text style={styles.cameraTagText}>
+              {isProcessing ? 'AI PROCESSING' : 'AI DIAGNOSIS MODE'}
+            </Text>
+          </View>
+          <View style={{width: 40}} /> 
+        </View>
+
+        {/* Center Guide & Animation */}
+        <View style={styles.cameraCenter}>
+          <View style={styles.scanFrame}>
+            <View style={[styles.corner, styles.tl]} />
+            <View style={[styles.corner, styles.tr]} />
+            <View style={[styles.corner, styles.bl]} />
+            <View style={[styles.corner, styles.br]} />
+            
+            {/* SCANNER LINE ANIMATION */}
+            {isProcessing && (
+              <Animated.View style={[styles.scannerLine, animatedScanLineStyle]}>
+                 <LinearGradient
+                  colors={['rgba(37, 99, 235, 0)', 'rgba(37, 99, 235, 1)', 'rgba(37, 99, 235, 0)']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{ flex: 1 }}
+                />
+              </Animated.View>
+            )}
+
+            {/* PROCESSING STEPS TEXT INSIDE FRAME */}
+            {isProcessing && (
+              <View style={styles.processingCenter}>
+                <ActivityIndicator size="large" color={COLORS.primary} />
+              </View>
+            )}
+          </View>
           
-          {/* Top Bar */}
-          <View style={styles.cameraHeader}>
-            <TouchableOpacity onPress={closeCamera} style={styles.closeButton}>
-              <X color="#FFF" size={24} />
-            </TouchableOpacity>
-            <View style={styles.cameraTag}>
-              <Text style={styles.cameraTagText}>AI DIAGNOSIS MODE</Text>
-            </View>
-            <View style={{width: 40}} /> 
+          {/* DYNAMIC PROCESSING TEXT */}
+          <View style={{height: 40, marginTop: 24, alignItems: 'center'}}>
+             {isProcessing ? (
+                <Animated.Text entering={FadeInDown.springify()} key={processText} style={styles.dynamicProcessText}>
+                  {processText}
+                </Animated.Text>
+             ) : (
+                <Text style={styles.instructionText}>Align animal within the frame</Text>
+             )}
           </View>
+        </View>
 
-          {/* Center Guide */}
-          <View style={styles.cameraCenter}>
-            <View style={styles.scanFrame}>
-              <View style={[styles.corner, styles.tl]} />
-              <View style={[styles.corner, styles.tr]} />
-              <View style={[styles.corner, styles.bl]} />
-              <View style={[styles.corner, styles.br]} />
-              
-              {isProcessing && (
-                <View style={styles.processingContainer}>
-                  <ActivityIndicator size="large" color={COLORS.primary} />
-                  <Text style={styles.processingText}>Analyzing...</Text>
-                </View>
-              )}
-            </View>
-            <Text style={styles.instructionText}>Align animal within the frame</Text>
-          </View>
-
-          {/* Bottom Controls */}
-          <View style={styles.cameraFooter}>
-            <TouchableOpacity 
-              onPress={handleCapture} 
-              disabled={isProcessing}
-              style={styles.captureBtnOuter}
-            >
+        {/* Bottom Controls */}
+        <View style={styles.cameraFooter}>
+          {!isProcessing && !scanResult && (
+            <TouchableOpacity onPress={handleCapture} style={styles.captureBtnOuter}>
               <View style={styles.captureBtnInner} />
             </TouchableOpacity>
-          </View>
-
+          )}
         </View>
-      </CameraView>
+
+      </View>
 
       {/* Result Bottom Sheet */}
       {scanResult && (
@@ -399,7 +462,6 @@ export default function ARScreen() {
 
             <View style={styles.divider} />
 
-            {/* --- Speaker Controls --- */}
             <View style={styles.resultTitleRow}>
               <Text style={styles.resultTextTitle}>Analysis Report:</Text>
               <TouchableOpacity 
@@ -429,6 +491,7 @@ export default function ARScreen() {
                   Speech.stop();
                   setIsSpeaking(false);
                   setScanResult(null);
+                  setCapturedImage(null);
                 }} 
                 style={styles.retryBtn}
               >
@@ -461,7 +524,6 @@ export default function ARScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
       
-      {/* Header */}
       <View style={styles.header}>
         <View>
           <Text style={styles.dateText}>{farmData.date}</Text>
@@ -479,7 +541,6 @@ export default function ARScreen() {
         onScroll={scrollHandler}
       >
         
-        {/* Main Status Card */}
         <BouncyCard delay={100} style={styles.heroContainer}>
           <View style={[styles.heroCardInner, !isHealthy && { borderColor: COLORS.dangerLight, borderWidth: 1 }]}>
             <View style={styles.heroHeader}>
@@ -526,11 +587,9 @@ export default function ARScreen() {
           </View>
         </BouncyCard>
 
-        {/* Action Grid */}
         <View style={styles.gridContainer}>
           <View style={styles.gridRow}>
             
-            {/* Left: Scan Button - TRIGGERS CAMERA */}
             <Animated.View entering={FadeInUp.delay(200).springify()} style={styles.scanContainer}>
               <TouchableOpacity 
                 activeOpacity={0.9} 
@@ -551,7 +610,6 @@ export default function ARScreen() {
               </TouchableOpacity>
             </Animated.View>
 
-            {/* Right: Alerts */}
             <View style={styles.sideStats}>
               <BouncyCard delay={300} style={{ flex: 1 }}>
                 <View style={[styles.alertCard, !isHealthy && { backgroundColor: '#FEF2F2' }]}>
@@ -577,7 +635,6 @@ export default function ARScreen() {
           </View>
         </View>
 
-        {/* Schedule */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Today's Schedule</Text>
           <TouchableOpacity>
@@ -637,8 +694,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.textMain,
   },
-  
-  // --- Cards & Shadows ---
   cardShadow: {
     backgroundColor: COLORS.surface,
     borderRadius: 24,
@@ -651,8 +706,6 @@ const styles = StyleSheet.create({
     borderColor: '#F1F5F9',
     flex: 1,
   },
-  
-  // --- Hero Section ---
   heroContainer: {
     marginHorizontal: 24,
     marginBottom: 24,
@@ -740,8 +793,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.border,
     marginHorizontal: 16,
   },
-
-  // --- Grid & Buttons ---
   gridContainer: {
     paddingHorizontal: 24,
     marginBottom: 32,
@@ -785,8 +836,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 4,
   },
-  
-  // --- Alerts ---
   sideStats: {
     flex: 1,
   },
@@ -818,8 +867,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.textSub,
   },
-
-  // --- Schedule ---
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -837,8 +884,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.primary,
   },
-
-  // --- Camera UI ---
   cameraContainer: {
     flex: 1,
     backgroundColor: '#000',
@@ -888,6 +933,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden', // Ensures scanner line stays inside
   },
   corner: {
     position: 'absolute',
@@ -901,20 +947,34 @@ const styles = StyleSheet.create({
   bl: { bottom: -2, left: -2, borderRightWidth: 0, borderTopWidth: 0, borderBottomLeftRadius: 30 },
   br: { bottom: -2, right: -2, borderLeftWidth: 0, borderTopWidth: 0, borderBottomRightRadius: 30 },
   
-  processingContainer: {
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    padding: 20,
-    borderRadius: 20,
+  processingCenter: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 10,
   },
-  processingText: {
+  dynamicProcessText: {
     color: COLORS.primary,
+    fontSize: 18,
     fontWeight: '700',
+    letterSpacing: 0.5,
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
+  },
+  scannerLine: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 4, 
+    zIndex: 10,
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 10,
+    elevation: 5,
   },
   instructionText: {
     color: '#FFF',
-    marginTop: 24,
     fontSize: 14,
     fontWeight: '500',
     opacity: 0.8,
@@ -939,8 +999,6 @@ const styles = StyleSheet.create({
     borderRadius: 34,
     backgroundColor: '#FFF',
   },
-
-  // --- Result Overlay ---
   resultOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.5)',
@@ -973,8 +1031,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
     borderRadius: 50,
   },
-  
-  // --- Speaker Button Styles ---
   resultTitleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1003,8 +1059,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.textSub,
   },
-  // -----------------------------
-  
   resultTextTitle: {
     fontSize: 16,
     fontWeight: '700',
