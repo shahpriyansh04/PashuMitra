@@ -1,5 +1,6 @@
 const JsonResponse = require('../helper/JsonResponse');
 const ActivityLog = require('../models/ActivityLog');
+const DailyChecklist = require('../models/DailyChecklist');
 const Messages = require('../constants/Message');
 const mongoose = require('mongoose');
 const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData } = require('../helper/geminiHelper');
@@ -11,6 +12,95 @@ function getCurrentTimeString() {
   const minutes = String(now.getMinutes()).padStart(2, '0');
   const seconds = String(now.getSeconds()).padStart(2, '0');
   return `${hours}:${minutes}:${seconds}`;
+}
+
+/**
+ * Get today's date in YYYY-MM-DD format (server timezone)
+ */
+function getTodayDateString() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Update daily checklist when an activity is logged
+ * Only updates if activity is one of the 5 required types
+ */
+async function updateDailyChecklist(farmer_id, activity_type, activity_id, animal_type) {
+  const REQUIRED_ACTIVITIES = {
+    poultry: ['mortality', 'morbidity', 'footbath_disinfection', 'feed_check', 'egg_production'],
+    pig: ['mortality', 'morbidity', 'footbath_disinfection', 'feed_check']
+  };
+
+  // Check if this activity type is required for daily checklist
+  const requiredForType = REQUIRED_ACTIVITIES[animal_type] || REQUIRED_ACTIVITIES.poultry;
+  
+  if (!requiredForType.includes(activity_type)) {
+    return null; // Not a required activity
+  }
+
+  try {
+    const today = getTodayDateString();
+    const totalRequired = requiredForType.length;
+
+    // Find or create daily checklist for today
+    let checklist = await DailyChecklist.findOne({
+      farmer_id,
+      date: today
+    });
+
+    if (!checklist) {
+      checklist = await DailyChecklist.create({
+        farmer_id,
+        date: today,
+        animal_type,
+        total_required: totalRequired
+      });
+    }
+
+    // Mark activity as completed if not already done
+    if (!checklist.activities[activity_type].completed) {
+      checklist.activities[activity_type].completed = true;
+      checklist.activities[activity_type].activity_id = activity_id;
+      checklist.activities[activity_type].completed_at = new Date();
+
+      // Recalculate completion stats
+      let completedCount = 0;
+      requiredForType.forEach(type => {
+        if (checklist.activities[type].completed) {
+          completedCount++;
+        }
+      });
+
+      checklist.total_completed = completedCount;
+      checklist.completion_percentage = Math.round((completedCount / totalRequired) * 100);
+      checklist.checklist_completed = completedCount === totalRequired;
+
+      if (checklist.checklist_completed) {
+        checklist.completed_at = new Date();
+      }
+
+      checklist.updated_at = new Date();
+      await checklist.save();
+    }
+
+    return {
+      date: today,
+      animal_type,
+      total_required: totalRequired,
+      total_completed: checklist.total_completed,
+      completion_percentage: checklist.completion_percentage,
+      checklist_completed: checklist.checklist_completed,
+      pending_activities: requiredForType.filter(type => !checklist.activities[type].completed),
+      completed_activities: requiredForType.filter(type => checklist.activities[type].completed)
+    };
+  } catch (error) {
+    console.error('Error updating daily checklist:', error);
+    return null;
+  }
 }
 
 /**
@@ -199,7 +289,22 @@ exports.createLog = async function (req, res) {
     };
 
     const created = await ActivityLog.create(doc);
-    new JsonResponse(req, res).jsonSuccess(created, 'Activity logged');
+
+    // Get farmer's animal type for daily checklist
+    const FarmerModel = mongoose.model('Farmer');
+    const farmer = await FarmerModel.findById(req.apiUser._id).select('species').exec();
+    const animal_type = farmer?.species?.species_type || 'poultry';
+
+    // Update daily checklist
+    const dailyChecklistStatus = await updateDailyChecklist(req.apiUser._id, activity_type, created._id, animal_type);
+
+    // Build response with daily checklist info
+    const response = {
+      activity: created,
+      daily_checklist: dailyChecklistStatus
+    };
+
+    new JsonResponse(req, res).jsonSuccess(response, 'Activity logged');
   } catch (error) {
     // AI or DB error
     res.locals.data = { isValid: false };
@@ -772,6 +877,273 @@ exports.createLogBulk = async function (req, res) {
     };
 
     new JsonResponse(req, res).jsonSuccess(response, 'Bulk activity creation completed');
+  } catch (error) {
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Get today's daily checklist for authenticated farmer
+ */
+exports.getTodayChecklist = async function (req, res) {
+  try {
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'authentication required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const today = getTodayDateString();
+
+    const checklist = await DailyChecklist.findOne({
+      farmer_id: req.apiUser._id,
+      date: today
+    }).populate('activities.mortality.activity_id activities.morbidity.activity_id activities.footbath_disinfection.activity_id activities.feed_check.activity_id activities.egg_production.activity_id', 'activity_type description').exec();
+
+    if (!checklist) {
+      // Return template for today if not yet created
+      const FarmerModel = mongoose.model('Farmer');
+      const farmer = await FarmerModel.findById(req.apiUser._id).select('species').exec();
+      const animal_type = farmer?.species?.species_type || 'poultry';
+
+      const template = {
+        date: today,
+        animal_type,
+        total_required: animal_type === 'pig' ? 4 : 5,
+        total_completed: 0,
+        completion_percentage: 0,
+        checklist_completed: false,
+        pending_activities: animal_type === 'pig' 
+          ? ['mortality', 'morbidity', 'footbath_disinfection', 'feed_check']
+          : ['mortality', 'morbidity', 'footbath_disinfection', 'feed_check', 'egg_production'],
+        completed_activities: [],
+        message: 'No activities logged yet today'
+      };
+
+      return new JsonResponse(req, res).jsonSuccess(template, 'Today\'s checklist template');
+    }
+
+    const response = {
+      date: checklist.date,
+      animal_type: checklist.animal_type,
+      total_required: checklist.total_required,
+      total_completed: checklist.total_completed,
+      completion_percentage: checklist.completion_percentage,
+      checklist_completed: checklist.checklist_completed,
+      completed_at: checklist.completed_at,
+      activities: checklist.activities,
+      pending_activities: Object.keys(checklist.activities).filter(
+        type => !checklist.activities[type].completed
+      ),
+      completed_activities: Object.keys(checklist.activities).filter(
+        type => checklist.activities[type].completed
+      )
+    };
+
+    new JsonResponse(req, res).jsonSuccess(response, 'Today\'s daily checklist');
+  } catch (error) {
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Get daily checklist for a specific date
+ */
+exports.getChecklistByDate = async function (req, res) {
+  try {
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'authentication required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const { date } = req.params;
+
+    // Validate date format YYYY-MM-DD
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Invalid date format. Use YYYY-MM-DD';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const checklist = await DailyChecklist.findOne({
+      farmer_id: req.apiUser._id,
+      date
+    }).populate('activities.mortality.activity_id activities.morbidity.activity_id activities.footbath_disinfection.activity_id activities.feed_check.activity_id activities.egg_production.activity_id', 'activity_type description').exec();
+
+    if (!checklist) {
+      res.locals.data = { isValid: false };
+      res.locals.message = `No checklist found for date ${date}`;
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const response = {
+      date: checklist.date,
+      animal_type: checklist.animal_type,
+      total_required: checklist.total_required,
+      total_completed: checklist.total_completed,
+      completion_percentage: checklist.completion_percentage,
+      checklist_completed: checklist.checklist_completed,
+      completed_at: checklist.completed_at,
+      activities: checklist.activities,
+      pending_activities: Object.keys(checklist.activities).filter(
+        type => !checklist.activities[type].completed
+      ),
+      completed_activities: Object.keys(checklist.activities).filter(
+        type => checklist.activities[type].completed
+      )
+    };
+
+    new JsonResponse(req, res).jsonSuccess(response, `Checklist for ${date}`);
+  } catch (error) {
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Get monthly checklist summary - shows completion stats for entire month
+ */
+exports.getMonthlyChecklistSummary = async function (req, res) {
+  try {
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'authentication required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const { year, month } = req.params;
+
+    // Validate inputs
+    if (!/^\d{4}$/.test(year) || !/^\d{1,2}$/.test(month)) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Invalid format. Use year=YYYY and month=MM';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const monthStr = String(month).padStart(2, '0');
+    const datePrefix = `${year}-${monthStr}`;
+
+    // Get all checklists for the month
+    const checklists = await DailyChecklist.find({
+      farmer_id: req.apiUser._id,
+      date: { $regex: `^${datePrefix}` }
+    }).sort({ date: 1 }).exec();
+
+    if (checklists.length === 0) {
+      res.locals.data = { isValid: false };
+      res.locals.message = `No checklists found for ${year}-${monthStr}`;
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Calculate statistics
+    const totalDays = checklists.length;
+    const completedDays = checklists.filter(c => c.checklist_completed).length;
+    const averageCompletion = Math.round(
+      checklists.reduce((sum, c) => sum + c.completion_percentage, 0) / totalDays
+    );
+
+    // Activity-wise completion count
+    const activityCompletion = {};
+    checklists.forEach(c => {
+      Object.keys(c.activities).forEach(activity => {
+        if (!activityCompletion[activity]) {
+          activityCompletion[activity] = { completed: 0, total: 0 };
+        }
+        activityCompletion[activity].total++;
+        if (c.activities[activity].completed) {
+          activityCompletion[activity].completed++;
+        }
+      });
+    });
+
+    const activityCompletionStats = Object.entries(activityCompletion).map(([activity, stats]) => ({
+      activity,
+      completed: stats.completed,
+      total: stats.total,
+      percentage: Math.round((stats.completed / stats.total) * 100)
+    }));
+
+    const response = {
+      period: `${year}-${monthStr}`,
+      total_days: totalDays,
+      completed_days: completedDays,
+      incomplete_days: totalDays - completedDays,
+      average_completion_percentage: averageCompletion,
+      compliance_rate: Math.round((completedDays / totalDays) * 100),
+      activity_completion_stats: activityCompletionStats,
+      daily_breakdown: checklists.map(c => ({
+        date: c.date,
+        completion_percentage: c.completion_percentage,
+        checklist_completed: c.checklist_completed
+      }))
+    };
+
+    new JsonResponse(req, res).jsonSuccess(response, `Monthly summary for ${year}-${monthStr}`);
+  } catch (error) {
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Get activities by type for a farmer identified by phone number
+ * Requires authentication
+ */
+exports.getActivitiesByTypeAndPhone = async function (req, res) {
+  try {
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Authentication required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const { phone, activity_type } = req.params;
+
+    // Validate inputs
+    if (!phone) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Phone number is required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    if (!activity_type) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Activity type is required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Find farmer by phone
+    const Farmer = require('../models/Farmer');
+    const farmer = await Farmer.findByPhone(phone);
+
+    if (!farmer) {
+      res.locals.data = { isValid: false };
+      res.locals.message = `No farmer found with phone number ${phone}`;
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Fetch activities for this farmer with the specified activity_type
+    const activities = await ActivityLog.find({
+      farmer_id: farmer._id,
+      activity_type: activity_type
+    }).sort({ entryDate: -1 }).exec();
+
+    const response = {
+      farmer_id: farmer._id,
+      phone: phone,
+      activity_type: activity_type,
+      total_activities: activities.length,
+      activities: activities
+    };
+
+    new JsonResponse(req, res).jsonSuccess(response, `${activities.length} ${activity_type} activities found`);
   } catch (error) {
     res.locals.data = { isValid: false };
     res.locals.message = error.message || error;

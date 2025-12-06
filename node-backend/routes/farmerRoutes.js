@@ -16,6 +16,9 @@ router.post('/login', upload.none(), new TryCatch(farmerController.apiLogin).try
 // Get farmer id by phone (public) - accepts JSON or form-data
 router.post('/get-id-by-phone', upload.none(), new TryCatch(farmerController.getIdByPhone).tryCatchGlobe());
 
+// Get farmer details by phone (public - no auth required)
+router.get('/get-by-phone/:phone', new TryCatch(farmerController.getFarmerByPhone).tryCatchGlobe());
+
 // Onboarding - upload aadhar
 router.post('/onboard/upload-aadhar', upload.single('aadhar'), new TryCatch(farmerController.uploadAadhar).tryCatchGlobe());
 
