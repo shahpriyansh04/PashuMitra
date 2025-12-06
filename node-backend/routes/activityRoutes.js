@@ -49,6 +49,15 @@ router.post('/create-bulk', (req, res, next) => {
   upload.any()(req, res, next);
 }, AuthHelper.verifyToken, new TryCatch(activityController.createLogBulk).tryCatchGlobe());
 
+// Get today's daily checklist (protected)
+router.get('/daily-checklist/today', AuthHelper.verifyToken, new TryCatch(activityController.getTodayChecklist).tryCatchGlobe());
+
+// Get daily checklist for specific date (protected)
+router.get('/daily-checklist/:date', AuthHelper.verifyToken, new TryCatch(activityController.getChecklistByDate).tryCatchGlobe());
+
+// Get monthly checklist summary (protected)
+router.get('/daily-checklist-summary/:year/:month', AuthHelper.verifyToken, new TryCatch(activityController.getMonthlyChecklistSummary).tryCatchGlobe());
+
 // Get expert system report (protected)
 router.post('/expert-system', (req, res, next) => {
   // If Content-Type is application/json, skip multer
