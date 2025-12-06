@@ -86,7 +86,7 @@ const AIVet = () => {
           confidence: 0.55,
         },
         language: 'en',
-        voiceChatTransport: VoiceChatTransport.LIVEKIT, // Use LIVEKIT for video support
+        // voiceChatTransport: VoiceChatTransport.LIVEKIT, // Use LIVEKIT for video support - COMMENTED OUT to stop /api/live/ws calls
         activityIdleTimeout: 300, // 5 minutes
       });
 
