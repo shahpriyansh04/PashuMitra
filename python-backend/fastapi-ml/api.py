@@ -106,7 +106,7 @@ chicken_model = try_load_model(CHICKEN_WEIGHTS, chicken_class_names,"chicken")
 def preprocess_image_bytes(data: bytes):
     img = Image.open(io.BytesIO(data)).convert("RGB")
     img = img.resize(IMG_SIZE)
-    arr = np.array(img, dtype=np.float32)
+    arr = np.array(img, dtype=np.float32)  # Keep as 0-255
     batch = np.expand_dims(arr, axis=0)
     batch = tf.keras.applications.efficientnet.preprocess_input(batch)
     return batch
@@ -120,6 +120,7 @@ def _preprocess_upload_file(file_bytes: bytes, target_size=(224,224)):
 
 def predict_from_model(model, class_names, batch):
     preds = model.predict(batch)
+    print(preds)
     scores = preds[0]
     idx = int(np.argmax(scores))
     return {"pred_label": class_names[idx], "confidence": float(scores[idx])}
