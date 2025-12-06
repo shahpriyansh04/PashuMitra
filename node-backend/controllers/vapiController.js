@@ -1,7 +1,7 @@
 const JsonResponse = require('../helper/JsonResponse');
 const Messages = require('../constants/Message');
 const { makeTherapyCall } = require('../helper/vapiService');
-const { scoreActivity, extractEntryExitTimes } = require('../helper/geminiHelper');
+const { scoreActivity, extractEntryExitTimes, normalizeActivityData } = require('../helper/geminiHelper');
 const ActivityLog = require('../models/ActivityLog');
 const mongoose = require('mongoose');
 const axios = require('axios');
@@ -134,8 +134,8 @@ exports.createLogRealtime = async function (req, res) {
       farmerIdCast = new mongoose.Types.ObjectId(farmer_id);
     }
 
-    // Call AI scorer
-    const aiResult = await scoreActivity(activity_type, value);
+    // Call unified normalizeActivityData for structured activity data
+    const normalized = await normalizeActivityData(activity_type, value);
 
     // Extract entry/exit dates and times from the value text using AI
     const extractedTimes = await extractEntryExitTimes(value);
@@ -157,10 +157,11 @@ exports.createLogRealtime = async function (req, res) {
       farmer_id: farmerIdCast,
       activity_type,
       value,
-      impact_score: aiResult.impact_score,
-      weight: aiResult.weight,
-      description: aiResult.description,
-      confidence: aiResult.confidence,
+      activity_json: normalized.activity_json,
+      description: normalized.description,
+      impact_score: normalized.impact_score,
+      weight: normalized.weight,
+      confidence: normalized.confidence,
       entryDate,
       entryTime,
       exitDate,

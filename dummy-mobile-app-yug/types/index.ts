@@ -160,3 +160,76 @@ export interface QuizQuestion {
   options: string[];
   correctAnswer: number;
 }
+
+export interface BiosecurityFlashCard {
+  id: string;
+  question: string;
+  answer: string;
+  image?: string;
+  type?: 'question' | 'image-question';
+}
+
+export interface AudioCapsule {
+  id: string;
+  title: string;
+  titleHindi: string;
+  content: string;
+  contentHindi: string;
+  duration: number;
+  audioUrl: string;
+}
+
+export interface CaseStudy {
+  id: string;
+  title: string;
+  category: 'Success' | 'Learning' | 'Best Practice';
+  farmType: 'Poultry' | 'Pig' | 'Both';
+  summary: string;
+  fullDescription: string;
+  impact: string;
+  tags: string[];
+  imageUrl?: string;
+  author: string;
+  date: string;
+}
+
+export interface Article {
+  id: string;
+  title: string;
+  category: 'Biosecurity' | 'Health' | 'Nutrition' | 'Management' | 'Technology';
+  summary: string;
+  content: string;
+  readTime: number;
+  source?: string;
+  tags: string[];
+  imageUrl?: string;
+  articleUrl?: string;
+  date: string;
+}
+
+export interface VideoPlaylist {
+  id: string;
+  title: string;
+  description: string;
+  category: 'Biosecurity' | 'Poultry' | 'Pig' | 'General';
+  language: 'English' | 'Hindi';
+  thumbnailEmoji: string;
+  videoCount: number;
+  playlistUrl: string;
+  duration: string;
+}
+
+export interface Reel {
+  id: string;
+  title: string;
+  description: string;
+  category: 'Biosecurity' | 'Health' | 'Nutrition' | 'Management' | 'Tips';
+  duration: number;
+  likes: number;
+  views: number;
+  videoUrl: string;
+  thumbnailEmoji: string;
+  creator?: string;
+  date: string;
+}
+

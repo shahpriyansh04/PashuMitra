@@ -324,4 +324,232 @@ ${text}`;
   }
 }
 
-module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData };
+/**
+ * Normalize activity data to structured format based on activity_type.
+ * Extracts all relevant fields and structures them according to predefined schema.
+ * Returns: { activity_json, description, impact_score, weight, confidence }
+ */
+async function normalizeActivityData(activity_type, value) {
+  try {
+    // Define structured schema for each activity type
+    const schemas = {
+      cleaning: `{
+        "area": "enum: farm1, shed1, water tank, water pipe",
+        "date": "YYYY-MM-DD",
+        "time": "HH:MM:SS"
+      }`,
+      
+      feed_check: `{
+        "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
+        "feed_given_percent": "number 0-100",
+        "feed_consumed_percent": "number 0-100",
+        "date": "YYYY-MM-DD",
+        "time": "HH:MM:SS"
+      }`,
+      
+      visitor_entry: `{
+        "visitor_name": "string",
+        "purpose": "enum: vet_check | delivery | consultation | farm_worker | maintenance | inspection",
+        "vehicle_disinfected": "enum: yes | no",
+        "ppe_used": "enum: yes | no",
+        "footbath_used": "enum: yes | no",
+        "vehicle_number": "optional string",
+        "entry_date": "YYYY-MM-DD",
+        "entry_time": "HH:MM:SS",
+        "exit_date": "YYYY-MM-DD",
+        "exit_time": "HH:MM:SS"
+      }`,
+      
+      footbath_change: `{
+        "location": "enum: main_gate | shed_entry_1 | shed_entry_2",
+        "disinfectant_used": "enum: Virkon | Bleaching_Powder | Iodine | Other",
+        "status": "enum: changed | refilled | checked_only",
+        "date": "YYYY-MM-DD",
+        "time": "HH:MM:SS"
+      }`,
+      
+      waste_disposal: `{
+        "waste_type": "enum: litter | manure | carcass | plastic | feed_waste",
+        "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
+        "disposal_method": "enum: compost_pit | deep_burial | incineration | vendor_pickup",
+        "date": "YYYY-MM-DD",
+        "time": "HH:MM:SS"
+      }`,
+      
+      vaccination: `{
+        "vaccination_name": "enum: ND | IB | FMD | Swine_Fever | ET | Coccidiosis | Other",
+        "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
+        "age_group": "enum: young | grower | adult",
+        "date": "YYYY-MM-DD",
+        "time": "HH:MM:SS"
+      }`,
+      
+      disease_report: `{
+        "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
+        "morbidity": "string - symptoms description",
+        "mortality_count": "number",
+        "mortality_status": "enum: sudden | gradual",
+        "date": "YYYY-MM-DD",
+        "time": "HH:MM:SS"
+      }`,
+      
+      general_note: `{
+        "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
+        "note": "string - free text",
+        "date": "YYYY-MM-DD",
+        "time": "HH:MM:SS"
+      }`
+    };
+
+    const schema = schemas[activity_type] || schemas.general_note;
+
+    // Build activity-specific guidelines
+    let specificGuidelines = `- Extract dates in YYYY-MM-DD format
+- Extract times in HH:MM:SS format
+- For enums, use ONLY the exact values provided
+- For free text fields, extract relevant information from user input
+- For numeric fields, extract numbers or use null if not provided
+- impact_score: Consider biosecurity, disease risk, and farm management impact
+- weight: Consider importance for daily farm operations
+- confidence: Rate how well you understood the user's input (0.5-1.0 range)`;
+
+    // Special handling for feed_check
+    if (activity_type === 'feed_check') {
+      specificGuidelines += `
+- For feed_given_percent and feed_consumed_percent: MUST extract or calculate percentages (0-100)
+- If user provides weight in kg (e.g., "2kg"), estimate the percentage:
+  * Standard poultry shed capacity: ~3-5kg per day (assume 5kg max)
+  * If "2kg given", calculate as (2/5)*100 = 40%
+  * If user says "full", use 100%; "half", use 50%; "quarter", use 25%
+  * If user says "2/3rd consumed", convert to percentage (2/3 = 67%)
+  * IMPORTANT: Never use null for these fields - always estimate if needed`;
+    }
+
+    const prompt = `You are an expert farm activity analyzer. Parse the following farm activity and extract structured data.
+
+Activity Type: ${activity_type}
+User Input: "${value}"
+
+Extract all relevant information and structure it according to this schema:
+${schema}
+
+Return ONLY a JSON object with NO markdown, NO code blocks, NO explanations:
+{
+  "activity_json": {
+    // Structured data matching the schema above
+    // Use null for fields you cannot determine from the input (EXCEPT for feed percentages - see guidelines)
+    // For enum fields, use exact values from the schema
+  },
+  "description": "Brief 1-2 sentence professional description of the activity",
+  "impact_score": number between 0-5 (0=no impact, 5=critical impact on farm),
+  "weight": number between 1-3 (1=routine, 2=important, 3=critical),
+  "confidence": number between 0-1 (confidence in extracted data accuracy)
+}
+
+Guidelines:
+${specificGuidelines}`;
+
+    const result = await models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: [{ parts: [{ text: prompt }] }]
+    });
+
+    const responseText = (result.text || result.output_text || '').trim();
+    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+
+    if (!jsonMatch) {
+      // Fallback: return minimal structure
+      return {
+        activity_json: getDefaultSchema(activity_type),
+        description: value,
+        impact_score: 2,
+        weight: 1,
+        confidence: 0.3
+      };
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]);
+    
+    // Post-process activity_json to fill null dates/times with current date/time
+    const activity_json = parsed.activity_json || getDefaultSchema(activity_type);
+    const now = new Date();
+    const defaultDate = now.toISOString().split('T')[0]; // YYYY-MM-DD
+    const defaultTime = String(now.getHours()).padStart(2, '0') + ':' + 
+                        String(now.getMinutes()).padStart(2, '0') + ':' + 
+                        String(now.getSeconds()).padStart(2, '0'); // HH:MM:SS
+
+    // Fill null date/time fields with defaults
+    if ('date' in activity_json && activity_json.date === null) {
+      activity_json.date = defaultDate;
+    }
+    if ('time' in activity_json && activity_json.time === null) {
+      activity_json.time = defaultTime;
+    }
+    
+    // Special handling for visitor_entry which has entry_date/entry_time and exit_date/exit_time
+    if ('entry_date' in activity_json && activity_json.entry_date === null) {
+      activity_json.entry_date = defaultDate;
+    }
+    if ('entry_time' in activity_json && activity_json.entry_time === null) {
+      activity_json.entry_time = defaultTime;
+    }
+    if ('exit_date' in activity_json && activity_json.exit_date === null) {
+      activity_json.exit_date = defaultDate;
+    }
+    if ('exit_time' in activity_json && activity_json.exit_time === null) {
+      activity_json.exit_time = defaultTime;
+    }
+
+    return {
+      activity_json,
+      description: parsed.description || value,
+      impact_score: Math.max(0, Math.min(5, parsed.impact_score || 2)),
+      weight: Math.max(1, Math.min(3, parsed.weight || 1)),
+      confidence: Math.max(0, Math.min(1, parsed.confidence || 0.5))
+    };
+  } catch (error) {
+    console.error('Activity normalization error:', error.message);
+    // Return minimal structure on error with default date/time
+    const defaultSchema = getDefaultSchema(activity_type);
+    const now = new Date();
+    const defaultDate = now.toISOString().split('T')[0];
+    const defaultTime = String(now.getHours()).padStart(2, '0') + ':' + 
+                        String(now.getMinutes()).padStart(2, '0') + ':' + 
+                        String(now.getSeconds()).padStart(2, '0');
+    
+    // Fill date/time with defaults
+    if ('date' in defaultSchema) defaultSchema.date = defaultDate;
+    if ('time' in defaultSchema) defaultSchema.time = defaultTime;
+    if ('entry_date' in defaultSchema) defaultSchema.entry_date = defaultDate;
+    if ('entry_time' in defaultSchema) defaultSchema.entry_time = defaultTime;
+    if ('exit_date' in defaultSchema) defaultSchema.exit_date = defaultDate;
+    if ('exit_time' in defaultSchema) defaultSchema.exit_time = defaultTime;
+    
+    return {
+      activity_json: defaultSchema,
+      description: value,
+      impact_score: 2,
+      weight: 1,
+      confidence: 0.3
+    };
+  }
+}
+
+/**
+ * Get default schema template for an activity type
+ */
+function getDefaultSchema(activity_type) {
+  const defaults = {
+    cleaning: { area: null, date: null, time: null },
+    feed_check: { location: null, feed_given_percent: 0, feed_consumed_percent: 0, date: null, time: null },
+    visitor_entry: { visitor_name: null, purpose: null, vehicle_disinfected: null, ppe_used: null, footbath_used: null, vehicle_number: null, entry_date: null, entry_time: null, exit_date: null, exit_time: null },
+    footbath_change: { location: null, disinfectant_used: null, status: null, date: null, time: null },
+    waste_disposal: { waste_type: null, location: null, disposal_method: null, date: null, time: null },
+    vaccination: { vaccination_name: null, location: null, age_group: null, date: null, time: null },
+    disease_report: { location: null, morbidity: null, mortality_count: 0, mortality_status: null, date: null, time: null },
+    general_note: { location: null, note: null, date: null, time: null }
+  };
+  return defaults[activity_type] || {};
+}
+
+module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData };

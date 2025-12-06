@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,35 +7,48 @@ import {
   TouchableOpacity,
   Alert,
   Linking,
+  FlatList,
+  Dimensions,
+  Animated,
 } from 'react-native';
 import { Card } from '@/components/Card';
 import { Button } from '@/components/Button';
-import { mockEducationModules, mockQuiz } from '@/data/mockData';
-import { CirclePlay as PlayCircle, BookOpen, CircleCheck as CheckCircle2, Circle as XCircle } from 'lucide-react-native';
+import { YouTubePlayer } from '@/components/YouTubePlayer';
+import { FlashCard } from '@/components/FlashCard';
+import { AudioCapsule } from '@/components/AudioCapsule';
+import { ArticleCard } from '@/components/ArticleCard';
+import { VideoPlaylistCard } from '@/components/VideoPlaylistCard';
+import { ReelsScreen } from '@/components/ReelsScreen';
+import { mockEducationModules, mockQuiz, mockBiosecurityFlashCards, mockAudioCapsules, mockArticles, mockVideoPlaylists, mockReels } from '@/data/mockData';
+import {
+  CirclePlay as PlayCircle,
+  BookOpen,
+  CircleCheck as CheckCircle2,
+  Circle as XCircle,
+  ChevronRight,
+} from 'lucide-react-native';
 
-type Mode = 'modules' | 'quiz';
+type Mode = 'content' | 'reels' | 'quiz';
+
+const { width } = Dimensions.get('window');
 
 export default function EducationScreen() {
-  const [mode, setMode] = useState<Mode>('modules');
-  const [selectedModule, setSelectedModule] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>('content');
   const [quizStarted, setQuizStarted] = useState(false);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<number[]>([]);
   const [showResults, setShowResults] = useState(false);
+  const [currentFlashCardIndex, setCurrentFlashCardIndex] = useState(0);
+  const modeChangeAnim = useRef(new Animated.Value(0)).current;
+  const flashCardListRef = useRef<any>(null);
 
-  const handleModuleClick = (moduleId: string, playlistUrl?: string) => {
-    if (playlistUrl) {
-      Alert.alert(
-        'Open YouTube',
-        'This will open the YouTube playlist for this module',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Open', onPress: () => Linking.openURL(playlistUrl) },
-        ]
-      );
-    } else {
-      Alert.alert('Info', 'Module content will be available soon');
-    }
+  const handleModeChange = (newMode: Mode) => {
+    Animated.timing(modeChangeAnim, {
+      toValue: newMode === 'content' ? 0 : 1,
+      duration: 300,
+      useNativeDriver: true,
+    }).start();
+    setMode(newMode);
   };
 
   const handleStartQuiz = () => {
@@ -65,13 +78,6 @@ export default function EducationScreen() {
   };
 
   const calculateResults = () => {
-    let correctCount = 0;
-    mockQuiz.questions.forEach((question, index) => {
-      if (selectedAnswers[index] === question.correctAnswer) {
-        correctCount++;
-      }
-    });
-
     setShowResults(true);
   };
 
@@ -85,41 +91,271 @@ export default function EducationScreen() {
     return correctCount;
   };
 
-  const renderModules = () => {
+  const renderContentOfTheDay = () => {
     return (
-      <View>
-        <Text style={styles.sectionTitle}>Learning Modules</Text>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>📹 Featured Video</Text>
         <Text style={styles.sectionSubtitle}>
-          Comprehensive courses on livestock and poultry management
+          Today's biosecurity essentials
         </Text>
+        <YouTubePlayer
+          videoId="dQw4w9WgXcQ"
+        />
+      </View>
+    );
+  };
 
-        {mockEducationModules.map((module) => (
-          <Card key={module.id} style={styles.moduleCard}>
-            <View style={styles.moduleHeader}>
-              <BookOpen size={32} color="#2563eb" />
-              <View style={styles.moduleInfo}>
-                <Text style={styles.moduleTitle}>{module.title}</Text>
-                <Text style={styles.moduleDescription}>{module.description}</Text>
+  const renderFlashCards = () => {
+    return (
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={styles.sectionTitle}>🎴 Flashcards</Text>
+            <Text style={styles.sectionSubtitle}>
+              Biosecurity Knowledge Check
+            </Text>
+          </View>
+          <View style={styles.cardCounter}>
+            <Text style={styles.counterText}>
+              {currentFlashCardIndex + 1}/{mockBiosecurityFlashCards.length}
+            </Text>
+          </View>
+        </View>
+
+        {/* Carousel with Peek */}
+        <View style={styles.carouselContainer}>
+          <FlatList
+            ref={flashCardListRef}
+            data={mockBiosecurityFlashCards}
+            renderItem={({ item, index }) => (
+              <View style={styles.flashCardItem}>
+                <FlashCard
+                  card={item}
+                  isActive={index === currentFlashCardIndex}
+                />
               </View>
-            </View>
+            )}
+            keyExtractor={(item) => item.id}
+            horizontal
+            scrollEnabled={true}
+            pagingEnabled={false}
+            snapToAlignment="start"
+            decelerationRate={0.7}
+            scrollEventThrottle={8}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.flashCardScroll}
+            onMomentumScrollEnd={(event) => {
+              const offsetX = event.nativeEvent.contentOffset.x;
+              const cardWidth = width - 100 + 16; // card width + gap
+              const index = Math.round(offsetX / cardWidth);
+              setCurrentFlashCardIndex(Math.max(0, Math.min(index, mockBiosecurityFlashCards.length - 1)));
+            }}
+          />
+        </View>
 
+        {/* Progress Dots with Swipe */}
+        <Animated.View style={styles.progressDotsContainer}>
+          {mockBiosecurityFlashCards.map((_, index) => (
+            <TouchableOpacity
+              key={index}
+              onPress={() => {
+                setCurrentFlashCardIndex(index);
+                flashCardListRef.current?.scrollToIndex({
+                  index: index,
+                  animated: true,
+                  viewPosition: 0,
+                });
+              }}
+              activeOpacity={0.7}
+            >
+              <Animated.View
+                style={[
+                  styles.progressDot,
+                  index === currentFlashCardIndex && styles.progressDotActive,
+                ]}
+              />
+            </TouchableOpacity>
+          ))}
+        </Animated.View>
+
+        {/* Navigation Buttons */}
+        <View style={styles.flashCardNavigation}>
+          <TouchableOpacity
+            onPress={() => {
+              if (currentFlashCardIndex > 0) {
+                const newIndex = currentFlashCardIndex - 1;
+                setCurrentFlashCardIndex(newIndex);
+                flashCardListRef.current?.scrollToIndex({
+                  index: newIndex,
+                  animated: true,
+                  viewPosition: 0,
+                });
+              }
+            }}
+            disabled={currentFlashCardIndex === 0}
+            activeOpacity={0.6}
+            style={styles.navButtonContainer}
+          >
+            <Animated.View
+              style={{
+                opacity: currentFlashCardIndex === 0 ? 0.5 : 1,
+                transform: [
+                  {
+                    scale: currentFlashCardIndex === 0 ? 0.95 : 1,
+                  },
+                ],
+              }}
+            >
+              <Text style={[styles.navButton, currentFlashCardIndex === 0 && styles.navButtonDisabled]}>
+                ← Previous
+              </Text>
+            </Animated.View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => {
+              if (currentFlashCardIndex < mockBiosecurityFlashCards.length - 1) {
+                const newIndex = currentFlashCardIndex + 1;
+                setCurrentFlashCardIndex(newIndex);
+                flashCardListRef.current?.scrollToIndex({
+                  index: newIndex,
+                  animated: true,
+                  viewPosition: 0,
+                });
+              }
+            }}
+            disabled={currentFlashCardIndex === mockBiosecurityFlashCards.length - 1}
+            activeOpacity={0.6}
+            style={styles.navButtonContainer}
+          >
+            <Animated.View
+              style={{
+                opacity: currentFlashCardIndex === mockBiosecurityFlashCards.length - 1 ? 0.5 : 1,
+                transform: [
+                  {
+                    scale: currentFlashCardIndex === mockBiosecurityFlashCards.length - 1 ? 0.95 : 1,
+                  },
+                ],
+              }}
+            >
+              <Text style={[styles.navButton, currentFlashCardIndex === mockBiosecurityFlashCards.length - 1 && styles.navButtonDisabled]}>
+                Next →
+              </Text>
+            </Animated.View>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  };
+
+  const renderAudioCapsules = () => {
+    return (
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={styles.sectionTitle}>🎙️ Audio Capsules</Text>
+            <Text style={styles.sectionSubtitle}>
+              Learn in Hindi & English
+            </Text>
+          </View>
+        </View>
+
+        {/* Vertical List of Audio Capsules */}
+        <View style={styles.audioCapsulesList}>
+          {mockAudioCapsules.map((capsule) => (
+            <View key={capsule.id} style={styles.audioCapsuleItem}>
+              <AudioCapsule capsule={capsule} />
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  };
+
+  const renderArticles = () => {
+    return (
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={styles.sectionTitle}>📖 Articles & Resources</Text>
+            <Text style={styles.sectionSubtitle}>
+              Expert-backed content to improve your knowledge
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.articlesList}>
+          {mockArticles.map((article) => (
+            <View key={article.id}>
+              <ArticleCard article={article} />
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  };
+
+  const renderVideoPlaylists = () => {
+    return (
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={styles.sectionTitle}>🎬 Educational Videos</Text>
+            <Text style={styles.sectionSubtitle}>
+              Learn from curated YouTube playlists
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.videoPlaylistsList}>
+          {mockVideoPlaylists.map((playlist) => (
+            <View key={playlist.id}>
+              <VideoPlaylistCard playlist={playlist} />
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  };
+
+  const renderReels = () => {
+    return <ReelsScreen reels={mockReels} />;
+  };
+
+  const renderContent = () => {
+    return (
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {renderContentOfTheDay()}
+        {renderFlashCards()}
+        {renderAudioCapsules()}
+        {renderArticles()}
+        {renderVideoPlaylists()}
+
+        <View style={styles.section}>
+          <Card style={styles.readyCard}>
+            <Text style={styles.readyTitle}>Ready for the Quiz?</Text>
+            <Text style={styles.readyText}>
+              Test your knowledge on biosecurity practices and earn completion points!
+            </Text>
             <Button
-              title="Start Learning"
-              onPress={() => handleModuleClick(module.id, module.youtubePlaylistUrl)}
-              variant="secondary"
-              size="small"
-              style={styles.moduleButton}
+              title="Start Quiz Now"
+              onPress={() => handleModeChange('quiz')}
+              size="large"
+              style={{ marginTop: 16 }}
             />
           </Card>
-        ))}
-      </View>
+        </View>
+      </ScrollView>
     );
   };
 
   const renderQuiz = () => {
     if (!quizStarted) {
       return (
-        <View>
+        <ScrollView contentContainerStyle={styles.scrollContent}>
           <Card style={styles.quizIntroCard}>
             <Text style={styles.quizIntroTitle}>{mockQuiz.title}</Text>
             <Text style={styles.quizIntroText}>
@@ -152,7 +388,7 @@ export default function EducationScreen() {
             <Text style={styles.benefitItem}>✓ Get personalized recommendations</Text>
             <Text style={styles.benefitItem}>✓ Earn completion certificate</Text>
           </Card>
-        </View>
+        </ScrollView>
       );
     }
 
@@ -161,7 +397,7 @@ export default function EducationScreen() {
       const percentage = (score / mockQuiz.questions.length) * 100;
 
       return (
-        <View>
+        <ScrollView contentContainerStyle={styles.scrollContent}>
           <Card style={styles.resultsCard}>
             <Text style={styles.resultsTitle}>Quiz Completed!</Text>
 
@@ -195,7 +431,7 @@ export default function EducationScreen() {
           </Card>
 
           <Card style={styles.feedbackCard}>
-            <Text style={styles.feedbackTitle}>Areas for Improvement</Text>
+            <Text style={styles.feedbackTitle}>Review Your Answers</Text>
 
             {mockQuiz.questions.map((question, index) => {
               const isCorrect = selectedAnswers[index] === question.correctAnswer;
@@ -211,7 +447,7 @@ export default function EducationScreen() {
                   </View>
                   {!isCorrect && (
                     <Text style={styles.correctAnswer}>
-                      Correct answer: {question.options[question.correctAnswer]}
+                      Correct: {question.options[question.correctAnswer]}
                     </Text>
                   )}
                 </View>
@@ -225,23 +461,31 @@ export default function EducationScreen() {
             variant="outline"
             style={{ marginTop: 16 }}
           />
-        </View>
+          <Button
+            title="Back to Content"
+            onPress={() => handleModeChange('content')}
+            variant="secondary"
+            style={{ marginTop: 12 }}
+          />
+        </ScrollView>
       );
     }
 
     const question = mockQuiz.questions[currentQuestion];
 
     return (
-      <View>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
         <Card style={styles.progressCard}>
           <Text style={styles.progressText}>
             Question {currentQuestion + 1} of {mockQuiz.questions.length}
           </Text>
           <View style={styles.progressBar}>
-            <View
+            <Animated.View
               style={[
                 styles.progressFill,
-                { width: `${((currentQuestion + 1) / mockQuiz.questions.length) * 100}%` },
+                {
+                  width: `${((currentQuestion + 1) / mockQuiz.questions.length) * 100}%`,
+                },
               ]}
             />
           </View>
@@ -260,18 +504,22 @@ export default function EducationScreen() {
                 ]}
                 onPress={() => handleSelectAnswer(index)}
               >
-                <View style={[
-                  styles.optionCircle,
-                  selectedAnswers[currentQuestion] === index && styles.optionCircleSelected,
-                ]}>
+                <View
+                  style={[
+                    styles.optionCircle,
+                    selectedAnswers[currentQuestion] === index && styles.optionCircleSelected,
+                  ]}
+                >
                   {selectedAnswers[currentQuestion] === index && (
                     <View style={styles.optionDot} />
                   )}
                 </View>
-                <Text style={[
-                  styles.optionText,
-                  selectedAnswers[currentQuestion] === index && styles.optionTextSelected,
-                ]}>
+                <Text
+                  style={[
+                    styles.optionText,
+                    selectedAnswers[currentQuestion] === index && styles.optionTextSelected,
+                  ]}
+                >
                   {option}
                 </Text>
               </TouchableOpacity>
@@ -285,35 +533,57 @@ export default function EducationScreen() {
             style={{ marginTop: 20 }}
           />
         </Card>
-      </View>
+      </ScrollView>
     );
   };
 
+  const opacity = modeChangeAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1],
+  });
+
   return (
     <View style={styles.container}>
+      {/* Tab Bar */}
       <View style={styles.tabBar}>
         <TouchableOpacity
-          style={[styles.tab, mode === 'modules' && styles.tabActive]}
-          onPress={() => setMode('modules')}
+          style={[styles.tab, mode === 'content' && styles.tabActive]}
+          onPress={() => handleModeChange('content')}
+          activeOpacity={0.7}
         >
-          <Text style={[styles.tabText, mode === 'modules' && styles.tabTextActive]}>
-            Modules
+          <Text style={[styles.tabText, mode === 'content' && styles.tabTextActive]}>
+            📚 Content
           </Text>
+          {mode === 'content' && <View style={styles.tabIndicator} />}
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.tab, mode === 'reels' && styles.tabActive]}
+          onPress={() => handleModeChange('reels')}
+          activeOpacity={0.7}
+        >
+          <Text style={[styles.tabText, mode === 'reels' && styles.tabTextActive]}>
+            🎬 Reels
+          </Text>
+          {mode === 'reels' && <View style={styles.tabIndicator} />}
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.tab, mode === 'quiz' && styles.tabActive]}
-          onPress={() => setMode('quiz')}
+          onPress={() => handleModeChange('quiz')}
+          activeOpacity={0.7}
         >
           <Text style={[styles.tabText, mode === 'quiz' && styles.tabTextActive]}>
-            Quiz
+            ✅ Quiz
           </Text>
+          {mode === 'quiz' && <View style={styles.tabIndicator} />}
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {mode === 'modules' ? renderModules() : renderQuiz()}
-      </ScrollView>
+      {/* Content */}
+      <Animated.View style={[styles.content, { opacity }]}>
+        {mode === 'content' ? renderContent() : mode === 'reels' ? renderReels() : renderQuiz()}
+      </Animated.View>
     </View>
   );
 }
@@ -328,65 +598,192 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
     borderBottomColor: '#e5e7eb',
+    paddingHorizontal: 16,
   },
   tab: {
     flex: 1,
     paddingVertical: 16,
     alignItems: 'center',
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
+    justifyContent: 'center',
   },
   tabActive: {
+    borderBottomWidth: 3,
     borderBottomColor: '#2563eb',
   },
   tabText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#6b7280',
   },
   tabTextActive: {
     color: '#2563eb',
   },
+  tabIndicator: {
+    position: 'absolute',
+    bottom: 0,
+    height: 3,
+    backgroundColor: '#2563eb',
+    left: 0,
+    right: 0,
+  },
+  content: {
+    flex: 1,
+  },
   scrollContent: {
     padding: 16,
     paddingBottom: 40,
+  },
+  section: {
+    marginBottom: 24,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 12,
   },
   sectionTitle: {
     fontSize: 20,
     fontWeight: '700',
     color: '#111827',
-    marginBottom: 8,
+    marginBottom: 4,
   },
   sectionSubtitle: {
+    fontSize: 13,
+    color: '#6b7280',
+  },
+  cardCounter: {
+    backgroundColor: '#eff6ff',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  capsuleCounter: {
+    backgroundColor: '#fef3c7',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  counterText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1e40af',
+  },
+  flashCardContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: width - 32,
+  },
+  carouselContainer: {
+    height: 320,
+    marginHorizontal: -16,
+    marginBottom: 0,
+    overflow: 'hidden',
+  },
+  flashCardItem: {
+    width: width - 100 + 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+  },
+  flashCardScroll: {
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    gap: 16,
+  },
+  flashCardNavigation: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+    marginTop: 12,
+  },
+  navButton: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#3b82f6',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(59, 130, 246, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(59, 130, 246, 0.2)',
+  },
+  navButtonContainer: {
+    flex: 1,
+    marginHorizontal: 4,
+  },
+  navButtonDisabled: {
+    color: '#cbd5e1',
+    backgroundColor: 'rgba(203, 213, 225, 0.05)',
+    borderColor: 'rgba(203, 213, 225, 0.1)',
+  },
+  progressDotsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginVertical: 12,
+  },
+  progressDots: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginVertical: 12,
+  },
+  progressDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#cbd5e1',
+  },
+  progressDotActive: {
+    width: 24,
+    backgroundColor: '#3b82f6',
+    shadowColor: '#3b82f6',
+    shadowOpacity: 0.5,
+    shadowRadius: 4,
+  },
+  audioCapsuleWrapper: {
+    marginBottom: 16,
+  },
+  audioCapsuleHidden: {
+    display: 'none',
+  },
+  audioCapsulesList: {
+    gap: 2,
+  },
+  audioCapsuleItem: {
+    marginBottom: 0,
+  },
+  noCapsuleContainer: {
+    paddingVertical: 32,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noCapsuleText: {
     fontSize: 14,
     color: '#6b7280',
-    marginBottom: 16,
+    textAlign: 'center',
   },
-  moduleCard: {
-    marginBottom: 16,
+  readyCard: {
+    alignItems: 'center',
+    paddingTop: 24,
+    paddingBottom: 24,
   },
-  moduleHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 16,
-    marginBottom: 16,
-  },
-  moduleInfo: {
-    flex: 1,
-  },
-  moduleTitle: {
+  readyTitle: {
     fontSize: 18,
     fontWeight: '700',
     color: '#111827',
-    marginBottom: 4,
+    marginBottom: 8,
   },
-  moduleDescription: {
+  readyText: {
     fontSize: 14,
     color: '#6b7280',
+    textAlign: 'center',
     lineHeight: 20,
-  },
-  moduleButton: {
-    alignSelf: 'flex-start',
   },
   quizIntroCard: {
     marginBottom: 16,
@@ -423,7 +820,9 @@ const styles = StyleSheet.create({
     color: '#6b7280',
     marginTop: 4,
   },
-  benefitsCard: {},
+  benefitsCard: {
+    marginBottom: 16,
+  },
   benefitItem: {
     fontSize: 15,
     color: '#374151',
@@ -538,6 +937,7 @@ const styles = StyleSheet.create({
   },
   performanceBadge: {
     alignItems: 'center',
+    marginBottom: 20,
   },
   badgeEmoji: {
     fontSize: 48,
@@ -581,4 +981,41 @@ const styles = StyleSheet.create({
     marginLeft: 28,
     fontWeight: '600',
   },
+
+  /* Articles Styles */
+  articlesList: {
+    gap: 4,
+  },
+  
+  /* Video Playlists Styles */
+  videoPlaylistsList: {
+    gap: 4,
+  },
+
+  /* Reels Styles */
+  reelsScrollContent: {
+    paddingBottom: 40,
+  },
+  reelsHeader: {
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    paddingBottom: 12,
+  },
+  reelsTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  reelsSubtitle: {
+    fontSize: 13,
+    color: '#6b7280',
+  },
+  reelsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 12,
+    paddingBottom: 16,
+  },
 });
+
