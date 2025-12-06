@@ -1,11 +1,20 @@
 import { useEffect, useState, useRef } from 'react';
-import { Mic, MicOff, MessageCircle, Star, Sparkles, MapPin, Phone, Video, Send, Heart } from 'lucide-react';
+import { Mic, MicOff, MessageCircle, Star, Sparkles, MapPin, Phone, Video, Send, Heart, MessageSquare, X, Calendar, Clock } from 'lucide-react';
 import StreamingAvatar, {
   AvatarQuality,
   StreamingEvents,
   STTProvider,
-  VoiceChatTransport
 } from '@heygen/streaming-avatar';
+
+type Vet = {
+  id: string;
+  name: string;
+  specialty: string;
+  location: string;
+  distance: string;
+  available: boolean;
+  rating: number;
+};
 
 const AIVet = () => {
   const [isAvatarVisible, setIsAvatarVisible] = useState(false);
@@ -17,6 +26,13 @@ const AIVet = () => {
   const streamingAvatarRef = useRef<StreamingAvatar | null>(null);
   const videoContainerRef = useRef<HTMLDivElement>(null);
 
+  // Chat state
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [selectedVet, setSelectedVet] = useState<Vet | null>(null);
+  const [chatMessages, setChatMessages] = useState<Array<{ id: string; text: string; sender: 'user' | 'vet'; timestamp: Date }>>([]);
+  const [chatInput, setChatInput] = useState('');
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
   // HeyGen Configuration
   // TODO: Set your HeyGen access token here or via environment variable
   // You can get a token by calling: curl -X POST https://api.heygen.com/v1/streaming.create_token -H "x-api-key: <api-key>"
@@ -27,11 +43,19 @@ const AIVet = () => {
   // TODO: Get pincode from database
   const pincode = '682001'; // Random pincode for now, will come from database
 
-  const nearbyVets = [
+  const nearbyVets: Vet[] = [
     { id: '1', name: 'Dr. Rajesh Kumar', specialty: 'Poultry Specialist', location: 'Wayanad', distance: '5 km', available: true, rating: 4.8 },
     { id: '2', name: 'Dr. Lakshmi Menon', specialty: 'Livestock Veterinarian', location: 'Kalpetta', distance: '12 km', available: true, rating: 4.9 },
     { id: '3', name: 'Dr. Suresh Babu', specialty: 'Farm Animal Health', location: 'Mananthavady', distance: '18 km', available: false, rating: 4.7 },
   ];
+
+  // Mock next appointment data
+  const nextAppointment = {
+    date: new Date('2024-12-20'),
+    vet: 'Dr. Rajesh Kumar',
+    time: '10:30 AM',
+    specialty: 'Poultry Specialist',
+  };
 
   // Google Maps embed URL for veterinarians near the pincode
   // Using Google Maps embed format that works without API key
@@ -355,6 +379,58 @@ const AIVet = () => {
     }
   };
 
+  const openChat = (vet: Vet) => {
+    setSelectedVet(vet);
+    setIsChatOpen(true);
+    // Initialize with a welcome message
+    setChatMessages([
+      {
+        id: '1',
+        text: `Hello! I'm ${vet.name}. How can I help you today?`,
+        sender: 'vet',
+        timestamp: new Date(),
+      },
+    ]);
+  };
+
+  const closeChat = () => {
+    setIsChatOpen(false);
+    setSelectedVet(null);
+    setChatMessages([]);
+    setChatInput('');
+  };
+
+  const sendMessage = () => {
+    if (!chatInput.trim() || !selectedVet) return;
+
+    const newMessage = {
+      id: Date.now().toString(),
+      text: chatInput,
+      sender: 'user' as const,
+      timestamp: new Date(),
+    };
+
+    setChatMessages([...chatMessages, newMessage]);
+    setChatInput('');
+
+    // Simulate vet response after a delay
+    setTimeout(() => {
+      const vetResponse = {
+        id: (Date.now() + 1).toString(),
+        text: 'Thank you for your message. I will get back to you shortly.',
+        sender: 'vet' as const,
+        timestamp: new Date(),
+      };
+      setChatMessages((prev) => [...prev, vetResponse]);
+    }, 1000);
+  };
+
+  useEffect(() => {
+    if (isChatOpen) {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [chatMessages, isChatOpen]);
+
 
   if (isLoading) {
     return (
@@ -464,6 +540,41 @@ const AIVet = () => {
                 <p className="text-slate-600 mt-1">Connect with experienced veterinarians near you for expert advice</p>
               </div>
 
+              {/* Next Appointment Section */}
+              <div className="bg-gradient-to-r from-blue-600 to-cyan-600 rounded-xl shadow-lg p-6 text-white">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-start space-x-4">
+                    <div className="bg-white/20 rounded-lg p-3">
+                      <Calendar className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-semibold mb-1">Next Appointment</h3>
+                      <div className="space-y-1">
+                        <div className="flex items-center space-x-2">
+                          <Calendar className="w-4 h-4" />
+                          <span className="text-sm">{nextAppointment.date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Clock className="w-4 h-4" />
+                          <span className="text-sm">{nextAppointment.time}</span>
+                        </div>
+                        <div className="flex items-center space-x-2 mt-2">
+                          <span className="font-medium">{nextAppointment.vet}</span>
+                          <span className="text-xs bg-white/20 px-2 py-1 rounded">{nextAppointment.specialty}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs text-blue-100 mb-1">Upcoming</p>
+                    <div className="flex items-center space-x-2">
+                      <div className="w-3 h-3 bg-green-300 rounded-full animate-pulse"></div>
+                      <span className="text-sm font-medium">Confirmed</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {/* Veterinary Consultation Section - Main Content */}
               <div className="space-y-6">
                 <div className="bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-lg p-4">
@@ -541,18 +652,21 @@ const AIVet = () => {
                           </div>
                         </div>
                         <div className="mt-3 grid grid-cols-3 gap-2">
-                          <button className="px-2 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center justify-center text-xs">
+                          <button className="px-2 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center justify-center text-xs transition-colors">
                             <Phone className="w-4 h-4" />
                           </button>
                           <a
                             href={`/video-conference?code=mmw-qwdc-mex`}
                             target='_blank'
-                            className="px-2 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center justify-center text-xs"
+                            className="px-2 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center justify-center text-xs transition-colors"
                           >
                             <Video className="w-4 h-4" />
                           </a>
-                          <button className="px-2 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 flex items-center justify-center text-xs">
-                            <Send className="w-4 h-4" />
+                          <button
+                            onClick={() => openChat(vet)}
+                            className="px-2 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 flex items-center justify-center text-xs transition-colors"
+                          >
+                            <MessageSquare className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
@@ -574,6 +688,79 @@ const AIVet = () => {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Chat Interface */}
+      {isChatOpen && selectedVet && (
+        <div className="fixed bottom-4 right-4 w-96 h-[600px] bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col z-50">
+          {/* Chat Header */}
+          <div className="bg-gradient-to-r from-purple-600 to-purple-700 text-white p-4 rounded-t-xl flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center font-bold">
+                {selectedVet.name.charAt(0)}
+              </div>
+              <div>
+                <h3 className="font-semibold text-sm">{selectedVet.name}</h3>
+                <p className="text-xs text-purple-100">{selectedVet.specialty}</p>
+              </div>
+            </div>
+            <button
+              onClick={closeChat}
+              className="text-white hover:bg-white/20 rounded-lg p-1 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Chat Messages */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50">
+            {chatMessages.map((message) => (
+              <div
+                key={message.id}
+                className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+              >
+                <div
+                  className={`max-w-[80%] rounded-lg p-3 ${message.sender === 'user'
+                      ? 'bg-purple-600 text-white'
+                      : 'bg-white text-slate-800 border border-slate-200'
+                    }`}
+                >
+                  <p className="text-sm">{message.text}</p>
+                  <p className={`text-xs mt-1 ${message.sender === 'user' ? 'text-purple-100' : 'text-slate-500'
+                    }`}>
+                    {message.timestamp.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                  </p>
+                </div>
+              </div>
+            ))}
+            <div ref={chatEndRef} />
+          </div>
+
+          {/* Chat Input */}
+          <div className="border-t border-slate-200 p-4 bg-white rounded-b-xl">
+            <div className="flex items-center space-x-2">
+              <input
+                type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter') {
+                    sendMessage();
+                  }
+                }}
+                placeholder="Type your message..."
+                className="flex-1 px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+              />
+              <button
+                onClick={sendMessage}
+                disabled={!chatInput.trim()}
+                className="bg-purple-600 text-white p-2 rounded-lg hover:bg-purple-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors"
+              >
+                <Send className="w-5 h-5" />
+              </button>
             </div>
           </div>
         </div>
