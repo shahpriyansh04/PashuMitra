@@ -12,6 +12,7 @@ import Education from './pages/Education';
 import Gamification from './pages/Gamification';
 import GovernmentSchemes from './pages/GovernmentSchemes';
 import VideoConference from './pages/VideoConference';
+import QRScan from './pages/QRScan';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, isInitializing } = useAuth();
@@ -123,6 +124,10 @@ const AppContent = () => {
             <VideoConference />
           </ProtectedRoute>
         }
+      />
+      <Route
+        path="/qr-scan"
+        element={<QRScan />}
       />
     </Routes>
   );

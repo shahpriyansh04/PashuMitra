@@ -2,6 +2,10 @@
 // Change this URL to point to your server location
 export const API_BASE_URL = 'http://192.168.68.50:3000';
 
+// Web Frontend URL (for QR code scanning)
+// Change this to match your web app URL
+export const WEB_APP_URL = 'http://192.168.68.50:5173';
+
 // API Endpoints
 export const API_ENDPOINTS = {
   farmer: {

@@ -4,14 +4,50 @@ import { View, TouchableOpacity, StyleSheet, Text, Alert, Modal, FlatList, Platf
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage, Language } from '@/context/LanguageContext';
 import { router } from 'expo-router';
-import { Hop as Home, FileText, MessageCircle, Users, GraduationCap, Scan, FileCheck, Bell, Phone, LogOut, Plus, Globe, Stethoscope } from 'lucide-react-native';
+import { Hop as Home, FileText, MessageCircle, Users, GraduationCap, Scan, FileCheck, Bell, Phone, LogOut, Plus, Globe, Stethoscope, User } from 'lucide-react-native';
 import { mockAlerts } from '@/data/mockData';
 
 function HeaderRight() {
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const { currentLanguage, setLanguage } = useLanguage();
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const unreadAlerts = mockAlerts.filter((a) => !a.isRead).length;
+
+  // Only show header icons for farmers
+  const isFarmer = user?.role === 'farmer';
+  
+  // For non-farmers, show only logout button
+  if (!isFarmer) {
+    return (
+      <View style={styles.headerRight}>
+        <TouchableOpacity
+          style={styles.iconButton}
+          onPress={() => {
+            Alert.alert(
+              'Sign Out',
+              'Are you sure you want to sign out?',
+              [
+                {
+                  text: 'Cancel',
+                  style: 'cancel',
+                },
+                {
+                  text: 'Sign Out',
+                  style: 'destructive',
+                  onPress: () => {
+                    logout();
+                    router.replace('/login');
+                  },
+                },
+              ]
+            );
+          }}
+        >
+          <LogOut size={Platform.OS === 'ios' ? 22 : 24} color="#ffffff" />
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   const languages: Language[] = ['English', 'Hindi', 'Marathi', 'Punjabi', 'Malayalam', 'Bengali'];
 
@@ -137,6 +173,10 @@ function HeaderRight() {
 }
 
 export default function TabLayout() {
+  const { user } = useAuth();
+  const isFarmer = user?.role === 'farmer';
+  const isNonFarmer = user && ['vet', 'auditor', 'cleaner'].includes(user.role);
+
   return (
     <Tabs
       screenOptions={{
@@ -164,7 +204,7 @@ export default function TabLayout() {
         },
         headerTitleAlign: 'center',
         headerTitleContainerStyle: {
-          paddingHorizontal: Platform.OS === 'ios' ? 60 : 0,
+          paddingHorizontal: Platform.OS === 'ios' ? (isFarmer ? 60 : 0) : 0,
         },
         headerBackTitleVisible: false,
         headerRight: () => <HeaderRight />,
@@ -173,18 +213,33 @@ export default function TabLayout() {
         },
       }}
     >
+      {/* Dashboard - visible for all */}
       <Tabs.Screen
         name="index"
         options={{
           title: 'Dashboard',
           tabBarIcon: ({ size, color }) => <Home size={size} color={color} />,
+          href: user ? undefined : null,
         }}
       />
+      
+      {/* Profile - visible only for non-farmers */}
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Profile',
+          tabBarIcon: ({ size, color }) => <User size={size} color={color} />,
+          href: isNonFarmer ? undefined : null,
+        }}
+      />
+
+      {/* Farmer-only tabs - hidden for non-farmers */}
       <Tabs.Screen
         name="logs"
         options={{
           title: 'Add Logs',
           tabBarIcon: ({ size, color }) => <Plus size={size} color={color} />,
+          href: isFarmer ? undefined : null,
         }}
       />
       <Tabs.Screen
@@ -192,6 +247,7 @@ export default function TabLayout() {
         options={{
           title: 'AR',
           tabBarIcon: ({ size, color }) => <Scan size={size} color={color} />,
+          href: isFarmer ? undefined : null,
         }}
       />
       <Tabs.Screen
@@ -199,6 +255,7 @@ export default function TabLayout() {
         options={{
           title: 'Education',
           tabBarIcon: ({ size, color }) => <GraduationCap size={size} color={color} />,
+          href: isFarmer ? undefined : null,
         }}
       />
       <Tabs.Screen
@@ -206,6 +263,7 @@ export default function TabLayout() {
         options={{
           title: 'Community',
           tabBarIcon: ({ size, color }) => <Users size={size} color={color} />,
+          href: isFarmer ? undefined : null,
         }}
       />
       <Tabs.Screen
@@ -213,6 +271,7 @@ export default function TabLayout() {
         options={{
           title: 'Schemes',
           tabBarIcon: ({ size, color }) => <FileCheck size={size} color={color} />,
+          href: isFarmer ? undefined : null,
         }}
       />
       <Tabs.Screen
@@ -220,8 +279,10 @@ export default function TabLayout() {
         options={{
           title: 'Vet',
           tabBarIcon: ({ size, color }) => <Stethoscope size={size} color={color} />,
+          href: isFarmer ? undefined : null,
         }}
       />
+      
       {/* Hide assistant tab since it's moved to header */}
       <Tabs.Screen
         name="assistant"

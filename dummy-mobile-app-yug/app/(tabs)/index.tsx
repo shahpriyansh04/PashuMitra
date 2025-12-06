@@ -15,10 +15,56 @@ export default function DashboardScreen() {
   const [showWeatherCharts, setShowWeatherCharts] = useState(false);
   const [tasks, setTasks] = useState(mockDailyTasks);
 
+  const isFarmer = user?.role === 'farmer';
+  const isNonFarmer = user && ['vet', 'auditor', 'cleaner'].includes(user.role);
+
   const totalAnimals = farmDetails?.poultryFlockSize || farmDetails?.pigHerdSize || 0;
   const unreadAlerts = mockAlerts.filter((a) => !a.isRead);
   const completedTasks = tasks.filter((t) => t.isCompleted).length;
   const latestWeather = mockWeatherData[mockWeatherData.length - 1];
+
+  // Non-farmer dashboard
+  if (isNonFarmer) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={styles.nonFarmerContent}>
+        <View style={styles.welcomeCard}>
+          <Text style={styles.welcomeTitle}>Welcome, {user?.name}!</Text>
+          <Text style={styles.welcomeSubtitle}>
+            You are logged in as {user?.role.charAt(0).toUpperCase() + user?.role.slice(1)}
+          </Text>
+        </View>
+
+        <View style={styles.infoCard}>
+          <Text style={styles.infoTitle}>Quick Actions</Text>
+          <Text style={styles.infoText}>
+            • Go to Profile tab to generate your QR code
+          </Text>
+          <Text style={styles.infoText}>
+            • Scan your QR code at the farm entrance
+          </Text>
+          <Text style={styles.infoText}>
+            • Your entry will be logged automatically
+          </Text>
+        </View>
+
+        <View style={styles.infoCard}>
+          <Text style={styles.infoTitle}>Your Information</Text>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Role:</Text>
+            <Text style={styles.infoValue}>{user?.role.charAt(0).toUpperCase() + user?.role.slice(1)}</Text>
+          </View>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Name:</Text>
+            <Text style={styles.infoValue}>{user?.name}</Text>
+          </View>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>User ID:</Text>
+            <Text style={styles.infoValue}>{user?.id}</Text>
+          </View>
+        </View>
+      </ScrollView>
+    );
+  }
 
   // Translation mapping functions
   const getTaskTitle = (taskTitle: string) => {
@@ -500,6 +546,74 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f3f4f6',
+  },
+  nonFarmerContent: {
+    padding: 20,
+    paddingTop: 20,
+  },
+  welcomeCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 24,
+    marginBottom: 20,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  welcomeTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 8,
+  },
+  welcomeSubtitle: {
+    fontSize: 16,
+    color: '#6b7280',
+    textAlign: 'center',
+  },
+  infoCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  infoTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  infoText: {
+    fontSize: 14,
+    color: '#374151',
+    marginBottom: 8,
+    lineHeight: 20,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e5e7eb',
+  },
+  infoLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#6b7280',
+  },
+  infoValue: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#111827',
   },
   contentContainer: {
     padding: 16,
