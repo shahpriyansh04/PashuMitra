@@ -13,7 +13,7 @@ Sensor.prototype.cleanUp = function () {
   // get rid of any bogus properties
   this.data = {
       
-sensorData: this.data.sensorData,
+sensorData: this.data,
 
 //predfined start
     createdAt: new Date(),
