@@ -1,6 +1,7 @@
 const JsonResponse = require('../helper/JsonResponse');
 const ActivityLog = require('../models/ActivityLog');
 const Messages = require('../constants/Message');
+const mongoose = require('mongoose');
 const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData } = require('../helper/geminiHelper');
 
 // Helper function to get current time in HH:MM:SS format
@@ -420,6 +421,357 @@ exports.deleteById = async function (req, res) {
   try {
     await ActivityLog.findByIdAndDelete(req.params.id).exec();
     new JsonResponse(req, res).jsonSuccess(true, new Messages().SUCCESSFULLY_DELETED);
+  } catch (error) {
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Get compliance report for a farmer between two dates
+ * Includes: mortality, disease_report, morbidity, egg_production
+ * Filters logs based on activity_json date field
+ */
+exports.getComplianceReport = async function (req, res) {
+  try {
+    // Get farmer_id from authenticated user
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'authentication required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const { start_date, end_date } = req.body || {};
+
+    // Validate dates
+    if (!start_date || !end_date) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'start_date and end_date are required (format: YYYY-MM-DD)';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const startDate = new Date(start_date);
+    const endDate = new Date(end_date);
+
+    if (isNaN(startDate) || isNaN(endDate)) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Invalid date format. Use YYYY-MM-DD';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Fetch farmer to get animal_type/species_type
+    const FarmerModel = mongoose.model('Farmer');
+    const farmer = await FarmerModel.findById(req.apiUser._id).exec();
+
+    if (!farmer) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Farmer not found';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const animal_type = farmer.species?.species_type || 'unknown';
+
+    // Fetch all activity logs for this farmer
+    const logs = await ActivityLog.find({ farmer_id: req.apiUser._id }).exec();
+
+    // Filter logs by date and categorize by activity type
+    const mortality = [];
+    const disease_report = [];
+    const morbidity_map = {}; // Map to group observations by date
+    const egg_production = [];
+
+    logs.forEach(log => {
+      const activityJson = log.activity_json || {};
+      const logDate = activityJson.date ? new Date(activityJson.date) : null;
+
+      // Check if log date falls within range
+      if (!logDate || logDate < startDate || logDate > endDate) {
+        return;
+      }
+
+      const dateStr = activityJson.date;
+
+      // Categorize by activity type
+      if (log.activity_type === 'mortality') {
+        mortality.push({
+          date: dateStr,
+          count: activityJson.count || 0,
+          disposal_method: activityJson.disposal_method || 'NA',
+          mortality_percent: activityJson.mortality_percent || 0
+        });
+      } else if (log.activity_type === 'disease_report') {
+        disease_report.push({
+          date: dateStr,
+          disease_name: activityJson.disease_name || 'Unknown',
+          location: activityJson.location || 'NA'
+        });
+      } else if (log.activity_type === 'morbidity') {
+        // Group observations by date
+        if (!morbidity_map[dateStr]) {
+          morbidity_map[dateStr] = [];
+        }
+        // Add observations from this log
+        if (Array.isArray(activityJson.morbidity_reported)) {
+          morbidity_map[dateStr] = [...morbidity_map[dateStr], ...activityJson.morbidity_reported];
+        }
+      } else if (log.activity_type === 'egg_production') {
+        egg_production.push({
+          date: dateStr,
+          count_status: activityJson.count_status || 'NA',
+          defect_noticed: activityJson.defect_noticed !== undefined ? activityJson.defect_noticed : 'NA'
+        });
+      }
+    });
+
+    // Convert morbidity map to array format
+    const morbidity = Object.keys(morbidity_map).map(date => ({
+      date,
+      observations: morbidity_map[date]
+    }));
+
+    // Generate hardcoded sensor data for the date range
+    const sensor_data = generateSensorData(startDate, endDate);
+
+    // Generate hardcoded CCTV and microphone data
+    const cctv_activity = generateCCTVData(startDate, endDate);
+    const microphone_audio = generateMicrophoneData(startDate, endDate);
+
+    // Calculate days
+    const days = Math.floor((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
+
+    // Build response
+    const report = {
+      animal_type,
+      data_period: {
+        start_date,
+        end_date,
+        days
+      },
+      sensor_data,
+      mortality,
+      disease_report,
+      morbidity,
+      egg_production,
+      cctv_activity,
+      microphone_audio
+    };
+
+    new JsonResponse(req, res).jsonSuccess(report, 'Compliance report generated');
+  } catch (error) {
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Generate hardcoded sensor data for date range
+ */
+function generateSensorData(startDate, endDate) {
+  const data = [];
+  const current = new Date(startDate);
+
+  while (current <= endDate) {
+    const dateStr = current.toISOString().split('T')[0];
+
+    // Morning reading (08:00)
+    data.push({
+      date: dateStr,
+      time: '08:00',
+      temperature: 39 + Math.random() * 1.5,
+      humidity: 70 + Math.random() * 10,
+      water_level: 92 - Math.random() * 15
+    });
+
+    // Evening reading (18:00)
+    data.push({
+      date: dateStr,
+      time: '18:00',
+      temperature: 39.5 + Math.random() * 1.5,
+      humidity: 72 + Math.random() * 10,
+      water_level: 88 - Math.random() * 15
+    });
+
+    current.setDate(current.getDate() + 1);
+  }
+
+  return data;
+}
+
+/**
+ * Generate hardcoded CCTV activity data
+ */
+function generateCCTVData(startDate, endDate) {
+  const data = [];
+  const current = new Date(startDate);
+
+  while (current <= endDate) {
+    const dateStr = current.toISOString().split('T')[0];
+
+    data.push({
+      date: dateStr,
+      time: '14:00',
+      activity_detected: 'normal'
+    });
+
+    current.setDate(current.getDate() + 1);
+  }
+
+  return data;
+}
+
+/**
+ * Generate hardcoded microphone audio data
+ */
+function generateMicrophoneData(startDate, endDate) {
+  const data = [];
+  const current = new Date(startDate);
+  const patterns = ['noisy_coughing', 'normal', 'distress_call', 'wheezing'];
+
+  while (current <= endDate) {
+    const dateStr = current.toISOString().split('T')[0];
+
+    data.push({
+      date: dateStr,
+      time: '14:00',
+      audio_pattern: patterns[Math.floor(Math.random() * patterns.length)]
+    });
+
+    current.setDate(current.getDate() + 1);
+  }
+
+  return data;
+}
+
+/**
+ * Create multiple activity logs in bulk
+ * Accepts an array of activity objects
+ */
+exports.createLogBulk = async function (req, res) {
+  try {
+    // Get farmer_id from authenticated user
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'authentication required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const { activities } = req.body || {};
+
+    // Validate activities array
+    if (!Array.isArray(activities)) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'activities must be an array';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    if (activities.length === 0) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'activities array cannot be empty';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const results = [];
+    const errors = [];
+
+    // Process each activity
+    for (let i = 0; i < activities.length; i++) {
+      const activity = activities[i];
+
+      try {
+        const { activity_type, value, activity_json, entryDate, entryTime, exitDate, exitTime } = activity;
+
+        // Validate activity_type is provided
+        if (!activity_type) {
+          errors.push({
+            index: i,
+            error: 'activity_type is required'
+          });
+          continue;
+        }
+
+        let normalized;
+        let generatedValue;
+
+        // FLOW 1: If value is provided, use AI parsing (takes precedence)
+        if (value) {
+          normalized = await normalizeActivityData(activity_type, value);
+          generatedValue = value;
+        }
+        // FLOW 2: If activity_json is provided without value, use quick entry mode
+        else if (activity_json) {
+          // Validate that activity_json has required fields
+          if (typeof activity_json !== 'object' || Object.keys(activity_json).length === 0) {
+            errors.push({
+              index: i,
+              error: 'activity_json must be a non-empty object when value is not provided'
+            });
+            continue;
+          }
+
+          // Calculate metrics from activity_json
+          const metrics = calculateMetricsFromActivityJson(activity_type, activity_json);
+
+          // Use the provided activity_json directly
+          normalized = {
+            activity_json,
+            description: metrics.description,
+            impact_score: metrics.impact_score,
+            weight: metrics.weight,
+            confidence: metrics.confidence
+          };
+          generatedValue = metrics.value;
+        } else {
+          errors.push({
+            index: i,
+            error: 'Either value (for AI parsing) or activity_json (for quick entry) must be provided'
+          });
+          continue;
+        }
+
+        // Create the activity log document
+        const doc = {
+          farmer_id: req.apiUser._id,
+          activity_type,
+          value: generatedValue,
+          activity_json: normalized.activity_json,
+          description: normalized.description,
+          impact_score: normalized.impact_score,
+          weight: normalized.weight,
+          confidence: normalized.confidence,
+          entryDate: entryDate ? new Date(entryDate) : new Date(),
+          entryTime: entryTime || getCurrentTimeString(),
+          exitDate: exitDate ? new Date(exitDate) : null,
+          exitTime: exitTime || '',
+          meta: { source: 'bulk-create' }
+        };
+
+        const created = await ActivityLog.create(doc);
+        results.push({
+          index: i,
+          success: true,
+          id: created._id,
+          activity_type: created.activity_type
+        });
+      } catch (err) {
+        errors.push({
+          index: i,
+          error: err.message || 'Failed to create activity'
+        });
+      }
+    }
+
+    // Build response
+    const response = {
+      total: activities.length,
+      created: results.length,
+      failed: errors.length,
+      results,
+      errors: errors.length > 0 ? errors : undefined
+    };
+
+    new JsonResponse(req, res).jsonSuccess(response, 'Bulk activity creation completed');
   } catch (error) {
     res.locals.data = { isValid: false };
     res.locals.message = error.message || error;

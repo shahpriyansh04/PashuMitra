@@ -40,4 +40,22 @@ router.post('/update-by-id/:id', (req, res, next) => {
 // Delete activity (protected)
 router.delete('/delete-by-id/:id', AuthHelper.verifyToken, new TryCatch(activityController.deleteById).tryCatchGlobe());
 
+// Create multiple activities in bulk (protected)
+router.post('/create-bulk', (req, res, next) => {
+  // If Content-Type is application/json, skip multer
+  if (req.is('application/json')) {
+    return next();
+  }
+  upload.any()(req, res, next);
+}, AuthHelper.verifyToken, new TryCatch(activityController.createLogBulk).tryCatchGlobe());
+
+// Get expert system report (protected)
+router.post('/expert-system', (req, res, next) => {
+  // If Content-Type is application/json, skip multer
+  if (req.is('application/json')) {
+    return next();
+  }
+  upload.any()(req, res, next);
+}, AuthHelper.verifyToken, new TryCatch(activityController.getComplianceReport).tryCatchGlobe());
+
 module.exports = router;
