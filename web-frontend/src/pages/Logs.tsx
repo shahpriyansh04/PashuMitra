@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   FileText,
   Mic,
-  Image,
   List,
   Calendar,
   Download,
@@ -19,17 +18,73 @@ import {
   Users,
   Shield,
   Heart,
+  Search,
+  Filter,
+  CheckCircle2,
+  Car,
+  Syringe,
+  Skull,
+  Droplets,
+  Home,
+  Trash2,
+  Bug,
+  Egg,
+  StickyNote,
+  Utensils,
+  ChevronDown,
+  Clock,
+  MapPin,
+  User,
 } from 'lucide-react';
 import { mockActivityLogs } from '../data/mockData';
 import complianceService from '../services/complianceService';
 import toast, { Toaster } from 'react-hot-toast';
+import { GlowCard } from '../components/ui/glow-card';
+import { StatCard } from '../components/ui/stat-card';
+import { GradientText } from '../components/ui/sparkles-text';
+import { cn } from '../lib/utils';
 
 type TabType = 'make' | 'view' | 'compliance';
-type LogInputType = 'notes' | 'form' | 'voice' | 'photo';
+type LogInputType = 'notes' | 'form' | 'voice';
+type LogFormType = 
+  | 'visitor_entry' 
+  | 'vehicle_entry' 
+  | 'vaccination' 
+  | 'mortality' 
+  | 'footbath_disinfection'
+  | 'shed_disinfection'
+  | 'water_disinfection'
+  | 'waste_disposal'
+  | 'disease_report'
+  | 'morbidity'
+  | 'egg_production'
+  | 'feed_check'
+  | 'general_note';
+
+const logTypeConfig: Record<LogFormType, { label: string; icon: any; color: string }> = {
+  visitor_entry: { label: 'Visitor Entry', icon: User, color: 'blue' },
+  vehicle_entry: { label: 'Vehicle Entry', icon: Car, color: 'purple' },
+  vaccination: { label: 'Vaccination', icon: Syringe, color: 'green' },
+  mortality: { label: 'Mortality', icon: Skull, color: 'red' },
+  footbath_disinfection: { label: 'Footbath Disinfection', icon: Droplets, color: 'cyan' },
+  shed_disinfection: { label: 'Shed Disinfection', icon: Home, color: 'amber' },
+  water_disinfection: { label: 'Water Disinfection', icon: Droplets, color: 'blue' },
+  waste_disposal: { label: 'Waste Disposal', icon: Trash2, color: 'orange' },
+  disease_report: { label: 'Disease Report', icon: Bug, color: 'red' },
+  morbidity: { label: 'Morbidity', icon: AlertTriangle, color: 'amber' },
+  egg_production: { label: 'Egg Production', icon: Egg, color: 'yellow' },
+  feed_check: { label: 'Feed Check', icon: Utensils, color: 'emerald' },
+  general_note: { label: 'General Note', icon: StickyNote, color: 'slate' },
+};
+
+const locationOptions = ['poultry_shed_1', 'poultry_shed_2', 'pig_pen_1', 'pig_pen_2'];
+const wasteTypeOptions = ['litter', 'manure', 'plastic', 'feed_waste'];
+const disposalMethodOptions = ['compost_pit', 'deep_burial', 'incineration', 'vendor_pickup'];
 
 const Logs = () => {
   const [activeTab, setActiveTab] = useState<TabType>('make');
-  const [logInputType, setLogInputType] = useState<LogInputType>('notes');
+  const [logInputType, setLogInputType] = useState<LogInputType>('form');
+  const [selectedLogType, setSelectedLogType] = useState<LogFormType>('visitor_entry');
   const [isRecording, setIsRecording] = useState(false);
   const [isReportExpanded, setIsReportExpanded] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -50,60 +105,73 @@ const Logs = () => {
   const [endDate, setEndDate] = useState(() => {
     return new Date().toISOString().slice(0, 10);
   });
-  const [formData, setFormData] = useState({
-    type: '',
-    name: '',
-    vehicleNumber: '',
-    notes: '',
-    timestamp: new Date().toISOString().slice(0, 16),
+
+  // Form states for different log types
+  const [visitorForm, setVisitorForm] = useState({
+    visitor_name: '', purpose: '', ppe_used: 'yes', footbath_used: 'yes',
+    entry_date: new Date().toISOString().slice(0, 10), entry_time: '',
+    exit_date: '', exit_time: ''
+  });
+  const [vehicleForm, setVehicleForm] = useState({
+    vehicle_number: '', purpose: '', vehicle_disinfected: 'yes',
+    entry_date: new Date().toISOString().slice(0, 10), entry_time: '',
+    exit_date: '', exit_time: ''
+  });
+  const [vaccinationForm, setVaccinationForm] = useState({
+    vaccination_name: '', location: 'poultry_shed_1',
+    date: new Date().toISOString().slice(0, 10), time: ''
+  });
+  const [mortalityForm, setMortalityForm] = useState({
+    date: new Date().toISOString().slice(0, 10), count: 0,
+    disposal_method: '', mortality_percent: 0
+  });
+  const [footbathForm, setFootbathForm] = useState({
+    location: 'poultry_shed_1', status: 'yes',
+    date: new Date().toISOString().slice(0, 10), time: ''
+  });
+  const [shedDisinfectionForm, setShedDisinfectionForm] = useState({
+    location: 'poultry_shed_1', status: 'yes',
+    date: new Date().toISOString().slice(0, 10), time: ''
+  });
+  const [waterDisinfectionForm, setWaterDisinfectionForm] = useState({
+    date: new Date().toISOString().slice(0, 10), time: '', chlorine_added: 'yes'
+  });
+  const [wasteDisposalForm, setWasteDisposalForm] = useState({
+    waste_type: 'litter', location: 'poultry_shed_1',
+    disposal_method: 'compost_pit',
+    date: new Date().toISOString().slice(0, 10), time: ''
+  });
+  const [diseaseReportForm, setDiseaseReportForm] = useState({
+    location: 'poultry_shed_1', disease_name: '',
+    date: new Date().toISOString().slice(0, 10), time: ''
+  });
+  const [morbidityForm, setMorbidityForm] = useState({
+    morbidity_reported: ['']
+  });
+  const [eggProductionForm, setEggProductionForm] = useState({
+    count_status: 'medium', defect_noticed: 'no'
+  });
+  const [feedCheckForm, setFeedCheckForm] = useState({
+    date: new Date().toISOString().slice(0, 10), time: '', percentage: 0
+  });
+  const [generalNoteForm, setGeneralNoteForm] = useState({
+    location: 'poultry_shed_1', note: '',
+    date: new Date().toISOString().slice(0, 10), time: ''
   });
 
-  // Real compliance data from the backend controller
+  // Compliance data
   const complianceScore = 92;
   const complianceGrade = 'A- (Excellent)';
   const kpiData = {
-    access: {
-      totalEntries: 62,
-      visitorEntries: 22,
-      vehicleEntries: 40,
-      complianceRate: '98.4%',
-      unauthorizedAttempts: 3,
-      breaches: 1
-    },
-    sanitation: {
-      protocols: 15,
-      completedOnTime: 15,
-      disinfectionRate: '100%',
-      rodentChecks: 4,
-      wasteCycles: 8
-    },
-    health: {
-      mortalityRate: '2.1%',
-      treatmentSuccess: '95%',
-      vaccinationCoverage: '98%',
-      quarantineCompliance: '100%'
-    }
+    access: { totalEntries: 62, complianceRate: 98.4, breaches: 1 },
+    sanitation: { protocols: 15, completedOnTime: 15, disinfectionRate: 100 },
+    health: { mortalityRate: 2.1, treatmentSuccess: 95, vaccinationCoverage: 98 }
   };
   
   const missedTasks = [
     'Perimeter fence inspection delayed by 1 day (Sep 15)',
     'One visitor entry without proper disinfection protocol (Sep 16)',
     'Daily mortality log submission delayed by 4 hours (Sep 22)'
-  ];
-  
-  const riskAlerts = [
-    'Mortality spike detected in Poultry Shed 1 (Sep 20-22) - Successfully contained',
-    'Unauthorized access attempt detected at west gate (Sep 16)',
-    'Feed delivery vehicle bypassed disinfection station (Sep 18)'
-  ];
-  
-  const improvements = [
-    'Install automated disinfection monitoring systems at all entry points',
-    'Implement real-time mortality tracking with instant alerts',
-    'Enhance perimeter security with motion sensors and cameras',
-    'Schedule preventive maintenance during low-activity periods',
-    'Create backup protocols for emergency veterinary situations',
-    'Develop weather-adaptive ventilation control systems'
   ];
   
   const keyAchievements = [
@@ -115,23 +183,24 @@ const Logs = () => {
     'Staff training completion: 100%'
   ];
 
+  const riskAlerts = [
+    { title: 'Mortality Spike', description: 'Mortality spike detected in Poultry Shed 1 (Sep 20-22) - Successfully contained', severity: 'high' },
+    { title: 'Unauthorized Access', description: 'Unauthorized access attempt detected at west gate (Sep 16)', severity: 'medium' },
+    { title: 'Disinfection Bypass', description: 'Feed delivery vehicle bypassed disinfection station (Sep 18)', severity: 'high' },
+    { title: 'Temperature Alert', description: 'Shed 2 temperature exceeded optimal range for 4 hours (Sep 19)', severity: 'medium' },
+  ];
+
+  const improvements = [
+    { priority: 1, title: 'Automated Disinfection Monitoring', description: 'Install automated disinfection monitoring systems at all entry points to ensure 100% compliance' },
+    { priority: 2, title: 'Real-time Mortality Tracking', description: 'Implement real-time mortality tracking with instant alerts to enable faster response times' },
+    { priority: 3, title: 'Enhanced Perimeter Security', description: 'Enhance perimeter security with motion sensors and cameras to prevent unauthorized access' },
+    { priority: 4, title: 'Preventive Maintenance Schedule', description: 'Schedule preventive maintenance during low-activity periods to minimize operational disruption' },
+    { priority: 5, title: 'Emergency Protocols', description: 'Create backup protocols for emergency veterinary situations to ensure continuity of care' },
+    { priority: 6, title: 'Climate Control Systems', description: 'Develop weather-adaptive ventilation control systems to maintain optimal shed conditions' },
+  ];
+
   const handleSaveLog = () => {
-    if (extractedLogs.length > 0) {
-      toast.success(`Successfully saved ${extractedLogs.length} extracted logs!`);
-    } else {
-      toast.success('Log saved successfully!');
-    }
-    
-    setUploadedFile(null);
-    setUploadedFileUrl('');
-    setExtractedLogs([]);
-    setFormData({
-      type: '',
-      name: '',
-      vehicleNumber: '',
-      notes: '',
-      timestamp: new Date().toISOString().slice(0, 16),
-    });
+    toast.success('Log saved successfully!');
   };
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -149,67 +218,15 @@ const Logs = () => {
     toast.loading('Extracting data from uploaded file...', { id: 'ocr-loading' });
     
     try {
-      // Log file info for processing
-      console.log('Processing file:', file.name, 'Size:', file.size, 'Type:', file.type);
-      
-      // Simulate OCR processing delay
       await new Promise(resolve => setTimeout(resolve, 3000));
-      
-      // Mock extracted logs (in real implementation, this would come from OCR API)
       const mockExtractedLogs = [
-        {
-          id: 'extracted-1',
-          timestamp: '2025-10-05T08:30:00',
-          type: 'visitor_entry',
-          description: 'Visitor entry logged',
-          metadata: {
-            visitorName: 'Dr. Rajesh Kumar',
-            purpose: 'Veterinary inspection',
-            vehicleNumber: 'MH-12-AB-3456',
-            status: 'Disinfected'
-          }
-        },
-        {
-          id: 'extracted-2',
-          timestamp: '2025-10-05T10:15:00',
-          type: 'health',
-          description: 'Health inspection completed',
-          metadata: {
-            location: 'Shed A-1',
-            sick: '2',
-            mortality: '0',
-            status: 'Completed'
-          }
-        },
-        {
-          id: 'extracted-3',
-          timestamp: '2025-10-05T14:20:00',
-          type: 'cleaning',
-          description: 'Disinfection activity',
-          metadata: {
-            area: 'Feed storage area',
-            task: 'Cleaning and disinfection',
-            status: 'Clean'
-          }
-        },
-        {
-          id: 'extracted-4',
-          timestamp: '2025-10-05T16:00:00',
-          type: 'vehicle_entry',
-          description: 'Feed delivery truck',
-          metadata: {
-            vehicleNumber: 'UP-14-CD-7890',
-            purpose: 'Feed delivery - 500kg poultry feed',
-            status: 'Disinfected'
-          }
-        }
+        { id: 'extracted-1', timestamp: '2025-10-05T08:30:00', type: 'visitor_entry', description: 'Visitor entry logged', metadata: { visitorName: 'Dr. Rajesh Kumar', purpose: 'Veterinary inspection', status: 'Disinfected' } },
+        { id: 'extracted-2', timestamp: '2025-10-05T10:15:00', type: 'health', description: 'Health inspection completed', metadata: { location: 'Shed A-1', sick: '2', mortality: '0', status: 'Completed' } },
       ];
-      
       setExtractedLogs(mockExtractedLogs);
-      toast.success('Data extracted successfully! Found ' + mockExtractedLogs.length + ' log entries.', { id: 'ocr-loading' });
+      toast.success('Data extracted successfully!', { id: 'ocr-loading' });
     } catch (error) {
-      console.error('OCR processing error:', error);
-      toast.error('Failed to extract data from file. Please try again.', { id: 'ocr-loading' });
+      toast.error('Failed to extract data from file.', { id: 'ocr-loading' });
     } finally {
       setIsProcessing(false);
     }
@@ -219,33 +236,18 @@ const Logs = () => {
     setUploadedFile(null);
     setUploadedFileUrl('');
     setExtractedLogs([]);
-    if (uploadedFileUrl) {
-      URL.revokeObjectURL(uploadedFileUrl);
-    }
+    if (uploadedFileUrl) URL.revokeObjectURL(uploadedFileUrl);
   };
 
   const handleAnalyzeLogs = async () => {
     setIsAnalyzing(true);
-    toast.loading('🔍 Analyzing compliance logs...', { 
-      id: 'analysis-loading',
-      duration: Infinity
-    });
-    
+    toast.loading('Analyzing compliance logs...', { id: 'analysis-loading', duration: Infinity });
     try {
-      // Simulate analysis processing
       await new Promise(resolve => setTimeout(resolve, 2000));
-      
-      toast.success('✅ Compliance analysis completed!', { 
-        id: 'analysis-loading',
-        duration: 3000
-      });
-      
+      toast.success('Compliance analysis completed!', { id: 'analysis-loading', duration: 3000 });
       setAnalysisComplete(true);
     } catch (error) {
-      toast.error('❌ Analysis failed. Please try again.', { 
-        id: 'analysis-loading',
-        duration: 3000
-      });
+      toast.error('Analysis failed.', { id: 'analysis-loading', duration: 3000 });
     } finally {
       setIsAnalyzing(false);
     }
@@ -254,976 +256,686 @@ const Logs = () => {
   const handleGenerateReport = async () => {
     try {
       setIsDownloading(true);
-      
-      // First toast - Report generation started
-      toast.loading('📊 Report is being generated...', { 
-        id: 'report-loading',
-        duration: Infinity,
-        style: {
-          background: '#3B82F6',
-          color: 'white',
-        },
-      });
-      
-      // Add 2 second delay to simulate processing
+      toast.loading('Generating report...', { id: 'report-loading', duration: Infinity });
       await new Promise(resolve => setTimeout(resolve, 2000));
-      
-      // Update toast to show creating report
-      toast.loading('📄 Creating compliance report...', { 
-        id: 'report-loading',
-        duration: Infinity,
-        style: {
-          background: '#3B82F6',
-          color: 'white',
-        },
-      });
-      
-      // Get PDF as blob from API
       const blob = await complianceService.downloadComplianceReport('farm-001', 'monthly');
-      
-      // Create object URL from blob
       const url = window.URL.createObjectURL(blob);
-      
-      // Create invisible download link
       const link = document.createElement('a');
       link.href = url;
-      const formattedStartDate = startDate.replace(/-/g, '');
-      const formattedEndDate = endDate.replace(/-/g, '');
-      link.download = `compliance_report_${formattedStartDate}_to_${formattedEndDate}.pdf`;
-      
-      // Trigger download
+      link.download = `compliance_report_${startDate}_to_${endDate}.pdf`;
       document.body.appendChild(link);
       link.click();
-      
-      // Clean up resources
       window.URL.revokeObjectURL(url);
       document.body.removeChild(link);
-      
-      // Show success toast
-      toast.success(
-        `✅ Report downloaded successfully!\nDate range: ${new Date(startDate).toLocaleDateString()} - ${new Date(endDate).toLocaleDateString()}`,
-        { 
-          id: 'report-loading',
-          duration: 4000,
-          style: {
-            background: '#10B981',
-            color: 'white',
-          },
-        }
-      );
+      toast.success('Report downloaded!', { id: 'report-loading', duration: 4000 });
     } catch (error) {
-      console.error('Download error:', error);
-      toast.error(
-        '❌ Failed to generate compliance report. Please ensure the backend server is running.',
-        { 
-          id: 'report-loading',
-          duration: 4000,
-          style: {
-            background: '#EF4444',
-            color: 'white',
-          },
-        }
-      );
+      toast.error('Failed to generate report.', { id: 'report-loading', duration: 4000 });
     } finally {
       setIsDownloading(false);
     }
   };
 
+  const addMorbidityItem = () => {
+    setMorbidityForm({ ...morbidityForm, morbidity_reported: [...morbidityForm.morbidity_reported, ''] });
+  };
+
+  const updateMorbidityItem = (index: number, value: string) => {
+    const updated = [...morbidityForm.morbidity_reported];
+    updated[index] = value;
+    setMorbidityForm({ ...morbidityForm, morbidity_reported: updated });
+  };
+
+  const removeMorbidityItem = (index: number) => {
+    const updated = morbidityForm.morbidity_reported.filter((_, i) => i !== index);
+    setMorbidityForm({ ...morbidityForm, morbidity_reported: updated.length ? updated : [''] });
+  };
+
+  const renderFormFields = () => {
+    const inputClass = "w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all text-sm text-slate-800";
+    const labelClass = "block text-sm font-medium text-slate-700 mb-1.5";
+    const selectClass = inputClass + " cursor-pointer";
+
+    switch (selectedLogType) {
+      case 'visitor_entry':
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className={labelClass}>Visitor Name</label><input type="text" value={visitorForm.visitor_name} onChange={(e) => setVisitorForm({...visitorForm, visitor_name: e.target.value})} className={inputClass} placeholder="Enter visitor name" /></div>
+            <div><label className={labelClass}>Purpose</label><input type="text" value={visitorForm.purpose} onChange={(e) => setVisitorForm({...visitorForm, purpose: e.target.value})} className={inputClass} placeholder="Purpose of visit" /></div>
+            <div><label className={labelClass}>PPE Used</label><select value={visitorForm.ppe_used} onChange={(e) => setVisitorForm({...visitorForm, ppe_used: e.target.value})} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
+            <div><label className={labelClass}>Footbath Used</label><select value={visitorForm.footbath_used} onChange={(e) => setVisitorForm({...visitorForm, footbath_used: e.target.value})} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
+            <div><label className={labelClass}>Entry Date</label><input type="date" value={visitorForm.entry_date} onChange={(e) => setVisitorForm({...visitorForm, entry_date: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Entry Time</label><input type="time" value={visitorForm.entry_time} onChange={(e) => setVisitorForm({...visitorForm, entry_time: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Exit Date</label><input type="date" value={visitorForm.exit_date} onChange={(e) => setVisitorForm({...visitorForm, exit_date: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Exit Time</label><input type="time" value={visitorForm.exit_time} onChange={(e) => setVisitorForm({...visitorForm, exit_time: e.target.value})} className={inputClass} /></div>
+          </div>
+        );
+      case 'vehicle_entry':
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className={labelClass}>Vehicle Number</label><input type="text" value={vehicleForm.vehicle_number} onChange={(e) => setVehicleForm({...vehicleForm, vehicle_number: e.target.value})} className={inputClass} placeholder="e.g., MH-12-AB-1234" /></div>
+            <div><label className={labelClass}>Purpose</label><input type="text" value={vehicleForm.purpose} onChange={(e) => setVehicleForm({...vehicleForm, purpose: e.target.value})} className={inputClass} placeholder="Purpose of entry" /></div>
+            <div><label className={labelClass}>Vehicle Disinfected</label><select value={vehicleForm.vehicle_disinfected} onChange={(e) => setVehicleForm({...vehicleForm, vehicle_disinfected: e.target.value})} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
+            <div><label className={labelClass}>Entry Date</label><input type="date" value={vehicleForm.entry_date} onChange={(e) => setVehicleForm({...vehicleForm, entry_date: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Entry Time</label><input type="time" value={vehicleForm.entry_time} onChange={(e) => setVehicleForm({...vehicleForm, entry_time: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Exit Date</label><input type="date" value={vehicleForm.exit_date} onChange={(e) => setVehicleForm({...vehicleForm, exit_date: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Exit Time</label><input type="time" value={vehicleForm.exit_time} onChange={(e) => setVehicleForm({...vehicleForm, exit_time: e.target.value})} className={inputClass} /></div>
+          </div>
+        );
+      case 'vaccination':
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className={labelClass}>Vaccination Name</label><input type="text" value={vaccinationForm.vaccination_name} onChange={(e) => setVaccinationForm({...vaccinationForm, vaccination_name: e.target.value})} className={inputClass} placeholder="e.g., Newcastle Disease" /></div>
+            <div><label className={labelClass}>Location</label><select value={vaccinationForm.location} onChange={(e) => setVaccinationForm({...vaccinationForm, location: e.target.value})} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={vaccinationForm.date} onChange={(e) => setVaccinationForm({...vaccinationForm, date: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={vaccinationForm.time} onChange={(e) => setVaccinationForm({...vaccinationForm, time: e.target.value})} className={inputClass} /></div>
+          </div>
+        );
+      case 'mortality':
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className={labelClass}>Date</label><input type="date" value={mortalityForm.date} onChange={(e) => setMortalityForm({...mortalityForm, date: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Count</label><input type="number" min="0" value={mortalityForm.count} onChange={(e) => setMortalityForm({...mortalityForm, count: parseInt(e.target.value) || 0})} className={inputClass} /></div>
+            <div><label className={labelClass}>Disposal Method</label><input type="text" value={mortalityForm.disposal_method} onChange={(e) => setMortalityForm({...mortalityForm, disposal_method: e.target.value})} className={inputClass} placeholder="e.g., Deep burial" /></div>
+            <div><label className={labelClass}>Mortality Percentage</label><input type="number" min="0" max="100" step="0.1" value={mortalityForm.mortality_percent} onChange={(e) => setMortalityForm({...mortalityForm, mortality_percent: parseFloat(e.target.value) || 0})} className={inputClass} /></div>
+          </div>
+        );
+      case 'footbath_disinfection':
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className={labelClass}>Location</label><select value={footbathForm.location} onChange={(e) => setFootbathForm({...footbathForm, location: e.target.value})} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Status</label><select value={footbathForm.status} onChange={(e) => setFootbathForm({...footbathForm, status: e.target.value})} className={selectClass}><option value="yes">Completed</option><option value="no">Not Completed</option></select></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={footbathForm.date} onChange={(e) => setFootbathForm({...footbathForm, date: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={footbathForm.time} onChange={(e) => setFootbathForm({...footbathForm, time: e.target.value})} className={inputClass} /></div>
+          </div>
+        );
+      case 'shed_disinfection':
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className={labelClass}>Location</label><select value={shedDisinfectionForm.location} onChange={(e) => setShedDisinfectionForm({...shedDisinfectionForm, location: e.target.value})} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Status</label><select value={shedDisinfectionForm.status} onChange={(e) => setShedDisinfectionForm({...shedDisinfectionForm, status: e.target.value})} className={selectClass}><option value="yes">Completed</option><option value="no">Not Completed</option></select></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={shedDisinfectionForm.date} onChange={(e) => setShedDisinfectionForm({...shedDisinfectionForm, date: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={shedDisinfectionForm.time} onChange={(e) => setShedDisinfectionForm({...shedDisinfectionForm, time: e.target.value})} className={inputClass} /></div>
+          </div>
+        );
+      case 'water_disinfection':
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className={labelClass}>Date</label><input type="date" value={waterDisinfectionForm.date} onChange={(e) => setWaterDisinfectionForm({...waterDisinfectionForm, date: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={waterDisinfectionForm.time} onChange={(e) => setWaterDisinfectionForm({...waterDisinfectionForm, time: e.target.value})} className={inputClass} /></div>
+            <div className="md:col-span-2"><label className={labelClass}>Chlorine Added</label><select value={waterDisinfectionForm.chlorine_added} onChange={(e) => setWaterDisinfectionForm({...waterDisinfectionForm, chlorine_added: e.target.value})} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
+          </div>
+        );
+      case 'waste_disposal':
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className={labelClass}>Waste Type</label><select value={wasteDisposalForm.waste_type} onChange={(e) => setWasteDisposalForm({...wasteDisposalForm, waste_type: e.target.value})} className={selectClass}>{wasteTypeOptions.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Location</label><select value={wasteDisposalForm.location} onChange={(e) => setWasteDisposalForm({...wasteDisposalForm, location: e.target.value})} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Disposal Method</label><select value={wasteDisposalForm.disposal_method} onChange={(e) => setWasteDisposalForm({...wasteDisposalForm, disposal_method: e.target.value})} className={selectClass}>{disposalMethodOptions.map(m => <option key={m} value={m}>{m.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={wasteDisposalForm.date} onChange={(e) => setWasteDisposalForm({...wasteDisposalForm, date: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={wasteDisposalForm.time} onChange={(e) => setWasteDisposalForm({...wasteDisposalForm, time: e.target.value})} className={inputClass} /></div>
+          </div>
+        );
+      case 'disease_report':
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className={labelClass}>Location</label><select value={diseaseReportForm.location} onChange={(e) => setDiseaseReportForm({...diseaseReportForm, location: e.target.value})} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Disease Name</label><input type="text" value={diseaseReportForm.disease_name} onChange={(e) => setDiseaseReportForm({...diseaseReportForm, disease_name: e.target.value})} className={inputClass} placeholder="Enter disease name" /></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={diseaseReportForm.date} onChange={(e) => setDiseaseReportForm({...diseaseReportForm, date: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={diseaseReportForm.time} onChange={(e) => setDiseaseReportForm({...diseaseReportForm, time: e.target.value})} className={inputClass} /></div>
+          </div>
+        );
+      case 'morbidity':
+        return (
+          <div className="space-y-4">
+            <label className={labelClass}>Morbidity Cases Reported</label>
+            {morbidityForm.morbidity_reported.map((item, index) => (
+              <div key={index} className="flex gap-3">
+                <input type="text" value={item} onChange={(e) => updateMorbidityItem(index, e.target.value)} className={inputClass} placeholder="Describe morbidity case..." />
+                {morbidityForm.morbidity_reported.length > 1 && (
+                  <button type="button" onClick={() => removeMorbidityItem(index)} className="px-3 py-2 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-colors text-sm font-medium">Remove</button>
+                )}
+              </div>
+            ))}
+            <button type="button" onClick={addMorbidityItem} className="w-full py-2.5 border-2 border-dashed border-slate-300 rounded-xl text-slate-600 hover:border-emerald-400 hover:text-emerald-600 transition-colors text-sm font-medium">+ Add Another Case</button>
+          </div>
+        );
+      case 'egg_production':
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div>
+              <label className={labelClass}>Count Status</label>
+              <div className="grid grid-cols-3 gap-3 mt-1">
+                {(['low', 'medium', 'high'] as const).map((status) => (
+                  <button key={status} type="button" onClick={() => setEggProductionForm({...eggProductionForm, count_status: status})}
+                    className={cn('px-4 py-2.5 rounded-xl border-2 text-sm font-medium capitalize transition-all',
+                      eggProductionForm.count_status === status ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-600 hover:border-emerald-300'
+                    )}>{status}</button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className={labelClass}>Defect Noticed</label>
+              <div className="grid grid-cols-2 gap-3 mt-1">
+                {(['yes', 'no'] as const).map((val) => (
+                  <button key={val} type="button" onClick={() => setEggProductionForm({...eggProductionForm, defect_noticed: val})}
+                    className={cn('px-4 py-2.5 rounded-xl border-2 text-sm font-medium capitalize transition-all',
+                      eggProductionForm.defect_noticed === val ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-600 hover:border-emerald-300'
+                    )}>{val}</button>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      case 'feed_check':
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className={labelClass}>Date</label><input type="date" value={feedCheckForm.date} onChange={(e) => setFeedCheckForm({...feedCheckForm, date: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={feedCheckForm.time} onChange={(e) => setFeedCheckForm({...feedCheckForm, time: e.target.value})} className={inputClass} /></div>
+            <div className="md:col-span-2">
+              <label className={labelClass}>Percentage of Feed Given</label>
+              <div className="relative">
+                <input type="number" min="0" max="100" value={feedCheckForm.percentage} onChange={(e) => setFeedCheckForm({...feedCheckForm, percentage: parseFloat(e.target.value) || 0})} className={inputClass} />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400">%</span>
+              </div>
+              <div className="mt-2 h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div style={{ width: `${Math.min(100, Math.max(0, feedCheckForm.percentage))}%` }} className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-300" />
+              </div>
+            </div>
+          </div>
+        );
+      case 'general_note':
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className={labelClass}>Location</label><select value={generalNoteForm.location} onChange={(e) => setGeneralNoteForm({...generalNoteForm, location: e.target.value})} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
+            <div><label className={labelClass}>Date</label><input type="date" value={generalNoteForm.date} onChange={(e) => setGeneralNoteForm({...generalNoteForm, date: e.target.value})} className={inputClass} /></div>
+            <div><label className={labelClass}>Time</label><input type="time" value={generalNoteForm.time} onChange={(e) => setGeneralNoteForm({...generalNoteForm, time: e.target.value})} className={inputClass} /></div>
+            <div className="md:col-span-2"><label className={labelClass}>Note</label><textarea value={generalNoteForm.note} onChange={(e) => setGeneralNoteForm({...generalNoteForm, note: e.target.value})} rows={4} className={cn(inputClass, 'resize-none')} placeholder="Enter your notes here..." /></div>
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="min-h-screen">
       <Toaster position="top-right" />
-      <div>
-        <h1 className="text-3xl font-bold text-slate-800">Activity Logs</h1>
-        <p className="text-slate-600 mt-1">Track farm activities and generate compliance reports</p>
+      
+      {/* Header */}
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-slate-800 mb-2">
+          <GradientText>Activity Logs</GradientText>
+        </h1>
+        <p className="text-slate-600">Track farm activities, record biosecurity events, and generate compliance reports</p>
       </div>
 
-      <div className="bg-white rounded-lg shadow-md border border-slate-200">
-        <div className="border-b border-slate-200">
-          <div className="flex space-x-1 p-2">
+      {/* Tabs */}
+      <div className="flex gap-2 p-1.5 bg-white border border-slate-200 rounded-2xl w-fit mb-8 shadow-sm">
+        {[
+          { id: 'make', label: 'Create Log', icon: FileText },
+          { id: 'view', label: 'View Logs', icon: List },
+          { id: 'compliance', label: 'Compliance', icon: BarChart3 },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id as TabType)}
+              className={cn(
+                'flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-200',
+                activeTab === tab.id
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/25'
+                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+              )}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Create Log Tab */}
+      {activeTab === 'make' && (
+        <div className="space-y-6">
+          {/* Input Type Selection */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[
-              { id: 'make', label: 'Make Log', icon: FileText },
-              { id: 'view', label: 'View Logs & Generate Report', icon: List },
-              { id: 'compliance', label: 'Compliance Analysis', icon: BarChart3 },
-            ].map((tab) => {
-              const Icon = tab.icon;
+              { id: 'form', label: 'Quick Entry', icon: List, desc: 'Digital form entry' },
+              { id: 'notes', label: 'Upload Notes', icon: Upload, desc: 'Upload handwritten notes' },
+              { id: 'voice', label: 'Voice Log', icon: Mic, desc: 'Record audio logs' },
+            ].map((type) => {
+              const Icon = type.icon;
+              const isSelected = logInputType === type.id;
               return (
                 <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id as TabType)}
-                  className={`flex items-center space-x-2 px-4 py-3 rounded-lg font-medium transition-colors ${
-                    activeTab === tab.id
-                      ? 'bg-green-100 text-green-700'
-                      : 'text-slate-600 hover:bg-slate-100'
-                  }`}
+                  key={type.id}
+                  onClick={() => setLogInputType(type.id as LogInputType)}
+                  className={cn(
+                    'relative p-5 rounded-2xl text-left transition-all duration-300 border-2 group',
+                    isSelected
+                      ? 'border-emerald-500 bg-gradient-to-br from-emerald-50 to-teal-50 shadow-lg shadow-emerald-500/10'
+                      : 'border-slate-200 bg-white hover:border-emerald-300 hover:shadow-md'
+                  )}
                 >
-                  <Icon className="w-5 h-5" />
-                  <span>{tab.label}</span>
+                  <div className={cn(
+                    'w-12 h-12 rounded-xl flex items-center justify-center mb-4 transition-all',
+                    isSelected 
+                      ? 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/30' 
+                      : 'bg-slate-100 text-slate-500 group-hover:bg-emerald-100 group-hover:text-emerald-600'
+                  )}>
+                    <Icon className="w-6 h-6" />
+                  </div>
+                  <div className="font-semibold text-slate-900 mb-1">{type.label}</div>
+                  <div className="text-sm text-slate-500">{type.desc}</div>
                 </button>
               );
             })}
           </div>
-        </div>
 
-        <div className="p-6">
-          {activeTab === 'make' && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {[
-                  { id: 'notes', label: 'Notes', icon: FileText },
-                  { id: 'form', label: 'Quick Entry', icon: List },
-                  { id: 'voice', label: 'Voice Log', icon: Mic },
-                  { id: 'photo', label: 'Photo Upload', icon: Image },
-                ].map((type) => {
-                  const Icon = type.icon;
-                  return (
-                    <button
-                      key={type.id}
-                      onClick={() => setLogInputType(type.id as LogInputType)}
-                      className={`p-4 border-2 rounded-lg flex flex-col items-center space-y-2 transition-all ${
-                        logInputType === type.id
-                          ? 'border-green-500 bg-green-50'
-                          : 'border-slate-300 hover:border-green-300'
-                      }`}
-                    >
-                      <Icon className="w-6 h-6 text-slate-600" />
-                      <span className="text-sm font-medium text-slate-700">{type.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {logInputType === 'notes' && (
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Upload Farmer Notes (PDF/Image)
-                    </label>
-                    <div className="border-2 border-dashed border-slate-300 rounded-lg p-6 text-center hover:border-green-500 transition-colors">
-                      {!uploadedFileUrl ? (
-                        <div>
-                          <Upload className="w-12 h-12 text-slate-400 mx-auto mb-4" />
-                          <p className="text-lg font-medium text-slate-700 mb-2">
-                            Upload Farmer Notes for OCR Processing
-                          </p>
-                          <p className="text-sm text-slate-600 mb-4">
-                            Upload PDF or image files of handwritten/printed farmer notes. AI will extract and convert them to digital logs.
-                          </p>
-                          <label className="inline-block px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 cursor-pointer transition-colors">
-                            <input
-                              type="file"
-                              accept=".pdf,.jpg,.jpeg,.png,.gif"
-                              onChange={handleFileUpload}
-                              className="hidden"
-                            />
-                            Select File
-                          </label>
-                          <p className="text-xs text-slate-500 mt-2">
-                            Supports: PDF, JPG, PNG (Max 10MB)
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="space-y-4">
-                          <div className="flex items-center justify-between bg-slate-50 p-4 rounded-lg">
-                            <div className="flex items-center space-x-3">
-                              <FileImage className="w-8 h-8 text-green-600" />
-                              <div className="text-left">
-                                <p className="font-medium text-slate-700">{uploadedFile?.name}</p>
-                                <p className="text-sm text-slate-500">
-                                  {uploadedFile ? (uploadedFile.size / 1024 / 1024).toFixed(2) + ' MB' : ''}
-                                </p>
-                              </div>
-                            </div>
-                            <button
-                              onClick={removeUploadedFile}
-                              className="p-2 text-slate-400 hover:text-red-500 transition-colors"
-                            >
-                              <X className="w-5 h-5" />
-                            </button>
-                          </div>
-                          
-                          {isProcessing && (
-                            <div className="flex items-center justify-center space-x-3 py-6">
-                              <Loader2 className="w-6 h-6 text-green-600 animate-spin" />
-                              <span className="text-slate-700 font-medium">Processing document with OCR...</span>
-                            </div>
-                          )}
-                          
-                          {extractedLogs.length > 0 && !isProcessing && (
-                            <div className="space-y-4">
-                              <div className="flex items-center space-x-2 text-green-700 bg-green-50 p-3 rounded-lg">
-                                <CheckCircle className="w-5 h-5" />
-                                <span className="font-medium">Successfully extracted {extractedLogs.length} log entries</span>
-                              </div>
-                              
-                              <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-                                <div className="bg-slate-50 px-4 py-3 border-b border-slate-200">
-                                  <h4 className="font-semibold text-slate-800">Extracted Logs</h4>
-                                </div>
-                                <div className="overflow-x-auto max-h-64 overflow-y-auto">
-                                  <table className="w-full border-collapse">
-                                    <thead className="bg-slate-50 sticky top-0">
-                                      <tr>
-                                        <th className="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700 text-sm">Date & Time</th>
-                                        <th className="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700 text-sm">Log Type</th>
-                                        <th className="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700 text-sm">Details</th>
-                                        <th className="border border-slate-300 px-3 py-2 text-left font-semibold text-slate-700 text-sm">Status</th>
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      {extractedLogs.map((log, index) => {
-                                        const formatDateTime = (timestamp: string) => {
-                                          const date = new Date(timestamp);
-                                          return date.toLocaleDateString('en-US', {
-                                            month: 'short',
-                                            day: 'numeric',
-                                            hour: '2-digit',
-                                            minute: '2-digit',
-                                            hour12: true
-                                          });
-                                        };
-
-                                        const getLogTypeDisplay = (type: string) => {
-                                          switch (type) {
-                                            case 'vehicle_entry': return 'Access: Vehicle';
-                                            case 'visitor_entry': return 'Access: Visitor';
-                                            case 'health': return 'Health';
-                                            case 'cleaning': return 'Cleaning';
-                                            case 'feeding': return 'Feed & Water';
-                                            default: return type;
-                                          }
-                                        };
-
-                                        const getDetailsDisplay = (log: any) => {
-                                          const meta = log.metadata || {};
-                                          switch (log.type) {
-                                            case 'vehicle_entry':
-                                              return `Reg. No.: ${meta.vehicleNumber || 'N/A'} | Purpose: ${meta.purpose || 'N/A'}`;
-                                            case 'visitor_entry':
-                                              return `Name: ${meta.visitorName || 'N/A'} | Purpose: ${meta.purpose || 'N/A'}`;
-                                            case 'health':
-                                              return `Location: ${meta.location || 'N/A'} | Sick: ${meta.sick || '0'} | Mortality: ${meta.mortality || '0'}`;
-                                            case 'cleaning':
-                                              return `Area: ${meta.area || 'N/A'} | Task: ${meta.task || 'N/A'}`;
-                                            default:
-                                              return log.description || 'No details available';
-                                          }
-                                        };
-
-                                        const getStatusColor = (status: string) => {
-                                          switch (status?.toLowerCase()) {
-                                            case 'disinfected': return 'text-green-700 bg-green-100';
-                                            case 'completed': return 'text-green-700 bg-green-100';
-                                            case 'clean': return 'text-green-700 bg-green-100';
-                                            default: return 'text-slate-600 bg-slate-100';
-                                          }
-                                        };
-
-                                        return (
-                                          <tr key={index} className="hover:bg-slate-50">
-                                            <td className="border border-slate-300 px-3 py-2 text-sm font-medium">
-                                              {formatDateTime(log.timestamp)}
-                                            </td>
-                                            <td className="border border-slate-300 px-3 py-2 text-sm">
-                                              {getLogTypeDisplay(log.type)}
-                                            </td>
-                                            <td className="border border-slate-300 px-3 py-2 text-xs">
-                                              {getDetailsDisplay(log)}
-                                            </td>
-                                            <td className="border border-slate-300 px-3 py-2">
-                                              {log.metadata?.status && (
-                                                <span className={`px-2 py-1 rounded text-xs font-medium ${getStatusColor(log.metadata.status)}`}>
-                                                  {log.metadata.status}
-                                                </span>
-                                              )}
-                                            </td>
-                                          </tr>
-                                        );
-                                      })}
-                                    </tbody>
-                                  </table>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Timestamp
-                    </label>
-                    <input
-                      type="datetime-local"
-                      value={new Date().toISOString().slice(0, 16)}
-                      className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {logInputType === 'form' && (
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Activity Type
-                    </label>
-                    <select
-                      value={formData.type}
-                      onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                      className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                    >
-                      <option value="">Select activity type...</option>
-                      <option value="vehicle_entry">Vehicle Entry</option>
-                      <option value="visitor_entry">Visitor Entry</option>
-                      <option value="vaccination">Vaccination Drive</option>
-                      <option value="vet_visit">Vet Visit</option>
-                      <option value="cleaning">Cleaning & Disinfection</option>
-                      <option value="feeding">Feeding Activity</option>
-                    </select>
-                  </div>
-
-                  {(formData.type === 'visitor_entry' || formData.type === 'vet_visit') && (
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-2">
-                        Name
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.name}
-                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        placeholder="Enter visitor name"
-                        className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                      />
-                    </div>
-                  )}
-
-                  {formData.type === 'vehicle_entry' && (
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-2">
-                        Vehicle Number
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.vehicleNumber}
-                        onChange={(e) =>
-                          setFormData({ ...formData, vehicleNumber: e.target.value })
-                        }
-                        placeholder="Enter vehicle number"
-                        className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                      />
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">Notes</label>
-                    <textarea
-                      value={formData.notes}
-                      onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                      rows={4}
-                      placeholder="Additional details..."
-                      className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                    ></textarea>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Timestamp
-                    </label>
-                    <input
-                      type="datetime-local"
-                      value={formData.timestamp}
-                      onChange={(e) => setFormData({ ...formData, timestamp: e.target.value })}
-                      className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {logInputType === 'voice' && (
-                <div className="space-y-4">
-                  <div className="border-2 border-dashed border-slate-300 rounded-lg p-12 text-center">
-                    <Mic
-                      className={`w-16 h-16 mx-auto mb-4 ${
-                        isRecording ? 'text-red-500 animate-pulse' : 'text-slate-400'
-                      }`}
-                    />
-                    <p className="text-lg font-medium text-slate-700 mb-2">
-                      {isRecording ? 'Recording...' : 'Voice Logging'}
-                    </p>
-                    <p className="text-sm text-slate-600 mb-6">
-                      Speak naturally in your preferred language
-                    </p>
-                    <button
-                      onClick={() => setIsRecording(!isRecording)}
-                      className={`px-8 py-3 rounded-lg font-medium transition-all ${
-                        isRecording
-                          ? 'bg-red-600 text-white hover:bg-red-700'
-                          : 'bg-green-600 text-white hover:bg-green-700'
-                      }`}
-                    >
-                      {isRecording ? 'Stop Recording' : 'Start Recording'}
-                    </button>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-2">
-                      Language
-                    </label>
-                    <select className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent">
-                      <option>English</option>
-                      <option>Hindi</option>
-                      <option>Malayalam</option>
-                      <option>Punjabi</option>
-                      <option>Tamil</option>
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              {logInputType === 'photo' && (
-                <div className="space-y-4">
-                  <div className="border-2 border-dashed border-slate-300 rounded-lg p-12 text-center hover:border-green-500 transition-colors cursor-pointer">
-                    <Image className="w-16 h-16 text-slate-400 mx-auto mb-4" />
-                    <p className="text-lg font-medium text-slate-700 mb-2">
-                      Upload Photo for Analysis
-                    </p>
-                    <p className="text-sm text-slate-600 mb-4">
-                      AI will automatically detect and log events from the image
-                    </p>
-                    <button className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700">
-                      Select Photos
-                    </button>
-                  </div>
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                    <p className="text-sm text-blue-800">
-                      <strong>Example:</strong> Upload a photo of vehicle entry, and the system
-                      will extract vehicle number, timestamp, and log the entry automatically.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              <button
-                onClick={handleSaveLog}
-                className="w-full px-6 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg font-medium hover:from-green-700 hover:to-emerald-700 transition-all shadow-lg"
-              >
-                Save Activity Log
-              </button>
-            </div>
-          )}
-
-          {activeTab === 'view' && (
-            <div className="space-y-6">
-              {/* Generate Report Section - Collapsible */}
-              {isReportExpanded && (
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-xl font-bold text-slate-800 flex items-center">
-                      <Download className="w-6 h-6 mr-2" />
-                      Generate Report
-                    </h2>
-                    <button
-                      onClick={() => setIsReportExpanded(false)}
-                      className="text-slate-500 hover:text-slate-700 text-sm"
-                    >
-                      ✕ Close
-                    </button>
-                  </div>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-2">
-                        Start Date
-                      </label>
-                      <input
-                        type="date"
-                        value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
-                        className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-2">
-                        End Date
-                      </label>
-                      <input
-                        type="date"
-                        value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
-                        className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                    </div>
-                    <div className="flex items-end">
-                      <button
-                        onClick={handleGenerateReport}
-                        disabled={isDownloading}
-                        className="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-lg font-medium hover:from-blue-700 hover:to-cyan-700 transition-all shadow-lg flex items-center justify-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <Download className="w-5 h-5" />
-                        <span>{isDownloading ? 'Generating...' : 'Generate PDF'}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="bg-white border border-blue-200 rounded-lg p-4">
-                    <h3 className="font-semibold text-slate-800 mb-2">Report Contents:</h3>
-                    <div className="bg-blue-50 p-3 rounded-lg mb-3">
-                      <p className="text-sm text-blue-800 font-medium">
-                        📅 Report Period: {new Date(startDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} - {new Date(endDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-                      </p>
-                    </div>
-                    <ul className="space-y-1 text-sm text-slate-700">
-                      <li>• Page 1: Farm overview with weather and environmental data charts</li>
-                      <li>• Page 2: Visitor and vehicle logs with farm details</li>
-                      <li>• Page 3: Sensor and IoT data with health vitals visualization</li>
-                      <li>• Page 4: Daily tasks and biosecurity compliance tracking</li>
-                    </ul>
-                  </div>
-                </div>
-              )}
-
-              {/* View Logs Section */}
-              <div className="bg-white rounded-lg border border-slate-200">
-                <div className="flex items-center justify-between p-4 border-b border-slate-200">
-                  <h2 className="text-xl font-bold text-slate-800">Biosecurity Logbook</h2>
-                  <div className="flex items-center space-x-3">
-                    {!isReportExpanded && (
-                      <button
-                        onClick={() => setIsReportExpanded(true)}
-                        disabled={isDownloading}
-                        className="px-4 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-lg font-medium hover:from-blue-700 hover:to-cyan-700 transition-all shadow-sm flex items-center space-x-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <Download className="w-4 h-4" />
-                        <span>{isDownloading ? 'Generating...' : 'Generate Report'}</span>
-                      </button>
-                    )}
-                    <div className="flex items-center space-x-2">
-                      <Calendar className="w-5 h-5 text-slate-400" />
-                      <select className="px-3 py-2 border border-slate-300 rounded-lg text-sm">
-                        <option>Last 7 days</option>
-                        <option>Last 30 days</option>
-                        <option>Last 3 months</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-4">
-                  <div className="mb-4 text-sm text-slate-600">
-                    <strong>Displaying Logs for:</strong> September 1, 2025 – October 5, 2025
-                  </div>
-                  
-                  {/* Table */}
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse">
-                      <thead>
-                        <tr className="bg-slate-50">
-                          <th className="border border-slate-300 px-4 py-3 text-left font-semibold text-slate-700">Date & Time</th>
-                          <th className="border border-slate-300 px-4 py-3 text-left font-semibold text-slate-700">Log Type</th>
-                          <th className="border border-slate-300 px-4 py-3 text-left font-semibold text-slate-700">Details</th>
-                          <th className="border border-slate-300 px-4 py-3 text-left font-semibold text-slate-700">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {mockActivityLogs
-                          .slice((currentPage - 1) * logsPerPage, currentPage * logsPerPage)
-                          .map((log) => {
-                            const formatDateTime = (timestamp: string) => {
-                              const date = new Date(timestamp);
-                              return date.toLocaleDateString('en-US', {
-                                month: 'short',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                hour12: true
-                              });
-                            };
-
-                            const getLogTypeDisplay = (type: string) => {
-                              switch (type) {
-                                case 'vehicle_entry': return 'Access: Vehicle';
-                                case 'visitor_entry': return 'Access: Visitor';
-                                case 'vet_visit': return 'Access: Visitor';
-                                case 'health': return 'Health';
-                                case 'cleaning': return 'Cleaning';
-                                case 'feeding': return 'Feed & Water';
-                                case 'medication': return 'Medication';
-                                case 'other': return 'Other';
-                                default: return type;
-                              }
-                            };
-
-                            const getDetailsDisplay = (log: any) => {
-                              const meta = log.metadata || {};
-                              switch (log.type) {
-                                case 'vehicle_entry':
-                                  return `Reg. No.: ${meta.vehicleNumber || 'N/A'} | Purpose: ${meta.purpose || 'N/A'}`;
-                                case 'visitor_entry':
-                                case 'vet_visit':
-                                  return `Name: ${meta.visitorName || 'N/A'} | Purpose: ${meta.purpose || 'N/A'}`;
-                                case 'health':
-                                  return `Location: ${meta.location || 'N/A'} | Sick: ${meta.sick || '0'} | Mortality: ${meta.mortality || '0'}`;
-                                case 'cleaning':
-                                  return `Area: ${meta.area || 'N/A'} | Task: ${meta.task || 'N/A'}`;
-                                case 'feeding':
-                                  return `Type: ${meta.type || 'N/A'}${meta.notes ? ` | Notes: ${meta.notes}` : ''}`;
-                                case 'medication':
-                                  return `Location: ${meta.location || 'N/A'} | Type: ${meta.type || 'N/A'}${meta.notes ? ` | Notes: ${meta.notes}` : ''}`;
-                                case 'other':
-                                  return `Task: ${meta.task || 'N/A'}${meta.notes ? ` | Notes: ${meta.notes}` : ''}`;
-                                default:
-                                  return meta.notes || log.description;
-                              }
-                            };
-
-                            const getStatusColor = (status: string) => {
-                              switch (status?.toLowerCase()) {
-                                case 'disinfected': return 'text-green-700 bg-green-100';
-                                case 'completed': return 'text-green-700 bg-green-100';
-                                case 'clean': return 'text-green-700 bg-green-100';
-                                case 'alert': return 'text-red-700 bg-red-100';
-                                case 'breach': return 'text-red-700 bg-red-100';
-                                case 'action required': return 'text-yellow-700 bg-yellow-100';
-                                default: return 'text-slate-600';
-                              }
-                            };
-
-                            return (
-                              <tr key={log.id} className="hover:bg-slate-50">
-                                <td className="border border-slate-300 px-4 py-3 font-medium">
-                                  {formatDateTime(log.timestamp)}
-                                </td>
-                                <td className="border border-slate-300 px-4 py-3">
-                                  {getLogTypeDisplay(log.type)}
-                                </td>
-                                <td className="border border-slate-300 px-4 py-3 text-sm">
-                                  {getDetailsDisplay(log)}
-                                </td>
-                                <td className="border border-slate-300 px-4 py-3">
-                                  {log.metadata?.status && (
-                                    <span className={`px-2 py-1 rounded text-xs font-medium ${getStatusColor(log.metadata.status)}`}>
-                                      {log.metadata.status}
-                                    </span>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Pagination */}
-                  <div className="flex items-center justify-between mt-6 pt-4 border-t border-slate-200">
-                    <div className="text-sm text-slate-600">
-                      Showing {(currentPage - 1) * logsPerPage + 1} to {Math.min(currentPage * logsPerPage, mockActivityLogs.length)} of {mockActivityLogs.length} entries
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <button
-                        onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                        disabled={currentPage === 1}
-                        className="px-3 py-2 border border-slate-300 rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-50 flex items-center space-x-1"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                        <span>Previous</span>
-                      </button>
-                      
-                      <div className="flex items-center space-x-1">
-                        {Array.from({ length: Math.ceil(mockActivityLogs.length / logsPerPage) }, (_, i) => i + 1)
-                          .slice(Math.max(0, currentPage - 3), Math.min(Math.ceil(mockActivityLogs.length / logsPerPage), currentPage + 2))
-                          .map((page) => (
-                            <button
-                              key={page}
-                              onClick={() => setCurrentPage(page)}
-                              className={`px-3 py-2 text-sm font-medium rounded-lg ${
-                                currentPage === page
-                                  ? 'bg-blue-600 text-white'
-                                  : 'border border-slate-300 text-slate-700 hover:bg-slate-50'
-                              }`}
-                            >
-                              {page}
-                            </button>
-                          ))}
-                      </div>
-
-                      <button
-                        onClick={() => setCurrentPage(prev => Math.min(prev + 1, Math.ceil(mockActivityLogs.length / logsPerPage)))}
-                        disabled={currentPage === Math.ceil(mockActivityLogs.length / logsPerPage)}
-                        className="px-3 py-2 border border-slate-300 rounded-lg text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-slate-50 flex items-center space-x-1"
-                      >
-                        <span>Next</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'compliance' && (
-            <div className="space-y-6">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-slate-800">
-                  Compliance Analysis & Improvement Suggestions
-                </h2>
-                {!analysisComplete && (
-                  <button
-                    onClick={handleAnalyzeLogs}
-                    disabled={isAnalyzing}
-                    className="px-6 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-lg font-medium hover:from-blue-700 hover:to-cyan-700 transition-all shadow-md flex items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          {/* Quick Entry Form */}
+          {logInputType === 'form' && (
+            <GlowCard glowColor="green">
+              {/* Log Type Selector - Dropdown */}
+              <div className="mb-8">
+                <label className="block text-sm font-semibold text-slate-700 mb-3">Select Log Type</label>
+                <div className="relative">
+                  <select
+                    value={selectedLogType}
+                    onChange={(e) => setSelectedLogType(e.target.value as LogFormType)}
+                    className="w-full md:w-96 px-4 py-3 pr-10 rounded-xl border-2 border-slate-200 bg-white text-slate-800 font-medium focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all appearance-none cursor-pointer"
                   >
-                    {isAnalyzing ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Analyzing...</span>
-                      </>
-                    ) : (
-                      <>
-                        <BarChart3 className="w-4 h-4" />
-                        <span>Analyze Compliance</span>
-                      </>
+                    {(Object.keys(logTypeConfig) as LogFormType[]).map((type) => (
+                      <option key={type} value={type}>
+                        {logTypeConfig[type].label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+                </div>
+              </div>
+
+              {/* Dynamic Form */}
+              <div className="bg-slate-50/50 rounded-2xl p-6 border border-slate-100">
+                <div className="flex items-center gap-3 mb-6">
+                  {(() => { const Icon = logTypeConfig[selectedLogType].icon; return <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20"><Icon className="w-5 h-5 text-white" /></div>; })()}
+                  <div>
+                    <h3 className="font-bold text-slate-800">{logTypeConfig[selectedLogType].label}</h3>
+                    <p className="text-sm text-slate-500">Fill in the details below</p>
+                  </div>
+                </div>
+                {renderFormFields()}
+              </div>
+
+              <div className="mt-8 flex justify-end">
+                <button onClick={handleSaveLog} className="px-8 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-xl hover:shadow-emerald-500/30 transition-all hover:-translate-y-0.5 active:translate-y-0">
+                  Save Log Entry
+                </button>
+              </div>
+            </GlowCard>
+          )}
+
+          {/* Upload Notes */}
+          {logInputType === 'notes' && (
+            <GlowCard glowColor="blue">
+              <div className="border-2 border-dashed border-slate-300 rounded-2xl p-10 text-center hover:border-emerald-500 transition-colors bg-slate-50/50">
+                {!uploadedFileUrl ? (
+                  <div className="flex flex-col items-center">
+                    <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center mb-6 shadow-xl shadow-emerald-500/30">
+                      <Upload className="w-10 h-10 text-white" />
+                    </div>
+                    <h3 className="text-xl font-bold text-slate-800 mb-2">Upload Farmer Notes</h3>
+                    <p className="text-slate-600 mb-6 max-w-md">
+                      Upload PDF or image files of handwritten notes. AI will automatically extract and digitize the content.
+                    </p>
+                    <label className="px-8 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-emerald-500/20 cursor-pointer transition-all">
+                      <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={handleFileUpload} className="hidden" />
+                      Select File
+                    </label>
+                    <p className="text-xs text-slate-400 mt-4">Supports: PDF, JPG, PNG (Max 10MB)</p>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                      <div className="flex items-center space-x-4">
+                        <div className="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center">
+                          <FileImage className="w-6 h-6 text-emerald-600" />
+                        </div>
+                        <div className="text-left">
+                          <p className="font-semibold text-slate-900">{uploadedFile?.name}</p>
+                          <p className="text-xs text-slate-500">{uploadedFile ? (uploadedFile.size / 1024 / 1024).toFixed(2) + ' MB' : ''}</p>
+                        </div>
+                      </div>
+                      <button onClick={removeUploadedFile} className="p-2 text-slate-400 hover:text-red-500 transition-colors"><X className="w-5 h-5" /></button>
+                    </div>
+                    {isProcessing && (
+                      <div className="flex flex-col items-center py-8">
+                        <Loader2 className="w-10 h-10 text-emerald-500 animate-spin mb-4" />
+                        <p className="text-slate-600 font-medium">Extracting data with AI...</p>
+                      </div>
                     )}
-                  </button>
+                    {extractedLogs.length > 0 && !isProcessing && (
+                      <div className="text-left">
+                        <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 p-4 rounded-xl mb-4 border border-emerald-100">
+                          <CheckCircle2 className="w-5 h-5" />
+                          <span className="font-semibold">Extracted {extractedLogs.length} entries</span>
+                        </div>
+                        <button onClick={handleSaveLog} className="w-full px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold">Save Extracted Logs</button>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
+            </GlowCard>
+          )}
 
-              {!analysisComplete && !isAnalyzing && (
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-8 text-center">
-                  <BarChart3 className="w-16 h-16 text-slate-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold text-slate-700 mb-2">
-                    Compliance Analysis
-                  </h3>
-                  <p className="text-slate-600 mb-4">
-                    Click "Analyze Compliance" to generate a comprehensive analysis of your farm's biosecurity compliance based on recent logs and activities.
-                  </p>
-                  <p className="text-sm text-slate-500">
-                    Analysis includes access control, sanitation protocols, health management, and improvement recommendations.
-                  </p>
-                </div>
-              )}
-
-              {isAnalyzing && (
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-8 text-center">
-                  <Loader2 className="w-16 h-16 text-blue-600 mx-auto mb-4 animate-spin" />
-                  <h3 className="text-lg font-semibold text-blue-800 mb-2">
-                    Analyzing Compliance Logs...
-                  </h3>
-                  <p className="text-blue-700 mb-4">
-                    Processing activity logs, visitor entries, sanitation records, and health data to generate comprehensive compliance insights.
-                  </p>
-                  <div className="bg-white rounded-lg p-4 text-left">
-                    <div className="space-y-2 text-sm text-blue-700">
-                      <div className="flex items-center space-x-2">
-                        <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                        <span>✓ Processing visitor and vehicle logs</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                        <span>✓ Analyzing sanitation and cleaning records</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-                        <span>⏳ Evaluating health management protocols</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <div className="w-2 h-2 bg-slate-300 rounded-full"></div>
-                        <span>⏳ Generating improvement recommendations</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {analysisComplete && (
-                <div className="space-y-6">
-                  {/* Overall Grade Section */}
-                  <div className="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-lg p-6">
-                    <div className="text-center">
-                      <div className="text-5xl font-bold text-green-600 mb-2">
-                        {complianceScore}%
-                      </div>
-                      <div className="text-xl font-semibold text-green-800 mb-2">
-                        {complianceGrade}
-                      </div>
-                      <div className="text-sm text-green-700">
-                        Exceptional biosecurity compliance with minor areas for improvement
-                      </div>
-                      <div className="mt-4 flex items-center justify-center text-green-600">
-                        <TrendingUp className="w-5 h-5 mr-2" />
-                        <span className="text-sm font-medium">+4% improvement from last month</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Key Performance Indicators */}
-                  <div>
-                    <h3 className="text-lg font-bold text-slate-800 mb-4">Key Performance Indicators</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                      <div className="bg-white border border-slate-200 rounded-lg p-6">
-                        <h4 className="font-semibold text-slate-700 mb-3 flex items-center">
-                          <Users className="w-5 h-5 mr-2 text-blue-600" />
-                          Access Control
-                        </h4>
-                        <div className="space-y-2 text-sm">
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Total Entries:</span>
-                            <span className="font-medium">{kpiData.access.totalEntries}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Compliance Rate:</span>
-                            <span className="font-medium text-green-600">{kpiData.access.complianceRate}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Security Breaches:</span>
-                            <span className="font-medium text-yellow-600">{kpiData.access.breaches}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="bg-white border border-slate-200 rounded-lg p-6">
-                        <h4 className="font-semibold text-slate-700 mb-3 flex items-center">
-                          <Shield className="w-5 h-5 mr-2 text-green-600" />
-                          Sanitation
-                        </h4>
-                        <div className="space-y-2 text-sm">
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Protocols Completed:</span>
-                            <span className="font-medium">{kpiData.sanitation.completedOnTime}/{kpiData.sanitation.protocols}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Disinfection Rate:</span>
-                            <span className="font-medium text-green-600">{kpiData.sanitation.disinfectionRate}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Waste Cycles:</span>
-                            <span className="font-medium">{kpiData.sanitation.wasteCycles}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="bg-white border border-slate-200 rounded-lg p-6">
-                        <h4 className="font-semibold text-slate-700 mb-3 flex items-center">
-                          <Heart className="w-5 h-5 mr-2 text-red-600" />
-                          Health Management
-                        </h4>
-                        <div className="space-y-2 text-sm">
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Mortality Rate:</span>
-                            <span className="font-medium text-green-600">{kpiData.health.mortalityRate}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Treatment Success:</span>
-                            <span className="font-medium text-green-600">{kpiData.health.treatmentSuccess}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-slate-600">Vaccination Coverage:</span>
-                            <span className="font-medium text-green-600">{kpiData.health.vaccinationCoverage}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Key Achievements */}
-                  <div className="bg-green-50 border border-green-200 rounded-lg p-6">
-                    <h3 className="font-semibold text-green-800 flex items-center mb-4">
-                      <CheckCircle className="w-5 h-5 mr-2" />
-                      Key Achievements This Period
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {keyAchievements.map((achievement, idx) => (
-                        <div key={idx} className="flex items-start text-sm text-green-700">
-                          <span className="text-green-600 mr-2 font-bold">✓</span>
-                          <span>{achievement}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Issues and Alerts */}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6">
-                      <h3 className="font-semibold text-yellow-800 flex items-center mb-4">
-                        <AlertTriangle className="w-5 h-5 mr-2" />
-                        Areas Requiring Attention
-                      </h3>
-                      <ul className="space-y-3">
-                        {missedTasks.map((task, idx) => (
-                          <li key={idx} className="text-sm text-yellow-700 flex items-start">
-                            <span className="text-yellow-600 mr-2">⚠</span>
-                            <span>{task}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div className="bg-red-50 border border-red-200 rounded-lg p-6">
-                      <h3 className="font-semibold text-red-800 flex items-center mb-4">
-                        <AlertTriangle className="w-5 h-5 mr-2" />
-                        Risk Alerts & Incidents
-                      </h3>
-                      <ul className="space-y-3">
-                        {riskAlerts.map((alert, idx) => (
-                          <li key={idx} className="text-sm text-red-700 flex items-start">
-                            <span className="text-red-600 mr-2">⚡</span>
-                            <span>{alert}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-
-                  {/* Improvement Recommendations */}
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
-                    <h3 className="font-semibold text-blue-800 flex items-center mb-4">
-                      <CheckCircle className="w-5 h-5 mr-2" />
-                      Actionable Improvement Recommendations
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {improvements.map((tip, idx) => (
-                        <div key={idx} className="bg-white rounded-lg p-4 border border-blue-200">
-                          <div className="flex items-start text-sm text-blue-700">
-                            <span className="bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold mr-3 mt-0.5">
-                              {idx + 1}
-                            </span>
-                            <span>{tip}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex space-x-4">
-                    <button
-                      onClick={() => {
-                        setAnalysisComplete(false);
-                        toast.success('Ready for new analysis');
-                      }}
-                      className="px-6 py-3 bg-slate-600 text-white rounded-lg font-medium hover:bg-slate-700 transition-all flex items-center space-x-2"
-                    >
-                      <BarChart3 className="w-4 h-4" />
-                      <span>Run New Analysis</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setActiveTab('view');
-                        setIsReportExpanded(true);
-                      }}
-                      className="px-6 py-3 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 transition-all flex items-center space-x-2"
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>Generate Full Report</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+          {/* Voice Log */}
+          {logInputType === 'voice' && (
+            <GlowCard glowColor="purple">
+              <div className="text-center py-12">
+                <button
+                  onClick={() => setIsRecording(!isRecording)}
+                  className={cn(
+                    'w-24 h-24 rounded-full flex items-center justify-center mb-6 mx-auto transition-all duration-300',
+                    isRecording 
+                      ? 'bg-red-500 text-white shadow-2xl shadow-red-500/40 scale-110 animate-pulse' 
+                      : 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-xl shadow-emerald-500/30 hover:scale-105'
+                  )}
+                >
+                  <Mic className="w-10 h-10" />
+                </button>
+                <h3 className="text-xl font-bold text-slate-800 mb-2">
+                  {isRecording ? 'Recording in progress...' : 'Tap to Start Recording'}
+                </h3>
+                <p className="text-slate-600 max-w-md mx-auto">
+                  Speak naturally in your preferred language. AI will transcribe and format the log automatically.
+                </p>
+              </div>
+            </GlowCard>
           )}
         </div>
-      </div>
+      )}
+
+      {/* View Logs Tab */}
+      {activeTab === 'view' && (
+        <div className="space-y-6">
+          <GlowCard>
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Biosecurity Logbook</h2>
+                <p className="text-sm text-slate-500 mt-1">All activity logs in one place</p>
+              </div>
+              <div className="flex gap-3 flex-wrap">
+                <div className="relative">
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input type="text" placeholder="Search logs..." className="pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none w-64" />
+                </div>
+                <button className="p-2.5 border border-slate-200 rounded-xl hover:bg-slate-50 text-slate-600 transition-colors">
+                  <Filter className="w-4 h-4" />
+                </button>
+                <button onClick={() => setIsReportExpanded(!isReportExpanded)} className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-slate-800 to-slate-900 text-white rounded-xl text-sm font-semibold hover:shadow-lg transition-all">
+                  <Download className="w-4 h-4" />
+                  <span>Generate Report</span>
+                </button>
+              </div>
+            </div>
+
+            {isReportExpanded && (
+              <div className="mb-8 p-6 bg-gradient-to-br from-slate-50 to-slate-100/50 rounded-2xl border border-slate-200">
+                <div className="flex justify-between items-start mb-6">
+                  <div>
+                    <h3 className="font-bold text-slate-800 mb-1">Generate Compliance Report</h3>
+                    <p className="text-sm text-slate-500">Select date range and download PDF report</p>
+                  </div>
+                  <button onClick={() => setIsReportExpanded(false)} className="p-1 text-slate-400 hover:text-slate-600 transition-colors"><X className="w-5 h-5" /></button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div><label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Start Date</label><input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:border-emerald-500 outline-none" /></div>
+                  <div><label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">End Date</label><input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:border-emerald-500 outline-none" /></div>
+                  <div className="flex items-end"><button onClick={handleGenerateReport} disabled={isDownloading} className="w-full px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl text-sm font-semibold hover:shadow-lg transition-all disabled:opacity-50">{isDownloading ? 'Generating...' : 'Download PDF'}</button></div>
+                </div>
+              </div>
+            )}
+
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <table className="w-full">
+                <thead className="bg-gradient-to-r from-slate-50 to-slate-100 border-b border-slate-200">
+                  <tr>
+                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Date & Time</th>
+                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Type</th>
+                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Details</th>
+                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {mockActivityLogs.slice((currentPage - 1) * logsPerPage, currentPage * logsPerPage).map((log) => (
+                    <tr key={log.id} className="hover:bg-slate-50/50 transition-colors">
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-semibold text-slate-800">{new Date(log.timestamp).toLocaleDateString()}</div>
+                        <div className="text-xs text-slate-400">{new Date(log.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={cn("inline-flex items-center px-3 py-1 rounded-lg text-xs font-semibold capitalize",
+                          log.type === 'health' ? "bg-red-100 text-red-700" :
+                          log.type === 'cleaning' ? "bg-blue-100 text-blue-700" :
+                          log.type === 'vehicle_entry' ? "bg-purple-100 text-purple-700" :
+                          log.type === 'visitor_entry' ? "bg-cyan-100 text-cyan-700" :
+                          "bg-slate-100 text-slate-700"
+                        )}>{log.type.replace('_', ' ')}</span>
+                      </td>
+                      <td className="px-6 py-4 text-sm text-slate-600 max-w-xs truncate">{log.description}</td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {log.metadata?.status && (
+                          <span className={cn("inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold",
+                            log.metadata.status.toLowerCase() === 'completed' || log.metadata.status.toLowerCase() === 'disinfected'
+                              ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+                          )}>
+                            {(log.metadata.status.toLowerCase() === 'completed' || log.metadata.status.toLowerCase() === 'disinfected') && <CheckCircle2 className="w-3 h-3" />}
+                            {log.metadata.status}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex items-center justify-between mt-6 pt-6 border-t border-slate-100">
+              <p className="text-sm text-slate-500">Showing <span className="font-semibold text-slate-700">{(currentPage - 1) * logsPerPage + 1}-{Math.min(currentPage * logsPerPage, mockActivityLogs.length)}</span> of <span className="font-semibold text-slate-700">{mockActivityLogs.length}</span></p>
+              <div className="flex gap-2">
+                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="flex items-center gap-1 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 transition-colors"><ChevronLeft className="w-4 h-4" />Prev</button>
+                <button onClick={() => setCurrentPage(p => Math.min(Math.ceil(mockActivityLogs.length / logsPerPage), p + 1))} disabled={currentPage === Math.ceil(mockActivityLogs.length / logsPerPage)} className="flex items-center gap-1 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 transition-colors">Next<ChevronRight className="w-4 h-4" /></button>
+              </div>
+            </div>
+          </GlowCard>
+        </div>
+      )}
+
+      {/* Compliance Tab */}
+      {activeTab === 'compliance' && (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold text-slate-800">Compliance Analysis</h2>
+              <p className="text-sm text-slate-500 mt-1">AI-powered biosecurity compliance insights</p>
+            </div>
+            {!analysisComplete && (
+              <button onClick={handleAnalyzeLogs} disabled={isAnalyzing} className="px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-xl hover:shadow-emerald-500/25 transition-all disabled:opacity-70 flex items-center gap-2">
+                {isAnalyzing ? <Loader2 className="w-5 h-5 animate-spin" /> : <BarChart3 className="w-5 h-5" />}
+                {isAnalyzing ? 'Analyzing...' : 'Run Analysis'}
+              </button>
+            )}
+          </div>
+
+          {analysisComplete ? (
+            <div className="space-y-6">
+              {/* Score Card */}
+              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 p-8 text-white shadow-2xl shadow-emerald-500/30">
+                <div className="absolute inset-0 bg-grid-pattern opacity-10" />
+                <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8">
+                  <div className="text-center lg:text-left">
+                    <p className="text-emerald-100 font-medium mb-2">Overall Compliance Score</p>
+                    <div className="text-6xl font-bold mb-2">{complianceScore}%</div>
+                    <p className="text-xl font-semibold text-emerald-50">{complianceGrade}</p>
+                  </div>
+                  <div className="flex-1 max-w-xl bg-white/10 backdrop-blur-sm p-6 rounded-2xl border border-white/20">
+                    <div className="flex items-start gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
+                        <TrendingUp className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-lg mb-1">Positive Trend</p>
+                        <p className="text-emerald-100 text-sm">+4% improvement from last month. Sanitation protocols are effectively preventing cross-contamination.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* KPI Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <StatCard title="Access Control" value={kpiData.access.complianceRate} suffix="%" icon={Users} color="blue" trend={{ value: 1.2, label: 'vs last month', positive: true }} />
+                <StatCard title="Sanitation" value={kpiData.sanitation.disinfectionRate} suffix="%" icon={Shield} color="green" trend={{ value: 0, label: 'Maintained', positive: true }} />
+                <StatCard title="Health Management" value={kpiData.health.vaccinationCoverage} suffix="%" icon={Heart} color="red" trend={{ value: 2.5, label: 'Improved', positive: true }} />
+              </div>
+
+              {/* Details */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <GlowCard glowColor="orange">
+                  <div className="flex items-center gap-3 mb-5">
+                    <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
+                      <AlertTriangle className="w-5 h-5 text-amber-600" />
+                    </div>
+                    <h3 className="font-bold text-slate-800">Areas Requiring Attention</h3>
+                  </div>
+                  <div className="space-y-3">
+                    {missedTasks.map((task, i) => (
+                      <div key={i} className="flex gap-3 p-4 bg-amber-50 rounded-xl border border-amber-100 text-sm text-amber-900">
+                        <span className="text-amber-500 font-bold mt-0.5">•</span>
+                        <span>{task}</span>
+                      </div>
+                    ))}
+                  </div>
+                </GlowCard>
+
+                <GlowCard glowColor="green">
+                  <div className="flex items-center gap-3 mb-5">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                    </div>
+                    <h3 className="font-bold text-slate-800">Key Achievements</h3>
+                  </div>
+                  <div className="space-y-3">
+                    {keyAchievements.map((achievement, i) => (
+                      <div key={i} className="flex gap-3 p-4 bg-emerald-50 rounded-xl border border-emerald-100 text-sm text-emerald-900">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+                        <span>{achievement}</span>
+                      </div>
+                    ))}
+                  </div>
+                </GlowCard>
+              </div>
+
+              {/* Risk Alerts & Incidents */}
+              <GlowCard glowColor="red">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red-500 to-rose-500 flex items-center justify-center shadow-lg shadow-red-500/20">
+                    <AlertTriangle className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-800 text-lg">Risk Alerts & Incidents</h3>
+                    <p className="text-sm text-slate-500">Recent incidents requiring immediate attention</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {riskAlerts.map((alert, i) => (
+                    <div key={i} className={cn(
+                      'p-4 rounded-xl border-l-4 transition-all hover:shadow-md',
+                      alert.severity === 'high' 
+                        ? 'bg-red-50 border-red-500' 
+                        : 'bg-amber-50 border-amber-500'
+                    )}>
+                      <div className="flex items-start gap-3">
+                        <div className={cn(
+                          'w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0',
+                          alert.severity === 'high' ? 'bg-red-100' : 'bg-amber-100'
+                        )}>
+                          <AlertTriangle className={cn(
+                            'w-4 h-4',
+                            alert.severity === 'high' ? 'text-red-600' : 'text-amber-600'
+                          )} />
+                        </div>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <h4 className={cn(
+                              'font-semibold text-sm',
+                              alert.severity === 'high' ? 'text-red-900' : 'text-amber-900'
+                            )}>{alert.title}</h4>
+                            <span className={cn(
+                              'px-2 py-0.5 rounded text-xs font-medium uppercase',
+                              alert.severity === 'high' 
+                                ? 'bg-red-200 text-red-800' 
+                                : 'bg-amber-200 text-amber-800'
+                            )}>{alert.severity}</span>
+                          </div>
+                          <p className={cn(
+                            'text-sm',
+                            alert.severity === 'high' ? 'text-red-700' : 'text-amber-700'
+                          )}>{alert.description}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </GlowCard>
+
+              {/* Actionable Improvement Recommendations */}
+              <GlowCard glowColor="blue">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <TrendingUp className="w-6 h-6 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-800 text-lg">Actionable Improvement Recommendations</h3>
+                    <p className="text-sm text-slate-500">AI-generated suggestions to enhance biosecurity</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {improvements.map((item) => (
+                    <div key={item.priority} className="p-5 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-100 hover:shadow-md transition-all">
+                      <div className="flex items-start gap-4">
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center flex-shrink-0 shadow-md">
+                          <span className="text-white font-bold text-sm">{item.priority}</span>
+                        </div>
+                        <div className="flex-1">
+                          <h4 className="font-semibold text-blue-900 mb-1">{item.title}</h4>
+                          <p className="text-sm text-blue-700">{item.description}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </GlowCard>
+
+              <button onClick={() => setAnalysisComplete(false)} className="px-6 py-3 bg-slate-800 text-white rounded-xl font-semibold hover:bg-slate-700 transition-colors flex items-center gap-2">
+                <BarChart3 className="w-4 h-4" />
+                Run New Analysis
+              </button>
+            </div>
+          ) : (
+            <GlowCard className="text-center py-20">
+              <div className="w-24 h-24 bg-gradient-to-br from-slate-100 to-slate-200 rounded-3xl flex items-center justify-center mx-auto mb-8">
+                <BarChart3 className="w-12 h-12 text-slate-400" />
+              </div>
+              <h3 className="text-2xl font-bold text-slate-800 mb-3">Ready to Analyze</h3>
+              <p className="text-slate-500 max-w-md mx-auto">
+                Click the button above to process recent logs and generate AI-powered insights about your farm's biosecurity compliance.
+              </p>
+            </GlowCard>
+          )}
+        </div>
+      )}
     </div>
   );
 };

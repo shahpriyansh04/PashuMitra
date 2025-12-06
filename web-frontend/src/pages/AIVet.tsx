@@ -724,8 +724,8 @@ const AIVet = () => {
               >
                 <div
                   className={`max-w-[80%] rounded-lg p-3 ${message.sender === 'user'
-                      ? 'bg-purple-600 text-white'
-                      : 'bg-white text-slate-800 border border-slate-200'
+                    ? 'bg-purple-600 text-white'
+                    : 'bg-white text-slate-800 border border-slate-200'
                     }`}
                 >
                   <p className="text-sm">{message.text}</p>
