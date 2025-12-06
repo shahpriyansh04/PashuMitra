@@ -1,0 +1,27 @@
+[
+  {
+    "timestamp": "2025-12-05T22:44:07.862471",
+    "query": "what is avian influenza symptoms",
+    "metadata_filter": {
+      "filename": "avian_influenza.pdf"
+    },
+    "relevant_docs": [],
+    "conversation_history_state": [
+      {
+        "role": "user",
+        "content": "what is avian influenza symptoms"
+      },
+      {
+        "role": "assistant",
+        "content": {
+          "response": "The context provided does not contain information about the symptoms of avian influenza.",
+          "references": []
+        }
+      }
+    ],
+    "ai_response": {
+      "response": "The context provided does not contain information about the symptoms of avian influenza.",
+      "references": []
+    }
+  }
+]

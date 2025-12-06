@@ -1,0 +1,100 @@
+[
+  {
+    "timestamp": "2025-12-06T19:45:01.002926",
+    "query": "biosecurity measures for pig farms",
+    "metadata_filter": {
+      "filename": "docs_for_rag/Piggery_Biosecurity.pdf"
+    },
+    "relevant_docs": [
+      {
+        "content": "if applicable, in accordance with the recommendations in the Terrestrial Code\" (OlE, \n2008b).  \n \nBiose curity at the National Level  \nAt the National level, biosecurity mainly concerns on the  development of \nstrategies to prevent the spread of disease outbreaks, control or eradication of endemic \ndiseases and transboundary disease transmission . The department o f Animal Husbandry,  \nDairying and Fisheries, Govt. of India should  identify the major economic diseases of pig \nand undertake  action plan for control and eradication of the diseases on priority basis. \nThe department should also develop strategies to establ ish quarantine/check posts at the \nporous borders of the country to prevent illegal migration of pigs from the neighboring \ncountries.  \n \nBiosecurity at the farm /state  level  \n The following points need to be considered  while preparing biosecurity plan at \nthe fa rm/state level.  \n \nLocation  of pig farm  \nThe location of pig farm is a critical factor in the control of diseases. Ide ally, a pig \nfarm should be situated in an iso lated area, far away from other animal farms. In high pig \ndensity areas, highly contagious dis eases can spread with ease. The disease prob lems of \nfarms where the density of pig popula tion is high, illustrate the difficulty of prevent ing the \nspread of infectious diseases in places where pig farms are situated close to one an other. \nIn densely po pulated pig farm areas, it becomes very difficult to prevent the entry of some",
+        "metadata": {
+          "filename": "docs_for_rag/Piggery_Biosecurity.pdf",
+          "page_number": 2,
+          "chunk_index": 1414,
+          "line_number": 13
+        },
+        "similarity_score": 0.46784892678260803
+      },
+      {
+        "content": "extended times in the environment?  \n\uf0b7 How often are  the pigs exposed to the pathogen?  \n\uf0b7 What are the sources of the pathogen? Pigs? Semen? Rodents? Air? Water?  \nStep 5: Implement a biosecurity program   \nInvestigate possible biosecurity procedures to minimize the chance of infection \nwith the target pathogens. Select those protocols that appear to be best for the farm.  \nStep 6: Monitor the effectiveness of the biosecurity program   \nThis step involves periodic testing to determine how well the biosecurity protocol \nis working. Periodic monitoring of the biosecurity  program is recommended. The \nveterinarian can collect blood samples for serology to see if the animals have been \nexposed to a pathogen, perform necropsies and collect samples to isolate pathogens, or do \nslaughter checks to monitor the success of the protoc ols.  \nFinally, it should be remembered that biosecurity protocols will not work 100% of the \ntime, just like vaccines do not prevent disease 100% of the time. The goal of the program \nshould be to minimize the chance that the pigs will get infected by the ta rget pathogen.  \nDISEASES OF PIGS, THEIR ROUTES OF TRANSMISSION AND \nIMPLICATIONS FOR BIOSECURITY  \nImportant diseases of pigs  \n \nPigs are typically affected by three major groups of pathogens viz.  parasites, \nbacteria and viruses. Pigs can act as a host for a va riety of other life forms, which range \nfrom the relatively large Taenia solium  worms which can reach up to 7m long to the",
+        "metadata": {
+          "chunk_index": 1430,
+          "line_number": 4,
+          "page_number": 9,
+          "filename": "docs_for_rag/Piggery_Biosecurity.pdf"
+        },
+        "similarity_score": 0.4758060872554779
+      },
+      {
+        "content": "contact with ticks when they graze or sleep in tick -infested areas. Flies are attracted to \norganic matter, such as manure and carcasses, and can mechani cally spread pathogens \nsuch as TGE and Streptococcus suis as they fly between farms.  \nTen Step Guide in Imp lementing an Effective Biosecurity Plan  in pig farm  \nImplementing any of these suggestions will reduce the risk of disease entry.  \nEach additional step implemented will further reduce biosecurity risks.  \n1. Replacement stock should be quarantined and it should  be ensured that their \nhealth status is compatible with the existing herd.  \n2. Entry to the farm should be restricted only to essential personnel and their entry \nshould be recorded.  \n3. Boots and coveralls should be provided for staff s and visitors for each  pig shed .  \n4. Staffs should use dedicated boots and coveralls upon entering each different  \nsheds . Clean footbaths may be appropriate at the entry point.  \n5. Vaccination programme should be followed regularly.  \n6. Entry of equipment  and other materials  to the farm s hould be minimized and \nappropriate precautionary measures such as disinfection, removal from shipping \nboxes etc. should be strictly followed.  \n7. Entry of  wild animals (rats, birds, insects) or pets (dogs, cats) to the farm should \nbe prevented.  \n8. Semen shoul d be used from a known source,  which routinely tests against major \ninfectious agents that can be transmitted t hrough semen.",
+        "metadata": {
+          "filename": "docs_for_rag/Piggery_Biosecurity.pdf",
+          "line_number": 11,
+          "page_number": 14,
+          "chunk_index": 1442
+        },
+        "similarity_score": 0.48634010553359985
+      },
+      {
+        "content": "A marked rise in the number and severity of pigs coughing or with \nlaboured breathing  \n \nThree or more  unexpected deaths in one day  \n \nSTEPS TO DEVELOP A PRACTICAL BIOSECURITY PROGRAM FOR A PIG \nFARM  \nStep 1. Describe the farm   \nInformation reg arding the type, location, facilities, pigs, and diseases present on \nthe farm will help in better designing the biosecurity program for a farm. Questions to ask \nfor each category include:  \nA. Classify the farm. What type and size of farm he/she wants to op erate?  \n\uf0b7 Nucleus herd \n\uf0b7 Multiplier  \n\uf0b7 Boar Stud  \n\uf0b7 Farrow -to-wean  \n\uf0b7 Farrow -to-finish  \n\uf0b7 Fatteners   \n\uf0b7 A few pigs for the family consumption only  \nB. Location. Is the farm in a pig dense area?  \n\uf0b7 How close is the nearest swine unit to the farm?  \n\uf0b7 What is the distance of ot her livestock units to the farm?  \n\uf0b7 How many units are within 2 miles of the farm?  \nC. Facilities  \n\uf0b7 Farm has an outdoor, partial confinement, or total confinement operation?  \n\uf0b7 How many sites?  \n\uf0b7 Can one control access to the facilities?  \n\uf0b7 How old are the faciliti es?  \n\uf0b7 Are the facilities cleanable?  \nD. Pigs. The ability of a pathogen to infect a pig depends a lot on the characteristics of the \npig.  Page 8 of 14 \n \uf0b7 How old are the pigs? Generally, younger animals are more susceptible to \ninfection.  \n\uf0b7 Are the pigs immunocompromised? So me diseases can prevent the immune \nsystem of the pigs from working properly. Early weaned pigs do not develop",
+        "metadata": {
+          "line_number": 15,
+          "chunk_index": 1427,
+          "filename": "docs_for_rag/Piggery_Biosecurity.pdf",
+          "page_number": 7
+        },
+        "similarity_score": 0.49956271052360535
+      },
+      {
+        "content": "diseases than the use of drugs alone.  \n \nCheck posts and quarantine at the International boundaries  \n \nTo prevent the entry of transboundary animal diseases there is urgent need to \nestablish check posts and quarantine at the points through which migration of animals Page 6 of 14 \n takes place from the border coun tries. \n \nBASIC BIOSECURITY MEASURES AT THE FARM LEVEL  \nThe measures that can be used to improve biosecurity can be categorized in several \nways. One way is to classify measures according to three goals: isolation, sanitation and \ntraffic control. Another way i s to classify measures into three steps:  \n1. Segregation  \n2. Cleaning  \n3. Disinfection  \n \nSegregation  \n It is the first and most important element of biosecurity. It involves keeping potentially \ninfected animals and materials away from uninfected animals. Segregation  is regarded as \nthe most effective step in achieving the required levels of biosecurity; if a pathogen does \nnot enter a holding, no infection can take place. No animals or materials should enter or \nleave a pig holding unless absolutely necessary: this incl udes not only pigs, but also other \nspecies (including humans) that may be infected with pathogens and that can also infect \npigs.  \n \nCleaning   \n The next most effective step in biosecurity is cleaning . Most pathogen contamination \non physical objects is contai ned in faecal material, urine or secretions that adhere to the",
+        "metadata": {
+          "chunk_index": 1424,
+          "filename": "docs_for_rag/Piggery_Biosecurity.pdf",
+          "page_number": 5,
+          "line_number": 45
+        },
+        "similarity_score": 0.5775723457336426
+      }
+    ],
+    "conversation_history_state": [
+      {
+        "role": "user",
+        "content": "biosecurity measures for pig farms"
+      },
+      {
+        "role": "assistant",
+        "content": {
+          "response": "Biosecurity measures for pig farms include several key strategies to prevent the introduction and spread of diseases. These measures can be categorized as follows:\n\n1. Segregation: Keep potentially infected animals and materials away from uninfected animals. No animals or materials should enter or leave the pig holding unless absolutely necessary, including other species and humans that may carry pathogens.\n2. Cleaning: Regular cleaning of facilities, as most pathogen contamination is found in faecal material, urine, or secretions on physical objects.\n3. Disinfection: After cleaning, disinfect facilities and equipment to further reduce the risk of disease transmission.\n\nAdditional practical steps include:\n- Quarantining replacement stock and ensuring their health status matches the existing herd.\n- Restricting farm entry to essential personnel and recording their entry.\n- Providing dedicated boots and coveralls for staff and visitors for each pig shed, and using clean footbaths at entry points.\n- Following a regular vaccination program.\n- Minimizing entry of equipment and materials, and ensuring proper disinfection.\n- Preventing entry of wild animals (rats, birds, insects) and pets (dogs, cats).\n- Using semen from known sources that routinely test against major infectious agents.\n\nImplementing these measures, along with periodic monitoring and testing, helps minimize the risk of disease outbreaks in pig farms.",
+          "references": [
+            {
+              "filename": "docs_for_rag/Piggery_Biosecurity.pdf",
+              "page_number": 5,
+              "line_number": 45
+            },
+            {
+              "filename": "docs_for_rag/Piggery_Biosecurity.pdf",
+              "page_number": 14,
+              "line_number": 11
+            }
+          ]
+        }
+      }
+    ],
+    "ai_response": {
+      "response": "Biosecurity measures for pig farms include several key strategies to prevent the introduction and spread of diseases. These measures can be categorized as follows:\n\n1. Segregation: Keep potentially infected animals and materials away from uninfected animals. No animals or materials should enter or leave the pig holding unless absolutely necessary, including other species and humans that may carry pathogens.\n2. Cleaning: Regular cleaning of facilities, as most pathogen contamination is found in faecal material, urine, or secretions on physical objects.\n3. Disinfection: After cleaning, disinfect facilities and equipment to further reduce the risk of disease transmission.\n\nAdditional practical steps include:\n- Quarantining replacement stock and ensuring their health status matches the existing herd.\n- Restricting farm entry to essential personnel and recording their entry.\n- Providing dedicated boots and coveralls for staff and visitors for each pig shed, and using clean footbaths at entry points.\n- Following a regular vaccination program.\n- Minimizing entry of equipment and materials, and ensuring proper disinfection.\n- Preventing entry of wild animals (rats, birds, insects) and pets (dogs, cats).\n- Using semen from known sources that routinely test against major infectious agents.\n\nImplementing these measures, along with periodic monitoring and testing, helps minimize the risk of disease outbreaks in pig farms.",
+      "references": [
+        {
+          "filename": "docs_for_rag/Piggery_Biosecurity.pdf",
+          "page_number": 5,
+          "line_number": 45
+        },
+        {
+          "filename": "docs_for_rag/Piggery_Biosecurity.pdf",
+          "page_number": 14,
+          "line_number": 11
+        }
+      ]
+    }
+  }
+]
