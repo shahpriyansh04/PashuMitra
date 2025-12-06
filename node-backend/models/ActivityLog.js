@@ -6,17 +6,19 @@ const ActivityLogSchema = new mongoose.Schema({
   activity_type: {
     type: String,
     enum: [
-      'cleaning',
-      'feed_check',
-      'water_check',
       'visitor_entry',
-      'footbath_change',
-      'waste_disposal',
+      'vehicle_entry',
       'vaccination',
+      'mortality',
+      'footbath_disinfection',
+      'shed_disinfection',
+      'water_disinfection',
+      'waste_disposal',
       'disease_report',
-      'temperature_check',
-      'general_note',
-      'alert_log'
+      'morbidity',
+      'egg_production',
+      'feed_check',
+      'general_note'
     ],
     required: true
   },

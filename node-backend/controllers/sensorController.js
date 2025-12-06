@@ -17,7 +17,6 @@ exports.createSensor = async function(req, res){
 //   distance_cm: 3.7,
 //   water_level_cm: 21.3
 // }
- 
  new JsonResponse(req, res).jsonSuccess(sensorDoc, "Created")
 }
 

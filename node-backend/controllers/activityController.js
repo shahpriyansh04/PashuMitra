@@ -12,14 +12,127 @@ function getCurrentTimeString() {
   return `${hours}:${minutes}:${seconds}`;
 }
 
+/**
+ * Calculate impact_score, weight, confidence, and generate value from activity_json
+ * Used for quick entry mode where user provides structured data directly
+ */
+function calculateMetricsFromActivityJson(activity_type, activity_json) {
+  let impact_score = 2;
+  let weight = 1;
+  let confidence = 0.95; // High confidence since user provided exact data
+  let value = '';
+
+  // Generate descriptive value from activity_json based on type
+  switch (activity_type) {
+    case 'visitor_entry':
+      value = `Visitor ${activity_json.visitor_name} entered for ${activity_json.purpose} at ${activity_json.entry_time} on ${activity_json.entry_date}, exited at ${activity_json.exit_time}`;
+      impact_score = activity_json.ppe_used === 'no' || activity_json.footbath_used === 'no' ? 4 : 2;
+      weight = 2;
+      break;
+
+    case 'vehicle_entry':
+      value = `Vehicle ${activity_json.vehicle_number} entered for ${activity_json.purpose} at ${activity_json.entry_time} on ${activity_json.entry_date}, exited at ${activity_json.exit_time}`;
+      impact_score = activity_json.vehicle_disinfected === 'no' ? 4 : 2;
+      weight = 2;
+      break;
+
+    case 'vaccination':
+      value = `${activity_json.vaccination_name} vaccination administered in ${activity_json.location} on ${activity_json.date} at ${activity_json.time}`;
+      impact_score = 3;
+      weight = 3;
+      break;
+
+    case 'mortality':
+      value = `${activity_json.count} bird(s) died (${activity_json.mortality_percent}% of population) on ${activity_json.date}. Disposed via ${activity_json.disposal_method}`;
+      impact_score = activity_json.count > 5 ? 5 : 4;
+      weight = 3;
+      break;
+
+    case 'footbath_disinfection':
+      value = `Footbath in ${activity_json.location} ${activity_json.status === 'yes' ? 'disinfected' : 'checked'} on ${activity_json.date} at ${activity_json.time}`;
+      impact_score = 2;
+      weight = 2;
+      break;
+
+    case 'shed_disinfection':
+      value = `Shed ${activity_json.location} ${activity_json.status === 'yes' ? 'disinfected' : 'checked'} on ${activity_json.date} at ${activity_json.time}`;
+      impact_score = 3;
+      weight = 2;
+      break;
+
+    case 'water_disinfection':
+      value = `Water ${activity_json.chlorine_added === 'yes' ? 'disinfected with chlorine' : 'disinfection checked'} on ${activity_json.date} at ${activity_json.time}`;
+      impact_score = 2;
+      weight = 2;
+      break;
+
+    case 'waste_disposal':
+      value = `${activity_json.waste_type} waste from ${activity_json.location} disposed via ${activity_json.disposal_method} on ${activity_json.date} at ${activity_json.time}`;
+      impact_score = 2;
+      weight = 1;
+      break;
+
+    case 'disease_report':
+      value = `${activity_json.disease_name} reported in ${activity_json.location} on ${activity_json.date} at ${activity_json.time}`;
+      impact_score = 5;
+      weight = 3;
+      break;
+
+    case 'morbidity':
+      value = `Morbidity reported: ${activity_json.morbidity_reported.join(', ')}`;
+      impact_score = 4;
+      weight = 3;
+      break;
+
+    case 'egg_production':
+      value = `Egg production status: ${activity_json.count_status}${activity_json.defect_noticed ? ', defects noticed' : ''}`;
+      impact_score = activity_json.count_status === 'low' ? 3 : 1;
+      weight = 1;
+      break;
+
+    case 'feed_check':
+      value = `Feed check in ${activity_json.location}: ${activity_json.feed_given_percent}% given, ${activity_json.feed_consumed_percent}% consumed on ${activity_json.date} at ${activity_json.time}`;
+      impact_score = activity_json.feed_consumed_percent < 50 ? 3 : 2;
+      weight = 2;
+      break;
+
+    case 'general_note':
+      value = `Note: ${activity_json.note} (${activity_json.location}) on ${activity_json.date} at ${activity_json.time}`;
+      impact_score = 1;
+      weight = 1;
+      break;
+
+    default:
+      value = JSON.stringify(activity_json);
+      break;
+  }
+
+  return {
+    value,
+    description: value, // Use generated value as description
+    impact_score: Math.max(0, Math.min(5, impact_score)),
+    weight: Math.max(1, Math.min(3, weight)),
+    confidence
+  };
+}
+
 exports.createLog = async function (req, res) {
   try {
-    const { activity_type, value, entryDate, entryTime, exitDate, exitTime } = req.body || {};
+    let { activity_type, value, activity_json, entryDate, entryTime, exitDate, exitTime } = req.body || {};
+    
+    // Parse activity_json if it's a string (from form-data)
+    if (typeof activity_json === 'string') {
+      try {
+        activity_json = JSON.parse(activity_json);
+      } catch (e) {
+        // silently fail if can't parse
+      }
+    }
 
-    // basic validation
-    if (!activity_type || !value) {
+    // Validate activity_type is provided
+    if (!activity_type) {
       res.locals.data = { isValid: false };
-      res.locals.message = 'activity_type and value are required';
+      res.locals.message = 'activity_type is required';
       return new JsonResponse(req, res).jsonError();
     }
 
@@ -30,14 +143,48 @@ exports.createLog = async function (req, res) {
       return new JsonResponse(req, res).jsonError();
     }
 
-    // Normalize activity data using AI
-    const normalized = await normalizeActivityData(activity_type, value);
+    let normalized;
+    let generatedValue;
+
+    // FLOW 1: If value is provided, use AI parsing (takes precedence)
+    if (value) {
+      normalized = await normalizeActivityData(activity_type, value);
+      generatedValue = value;
+    }
+    // FLOW 2: If activity_json is provided without value, use quick entry mode
+    else if (activity_json) {
+      // Validate that activity_json has required fields
+      if (typeof activity_json !== 'object' || Object.keys(activity_json).length === 0) {
+        res.locals.data = { isValid: false };
+        res.locals.message = 'activity_json must be a non-empty object when value is not provided';
+        return new JsonResponse(req, res).jsonError();
+      }
+
+      // Calculate metrics from activity_json
+      const metrics = calculateMetricsFromActivityJson(activity_type, activity_json);
+
+      // Use the provided activity_json directly
+      normalized = {
+        activity_json,
+        description: metrics.description,
+        impact_score: metrics.impact_score,
+        weight: metrics.weight,
+        confidence: metrics.confidence
+      };
+      generatedValue = metrics.value;
+    }
+    // Neither value nor activity_json provided
+    else {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Either value (for AI parsing) or activity_json (for quick entry) must be provided';
+      return new JsonResponse(req, res).jsonError();
+    }
 
     // Build log document with normalized data
     const doc = {
       farmer_id: req.apiUser._id,
       activity_type,
-      value,
+      value: generatedValue,
       activity_json: normalized.activity_json,
       description: normalized.description,
       impact_score: normalized.impact_score,
@@ -98,14 +245,28 @@ exports.createFromNote = async function (req, res) {
         // Create individual activity logs for each entry
         for (const entry of entries) {
           try {
-            // Normalize the individual activity using AI
-            const normalized = await normalizeActivityData(entry.activity_type || 'general_note', entry.description || '');
-
             // Build entry date/time
             const entryDate = entry.date ? new Date(entry.date) : new Date();
             const entryTime = entry.entryTime || getCurrentTimeString();
             const exitDate = entry.exitTime ? new Date(entry.date || new Date()) : null;
             const exitTime = entry.exitTime || '';
+
+            // Pass pre-extracted date/time to normalizeActivityData
+            const preExtractedData = {
+              date: entry.date,
+              time: entry.entryTime,
+              entryDate: entry.date,
+              entryTime: entry.entryTime,
+              exitDate: entry.date,
+              exitTime: entry.exitTime
+            };
+
+            // Normalize the individual activity using AI with pre-extracted dates
+            const normalized = await normalizeActivityData(
+              entry.activity_type || 'general_note',
+              entry.description || '',
+              preExtractedData
+            );
 
             const doc = {
               farmer_id: req.apiUser._id,
@@ -120,7 +281,6 @@ exports.createFromNote = async function (req, res) {
               entryTime,
               exitDate,
               exitTime,
-              activity_json: parsedActivityJson,
               meta: { ...(req.body.meta || {}), source: 'note-tabular', parsed_from_table: true }
             };
 

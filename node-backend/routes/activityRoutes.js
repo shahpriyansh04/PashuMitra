@@ -5,8 +5,15 @@ const TryCatch = require('../helper/TryCatch');
 const activityController = require('../controllers/activityController');
 const upload = require('../helper/multerConfig');
 
-// Create activity log (protected)
-router.post('/create', upload.none(), AuthHelper.verifyToken, new TryCatch(activityController.createLog).tryCatchGlobe());
+// Create activity log (protected) - supports both JSON and form-data
+router.post('/create', (req, res, next) => {
+  // If Content-Type is application/json, skip multer
+  if (req.is('application/json')) {
+    return next();
+  }
+  // Otherwise use multer for form-data/file uploads
+  upload.any()(req, res, next);
+}, AuthHelper.verifyToken, new TryCatch(activityController.createLog).tryCatchGlobe());
 
 // Create activity from handwritten/printed note image (protected)
 router.post('/create-from-note', upload.single('note'), AuthHelper.verifyToken, new TryCatch(activityController.createFromNote).tryCatchGlobe());
@@ -20,8 +27,15 @@ router.get('/get-by-farmer/:farmer_id', AuthHelper.verifyToken, new TryCatch(act
 // Get all logs (protected)
 router.get('/get-all', AuthHelper.verifyToken, new TryCatch(activityController.getAllLogs).tryCatchGlobe());
 
-// Update activity (protected)
-router.post('/update-by-id/:id', upload.none(), AuthHelper.verifyToken, new TryCatch(activityController.updateById).tryCatchGlobe());
+// Update activity (protected) - supports both JSON and form-data
+router.post('/update-by-id/:id', (req, res, next) => {
+  // If Content-Type is application/json, skip multer
+  if (req.is('application/json')) {
+    return next();
+  }
+  // Otherwise use multer for form-data/file uploads
+  upload.any()(req, res, next);
+}, AuthHelper.verifyToken, new TryCatch(activityController.updateById).tryCatchGlobe());
 
 // Delete activity (protected)
 router.delete('/delete-by-id/:id', AuthHelper.verifyToken, new TryCatch(activityController.deleteById).tryCatchGlobe());

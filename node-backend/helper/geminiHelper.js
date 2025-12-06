@@ -280,11 +280,16 @@ Each object must have this structure (use null for missing values):
   "date": "YYYY-MM-DD" or null,
   "entryTime": "HH:MM:SS" or null,
   "exitTime": "HH:MM:SS" or null,
-  "description": "activity description" or null,
-  "activity_type": "one of: cleaning, feed_check, water_check, visitor_entry, footbath_change, waste_disposal, vaccination, disease_report, temperature_check, general_note, alert_log" or null
+  "description": "activity description - detailed text for this specific activity" or null,
+  "activity_type": "one of: visitor_entry, vehicle_entry, vaccination, mortality, footbath_disinfection, shed_disinfection, water_disinfection, waste_disposal, disease_report, morbidity, egg_production, feed_check, general_note" or null
 }
 
-Return ONLY the array, like: [{"date":"2025-09-11","entryTime":"08:00:00",...}, {"date":"2025-09-12",...}]
+IMPORTANT INSTRUCTIONS:
+- Extract EACH distinct activity as a separate entry in the array
+- For each activity, identify what type it is (visitor_entry, feed_check, water_disinfection, etc.)
+- Each description should ONLY contain information relevant to that specific activity
+- Do NOT combine multiple activities into one entry
+- Return ONLY the array, like: [{"date":"2025-09-11","entryTime":"08:00:00",...}, {"date":"2025-09-12",...}]
 
 Handwritten Data:
 ${text}`;
@@ -328,67 +333,98 @@ ${text}`;
  * Normalize activity data to structured format based on activity_type.
  * Extracts all relevant fields and structures them according to predefined schema.
  * Returns: { activity_json, description, impact_score, weight, confidence }
+ * 
+ * @param {string} activity_type - Type of activity
+ * @param {string} value - User input text
+ * @param {object} preExtractedData - Optional pre-extracted dates: { date, time, entryDate, entryTime, exitDate, exitTime }
  */
-async function normalizeActivityData(activity_type, value) {
+async function normalizeActivityData(activity_type, value, preExtractedData = null) {
   try {
     // Define structured schema for each activity type
     const schemas = {
-      cleaning: `{
-        "area": "enum: farm1, shed1, water tank, water pipe",
-        "date": "YYYY-MM-DD",
-        "time": "HH:MM:SS"
-      }`,
-      
-      feed_check: `{
-        "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
-        "feed_given_percent": "number 0-100",
-        "feed_consumed_percent": "number 0-100",
-        "date": "YYYY-MM-DD",
-        "time": "HH:MM:SS"
-      }`,
-      
       visitor_entry: `{
         "visitor_name": "string",
-        "purpose": "enum: vet_check | delivery | consultation | farm_worker | maintenance | inspection",
-        "vehicle_disinfected": "enum: yes | no",
+        "purpose": "string - any purpose description",
         "ppe_used": "enum: yes | no",
         "footbath_used": "enum: yes | no",
-        "vehicle_number": "optional string",
         "entry_date": "YYYY-MM-DD",
         "entry_time": "HH:MM:SS",
         "exit_date": "YYYY-MM-DD",
         "exit_time": "HH:MM:SS"
       }`,
       
-      footbath_change: `{
-        "location": "enum: main_gate | shed_entry_1 | shed_entry_2",
-        "disinfectant_used": "enum: Virkon | Bleaching_Powder | Iodine | Other",
-        "status": "enum: changed | refilled | checked_only",
+      vehicle_entry: `{
+        "vehicle_number": "string",
+        "purpose": "string - any purpose description",
+        "vehicle_disinfected": "enum: yes | no",
+        "entry_date": "YYYY-MM-DD",
+        "entry_time": "HH:MM:SS",
+        "exit_date": "YYYY-MM-DD",
+        "exit_time": "HH:MM:SS"
+      }`,
+      
+      vaccination: `{
+        "vaccination_name": "string",
+        "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
         "date": "YYYY-MM-DD",
         "time": "HH:MM:SS"
       }`,
       
+      mortality: `{
+        "date": "YYYY-MM-DD",
+        "count": "number",
+        "disposal_method": "string - how disposed",
+        "mortality_percent": "number 0-100"
+      }`,
+      
+      footbath_disinfection: `{
+        "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
+        "status": "enum: yes | no",
+        "date": "YYYY-MM-DD",
+        "time": "HH:MM:SS"
+      }`,
+      
+      shed_disinfection: `{
+        "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
+        "status": "enum: yes | no",
+        "date": "YYYY-MM-DD",
+        "time": "HH:MM:SS"
+      }`,
+      
+      water_disinfection: `{
+        "date": "YYYY-MM-DD",
+        "time": "HH:MM:SS",
+        "chlorine_added": "enum: yes | no"
+      }`,
+      
       waste_disposal: `{
-        "waste_type": "enum: litter | manure | carcass | plastic | feed_waste",
+        "waste_type": "enum: litter | manure | plastic | feed_waste",
         "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
         "disposal_method": "enum: compost_pit | deep_burial | incineration | vendor_pickup",
         "date": "YYYY-MM-DD",
         "time": "HH:MM:SS"
       }`,
       
-      vaccination: `{
-        "vaccination_name": "enum: ND | IB | FMD | Swine_Fever | ET | Coccidiosis | Other",
+      disease_report: `{
         "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
-        "age_group": "enum: young | grower | adult",
+        "disease_name": "string",
         "date": "YYYY-MM-DD",
         "time": "HH:MM:SS"
       }`,
       
-      disease_report: `{
+      morbidity: `{
+        "morbidity_reported": "array of strings describing symptoms or observations"
+      }`,
+      
+      egg_production: `{
+        "count_status": "enum: low | medium | high",
+        "defect_noticed": "boolean - true if defects noticed, false otherwise"
+      }`,
+      
+      feed_check: `{
         "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
-        "morbidity": "string - symptoms description",
-        "mortality_count": "number",
-        "mortality_status": "enum: sudden | gradual",
+        "feed_given_percent": "number 0-100",
+        "feed_consumed_percent": "number 0-100",
         "date": "YYYY-MM-DD",
         "time": "HH:MM:SS"
       }`,
@@ -413,6 +449,23 @@ async function normalizeActivityData(activity_type, value) {
 - weight: Consider importance for daily farm operations
 - confidence: Rate how well you understood the user's input (0.5-1.0 range)`;
 
+    // Special handling for morbidity - array of symptoms
+    if (activity_type === 'morbidity') {
+      specificGuidelines += `
+- morbidity_reported MUST be an array of strings
+- Each string should describe a symptom or observation (e.g., "lethargy", "coughing", "nasal discharge")
+- Extract all symptoms mentioned by user and return as array
+- If multiple symptoms mentioned, split them appropriately`;
+    }
+
+    // Special handling for egg_production
+    if (activity_type === 'egg_production') {
+      specificGuidelines += `
+- count_status: Use ONLY "low", "medium", or "high"
+- defect_noticed: MUST be a boolean (true if defects mentioned, false otherwise)
+- Do not use null for these fields`;
+    }
+
     // Special handling for feed_check
     if (activity_type === 'feed_check') {
       specificGuidelines += `
@@ -423,6 +476,13 @@ async function normalizeActivityData(activity_type, value) {
   * If user says "full", use 100%; "half", use 50%; "quarter", use 25%
   * If user says "2/3rd consumed", convert to percentage (2/3 = 67%)
   * IMPORTANT: Never use null for these fields - always estimate if needed`;
+    }
+
+    // Special handling for mortality
+    if (activity_type === 'mortality') {
+      specificGuidelines += `
+- mortality_percent: Calculate as (count / 100) * 100 if total population = 100
+- disposal_method: Describe how the dead birds were disposed (e.g., "deep burial", "composting", "vendor pickup")`;
     }
 
     const prompt = `You are an expert farm activity analyzer. Parse the following farm activity and extract structured data.
@@ -437,7 +497,7 @@ Return ONLY a JSON object with NO markdown, NO code blocks, NO explanations:
 {
   "activity_json": {
     // Structured data matching the schema above
-    // Use null for fields you cannot determine from the input (EXCEPT for feed percentages - see guidelines)
+    // Use null for fields you cannot determine from the input
     // For enum fields, use exact values from the schema
   },
   "description": "Brief 1-2 sentence professional description of the activity",
@@ -470,7 +530,7 @@ ${specificGuidelines}`;
 
     const parsed = JSON.parse(jsonMatch[0]);
     
-    // Post-process activity_json to fill null dates/times with current date/time
+    // Post-process activity_json to fill null dates/times with pre-extracted data or current date/time
     const activity_json = parsed.activity_json || getDefaultSchema(activity_type);
     const now = new Date();
     const defaultDate = now.toISOString().split('T')[0]; // YYYY-MM-DD
@@ -478,26 +538,34 @@ ${specificGuidelines}`;
                         String(now.getMinutes()).padStart(2, '0') + ':' + 
                         String(now.getSeconds()).padStart(2, '0'); // HH:MM:SS
 
-    // Fill null date/time fields with defaults
+    // Use pre-extracted dates if provided, otherwise use defaults
+    const dateToUse = preExtractedData?.date || defaultDate;
+    const timeToUse = preExtractedData?.time || defaultTime;
+    const entryDateToUse = preExtractedData?.entryDate || dateToUse;
+    const entryTimeToUse = preExtractedData?.entryTime || timeToUse;
+    const exitDateToUse = preExtractedData?.exitDate || dateToUse;
+    const exitTimeToUse = preExtractedData?.exitTime || timeToUse;
+
+    // Fill null date/time fields with appropriate values
     if ('date' in activity_json && activity_json.date === null) {
-      activity_json.date = defaultDate;
+      activity_json.date = dateToUse;
     }
     if ('time' in activity_json && activity_json.time === null) {
-      activity_json.time = defaultTime;
+      activity_json.time = timeToUse;
     }
     
     // Special handling for visitor_entry which has entry_date/entry_time and exit_date/exit_time
     if ('entry_date' in activity_json && activity_json.entry_date === null) {
-      activity_json.entry_date = defaultDate;
+      activity_json.entry_date = entryDateToUse;
     }
     if ('entry_time' in activity_json && activity_json.entry_time === null) {
-      activity_json.entry_time = defaultTime;
+      activity_json.entry_time = entryTimeToUse;
     }
     if ('exit_date' in activity_json && activity_json.exit_date === null) {
-      activity_json.exit_date = defaultDate;
+      activity_json.exit_date = exitDateToUse;
     }
     if ('exit_time' in activity_json && activity_json.exit_time === null) {
-      activity_json.exit_time = defaultTime;
+      activity_json.exit_time = exitTimeToUse;
     }
 
     return {
@@ -517,13 +585,21 @@ ${specificGuidelines}`;
                         String(now.getMinutes()).padStart(2, '0') + ':' + 
                         String(now.getSeconds()).padStart(2, '0');
     
-    // Fill date/time with defaults
-    if ('date' in defaultSchema) defaultSchema.date = defaultDate;
-    if ('time' in defaultSchema) defaultSchema.time = defaultTime;
-    if ('entry_date' in defaultSchema) defaultSchema.entry_date = defaultDate;
-    if ('entry_time' in defaultSchema) defaultSchema.entry_time = defaultTime;
-    if ('exit_date' in defaultSchema) defaultSchema.exit_date = defaultDate;
-    if ('exit_time' in defaultSchema) defaultSchema.exit_time = defaultTime;
+    // Use pre-extracted dates if provided
+    const dateToUse = preExtractedData?.date || defaultDate;
+    const timeToUse = preExtractedData?.time || defaultTime;
+    const entryDateToUse = preExtractedData?.entryDate || dateToUse;
+    const entryTimeToUse = preExtractedData?.entryTime || timeToUse;
+    const exitDateToUse = preExtractedData?.exitDate || dateToUse;
+    const exitTimeToUse = preExtractedData?.exitTime || timeToUse;
+    
+    // Fill date/time with appropriate values
+    if ('date' in defaultSchema) defaultSchema.date = dateToUse;
+    if ('time' in defaultSchema) defaultSchema.time = timeToUse;
+    if ('entry_date' in defaultSchema) defaultSchema.entry_date = entryDateToUse;
+    if ('entry_time' in defaultSchema) defaultSchema.entry_time = entryTimeToUse;
+    if ('exit_date' in defaultSchema) defaultSchema.exit_date = exitDateToUse;
+    if ('exit_time' in defaultSchema) defaultSchema.exit_time = exitTimeToUse;
     
     return {
       activity_json: defaultSchema,
@@ -540,13 +616,18 @@ ${specificGuidelines}`;
  */
 function getDefaultSchema(activity_type) {
   const defaults = {
-    cleaning: { area: null, date: null, time: null },
-    feed_check: { location: null, feed_given_percent: 0, feed_consumed_percent: 0, date: null, time: null },
-    visitor_entry: { visitor_name: null, purpose: null, vehicle_disinfected: null, ppe_used: null, footbath_used: null, vehicle_number: null, entry_date: null, entry_time: null, exit_date: null, exit_time: null },
-    footbath_change: { location: null, disinfectant_used: null, status: null, date: null, time: null },
+    visitor_entry: { visitor_name: null, purpose: null, ppe_used: null, footbath_used: null, entry_date: null, entry_time: null, exit_date: null, exit_time: null },
+    vehicle_entry: { vehicle_number: null, purpose: null, vehicle_disinfected: null, entry_date: null, entry_time: null, exit_date: null, exit_time: null },
+    vaccination: { vaccination_name: null, location: null, date: null, time: null },
+    mortality: { date: null, count: 0, disposal_method: null, mortality_percent: 0 },
+    footbath_disinfection: { location: null, status: null, date: null, time: null },
+    shed_disinfection: { location: null, status: null, date: null, time: null },
+    water_disinfection: { date: null, time: null, chlorine_added: null },
     waste_disposal: { waste_type: null, location: null, disposal_method: null, date: null, time: null },
-    vaccination: { vaccination_name: null, location: null, age_group: null, date: null, time: null },
-    disease_report: { location: null, morbidity: null, mortality_count: 0, mortality_status: null, date: null, time: null },
+    disease_report: { location: null, disease_name: null, date: null, time: null },
+    morbidity: { morbidity_reported: [] },
+    egg_production: { count_status: null, defect_noticed: false },
+    feed_check: { location: null, feed_given_percent: 0, feed_consumed_percent: 0, date: null, time: null },
     general_note: { location: null, note: null, date: null, time: null }
   };
   return defaults[activity_type] || {};
