@@ -66,6 +66,20 @@ export interface SensorReading {
   motion: number;
 }
 
+export interface Shed {
+  id: string;
+  shedCode: string;
+  farmerId: string;
+  location: string;
+  status: 'healthy' | 'warning' | 'critical';
+  sensorData: {
+    temperature: number; // in Celsius
+    humidity: number; // in percentage
+    waterIntake: number; // in liters
+  };
+  lastUpdated: string;
+}
+
 export interface WeatherData {
   temperature: number;
   humidity: number;
@@ -101,6 +115,44 @@ export interface Task {
   dueDate: string;
   completed: boolean;
   priority: 'high' | 'medium' | 'low';
+  taskType?: 'mortality' | 'morbidity' | 'footbath_disinfection' | 'feed_intake' | 'egg_production';
+}
+
+export interface MortalityFormData {
+  date: string;
+  count: number;
+  disposal_method: string;
+}
+
+export interface MorbidityFormData {
+  morbidity_reported: string[];
+}
+
+export interface FootbathDisinfectionFormData {
+  location: string;
+  status: 'yes' | 'no';
+  date: string;
+  time: string;
+}
+
+export interface FeedIntakeFormData {
+  date: string;
+  time: string;
+  percentage: number;
+}
+
+export interface EggProductionFormData {
+  count_status: 'low' | 'medium' | 'high';
+  defect_noticed: 'yes' | 'no';
+}
+
+export interface DiseaseRisk {
+  id: string;
+  status: 'safe' | 'at_risk';
+  diseaseName?: string;
+  issues: string[];
+  biosecurityBreaches: string[];
+  lastUpdated: string;
 }
 
 export interface ActivityLog {

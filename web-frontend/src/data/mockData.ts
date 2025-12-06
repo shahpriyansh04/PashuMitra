@@ -10,6 +10,7 @@ import {
   EducationModule,
   WeatherData,
   SensorReading,
+  Shed,
 } from '../types';
 
 export const mockAnimals: Animal[] = [
@@ -134,39 +135,53 @@ export const mockVisitors: Visitor[] = [
 export const mockTasks: Task[] = [
   {
     id: '1',
-    title: 'Morning Vaccination Round',
-    description: 'Administer Newcastle Disease vaccine to flock B',
-    category: 'vaccination',
-    dueDate: new Date().toISOString(),
-    completed: false,
-    priority: 'high',
-  },
-  {
-    id: '2',
-    title: 'Shed Cleaning and Disinfection',
-    description: 'Clean and disinfect poultry shed A with approved biosecurity protocol',
-    category: 'cleaning',
-    dueDate: new Date().toISOString(),
-    completed: true,
-    priority: 'high',
-  },
-  {
-    id: '3',
-    title: 'Weekly Health Inspection',
-    description: 'Check all animals for signs of disease or distress',
+    title: 'Mortality',
+    description: 'Record mortality count and disposal method',
     category: 'inspection',
     dueDate: new Date().toISOString(),
     completed: false,
+    priority: 'high',
+    taskType: 'mortality',
+  },
+  {
+    id: '2',
+    title: 'Morbidity',
+    description: 'Report any morbidity cases observed',
+    category: 'health',
+    dueDate: new Date().toISOString(),
+    completed: false,
+    priority: 'high',
+    taskType: 'morbidity',
+  },
+  {
+    id: '3',
+    title: 'Foot Bath Disinfection',
+    description: 'Check and record foot bath disinfection status',
+    category: 'cleaning',
+    dueDate: new Date().toISOString(),
+    completed: false,
     priority: 'medium',
+    taskType: 'footbath_disinfection',
   },
   {
     id: '4',
-    title: 'Feed Quality Check',
-    description: 'Inspect feed storage and check for contamination',
+    title: 'Feed Intake',
+    description: 'Record feed intake percentage',
     category: 'feeding',
     dueDate: new Date().toISOString(),
-    completed: true,
+    completed: false,
     priority: 'medium',
+    taskType: 'feed_intake',
+  },
+  {
+    id: '5',
+    title: 'Egg Production',
+    description: 'Record egg production status and defects',
+    category: 'feeding',
+    dueDate: new Date().toISOString(),
+    completed: false,
+    priority: 'medium',
+    taskType: 'egg_production',
   },
 ];
 
@@ -478,3 +493,65 @@ export const mockSensorReadings: SensorReading[] = [
     motion: 125,
   },
 ];
+
+export const mockSheds: Shed[] = [
+  {
+    id: '1',
+    shedCode: 'SHED-A',
+    farmerId: 'farmer-1',
+    location: 'North Block',
+    status: 'healthy',
+    sensorData: {
+      temperature: 28.5,
+      humidity: 65,
+      waterIntake: 125.5,
+    },
+    lastUpdated: new Date().toISOString(),
+  },
+  {
+    id: '2',
+    shedCode: 'SHED-B',
+    farmerId: 'farmer-1',
+    location: 'South Block',
+    status: 'warning',
+    sensorData: {
+      temperature: 32.2,
+      humidity: 78,
+      waterIntake: 98.3,
+    },
+    lastUpdated: new Date().toISOString(),
+  },
+  {
+    id: '3',
+    shedCode: 'SHED-C',
+    farmerId: 'farmer-1',
+    location: 'East Block',
+    status: 'critical',
+    sensorData: {
+      temperature: 35.8,
+      humidity: 85,
+      waterIntake: 45.2,
+    },
+    lastUpdated: new Date().toISOString(),
+  },
+];
+
+export const mockDiseaseRisk: DiseaseRisk = {
+  id: '1',
+  status: 'at_risk',
+  diseaseName: 'Newcastle Disease',
+  issues: [
+    'Elevated mortality rate observed in SHED-B (2.3% above normal)',
+    'Reduced feed intake detected in multiple sheds',
+    'Abnormal respiratory symptoms in 15% of the flock',
+    'Water consumption decreased by 20% in the last 48 hours',
+  ],
+  biosecurityBreaches: [
+    'Foot bath disinfection not performed in SHED-A for 3 consecutive days',
+    'Visitor entry log incomplete - missing sanitization records',
+    'Feed storage area not properly sealed - potential contamination risk',
+    'Waste disposal protocol not followed - carcass disposal delayed by 24 hours',
+    'Equipment sharing between sheds without proper disinfection',
+  ],
+  lastUpdated: new Date().toISOString(),
+};

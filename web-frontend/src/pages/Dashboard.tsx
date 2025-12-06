@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Thermometer,
   Droplets,
@@ -11,10 +11,16 @@ import {
   Clock,
   Car,
   Users,
-  Camera,
   MapPin,
-  Play,
   Circle,
+  Zap,
+  Cpu,
+  Video,
+  Bell,
+  ChevronRight,
+  Sparkles,
+  Building2,
+  Gauge,
 } from 'lucide-react';
 import { 
   LineChart, 
@@ -24,571 +30,645 @@ import {
   CartesianGrid, 
   Tooltip, 
   ResponsiveContainer,
-  BarChart,
-  Bar
+  AreaChart,
+  Area,
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
 import {
-  mockAnimals,
+  mockSheds,
   mockAlerts,
   mockVisitors,
   mockTasks,
   mockWeatherData,
+  mockDiseaseRisk,
 } from '../data/mockData';
+import { Task } from '../types';
+
+// UI Components
+import { StatCard } from '../components/ui/stat-card';
+import { GlowCard } from '../components/ui/glow-card';
+import { GradientText } from '../components/ui/sparkles-text';
+import { CountUp } from '../components/ui/animated-number';
+import { TaskModal } from '../components/ui/task-modal';
+import { DiseaseRiskCard } from '../components/ui/disease-risk-card';
+import { cn } from '../lib/utils';
 
 const Dashboard = () => {
   const { farmer } = useAuth();
-  const [selectedAnimal, setSelectedAnimal] = useState(mockAnimals[0]);
+  const [selectedShed, setSelectedShed] = useState(mockSheds[0]);
   const [showVisitorForm, setShowVisitorForm] = useState(false);
   const [tasks, setTasks] = useState(mockTasks);
+  const [currentTime, setCurrentTime] = useState(new Date());
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const currentWeather = mockWeatherData[mockWeatherData.length - 1];
-  const healthyAnimals = mockAnimals.filter((a) => a.healthStatus === 'healthy').length;
-  const totalAnimals = mockAnimals.length;
+  const healthySheds = mockSheds.filter((s) => s.status === 'healthy').length;
+  const totalSheds = mockSheds.length;
 
-  // Prepare chart data from mockWeatherData
+  // Prepare chart data
   const weatherData = mockWeatherData.slice(-7).map((data) => {
     const date = new Date(data.date);
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     return {
       day: dayNames[date.getDay()],
       temp: data.temperature,
-    };
-  });
-
-  const humidityData = mockWeatherData.slice(-7).map((data) => {
-    const date = new Date(data.date);
-    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    return {
-      day: dayNames[date.getDay()],
       humidity: data.humidity,
     };
   });
 
-  const toggleTask = (taskId: string) => {
-    setTasks(tasks.map(task => 
-      task.id === taskId ? { ...task, completed: !task.completed } : task
-    ));
+  const handleTaskClick = (task: Task) => {
+    setSelectedTask(task);
+    setIsModalOpen(true);
+  };
+
+  const handleTaskSubmit = (formData: any) => {
+    if (selectedTask) {
+      // Mark task as completed
+      setTasks(tasks.map(task => 
+        task.id === selectedTask.id ? { ...task, completed: true } : task
+      ));
+      // Here you would typically send formData to your backend
+      console.log('Task submitted:', selectedTask.title, formData);
+    }
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setSelectedTask(null);
   };
 
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'healthy':
-        return 'text-green-600 bg-green-50 border-green-200';
+        return 'bg-emerald-500';
       case 'warning':
-        return 'text-yellow-600 bg-yellow-50 border-yellow-200';
+        return 'bg-amber-500';
       case 'critical':
-        return 'text-red-600 bg-red-50 border-red-200';
+        return 'bg-red-500';
       default:
-        return 'text-slate-600 bg-slate-50 border-slate-200';
+        return 'bg-slate-500';
     }
   };
 
   const getVitalColor = (value: number, normal: [number, number]) => {
-    if (value < normal[0] || value > normal[1]) return 'text-red-600';
-    return 'text-green-600';
+    if (value < normal[0] || value > normal[1]) return 'text-red-500';
+    return 'text-emerald-500';
+  };
+
+  // Helper functions for sensor data validation
+  const getTemperatureStatus = (temp: number) => {
+    if (temp < 20 || temp > 35) return 'critical';
+    if (temp < 22 || temp > 32) return 'warning';
+    return 'healthy';
+  };
+
+  const getHumidityStatus = (humidity: number) => {
+    if (humidity < 40 || humidity > 80) return 'critical';
+    if (humidity < 45 || humidity > 75) return 'warning';
+    return 'healthy';
+  };
+
+  const getWaterIntakeStatus = (waterIntake: number) => {
+    // Assuming normal water intake is 80-150L per day
+    if (waterIntake < 50) return 'critical';
+    if (waterIntake < 70 || waterIntake > 160) return 'warning';
+    return 'healthy';
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-800">Dashboard</h1>
-          <p className="text-slate-600 mt-1">Welcome back, {farmer?.name}</p>
-        </div>
-        <div className="flex items-center space-x-2 text-sm text-slate-600">
-          <MapPin className="w-4 h-4" />
-          <span>{farmer?.pincode}</span>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white rounded-lg shadow-md p-6 border border-slate-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-600">Total Animals</p>
-              <p className="text-3xl font-bold text-slate-800 mt-1">{totalAnimals}</p>
-            </div>
-            <Activity className="w-12 h-12 text-green-600 opacity-20" />
-          </div>
-          <div className="mt-4 flex items-center text-sm text-green-600">
-            <TrendingUp className="w-4 h-4 mr-1" />
-            <span>
-              {healthyAnimals}/{totalAnimals} Healthy
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg shadow-md p-6 border border-slate-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-600">Temperature</p>
-              <p className="text-3xl font-bold text-slate-800 mt-1">
-                {currentWeather.temperature}°C
-              </p>
-            </div>
-            <Thermometer className="w-12 h-12 text-orange-600 opacity-20" />
-          </div>
-          <div className="mt-4 flex items-center text-sm text-slate-600">
-            <Droplets className="w-4 h-4 mr-1" />
-            <span>Humidity: {currentWeather.humidity}%</span>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg shadow-md p-6 border border-slate-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-600">Rainfall Today</p>
-              <p className="text-3xl font-bold text-slate-800 mt-1">
-                {currentWeather.rainfall}mm
-              </p>
-            </div>
-            <CloudRain className="w-12 h-12 text-blue-600 opacity-20" />
-          </div>
-          <div className="mt-4 flex items-center text-sm text-slate-600">
-            <Activity className="w-4 h-4 mr-1" />
-            <span>Last 7 days trend</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Weather & Humidity Data */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-        {/* Weather Chart */}
-        <div className="bg-white rounded-lg shadow-md p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Temperature Trends</h2>
-          <div className="grid grid-cols-1 gap-4 mb-6">
-            <div className="bg-orange-50 p-4 rounded-lg">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-orange-600 text-sm">Current Temperature</p>
-                  <p className="text-2xl font-bold text-orange-900">{currentWeather.temperature}°C</p>
-                  <p className="text-xs text-orange-700">Last 7 days trend</p>
-                </div>
-                <Thermometer className="h-8 w-8 text-orange-500" />
+    <div className="min-h-screen">
+      {/* Subtle background pattern */}
+      <div className="fixed inset-0 bg-dot-pattern pointer-events-none opacity-50" />
+      
+      <div className="relative z-10 space-y-8 pb-8">
+        {/* Header Section */}
+        <div className="flex items-start justify-between">
+          <div>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/30">
+                <Sparkles className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 className="text-3xl font-bold text-slate-800 tracking-tight">
+                  Welcome back, <GradientText>{farmer?.name || 'Farmer'}</GradientText>
+                </h1>
+                <p className="text-slate-500 mt-1">
+                  Here's what's happening with your farm today
+                </p>
               </div>
             </div>
           </div>
           
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={weatherData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="day" />
-                <YAxis />
-                <Tooltip />
-                <Line type="monotone" dataKey="temp" stroke="#f97316" strokeWidth={2} />
-              </LineChart>
-            </ResponsiveContainer>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <MapPin className="w-4 h-4 text-emerald-500" />
+              <span className="text-sm font-medium text-slate-600">{farmer?.pincode || '682001'}</span>
+            </div>
+            <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <Clock className="w-4 h-4 text-blue-500" />
+              <span className="text-sm font-medium text-slate-600">
+                {currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Humidity Chart */}
-        <div className="bg-white rounded-lg shadow-md p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Humidity Trends</h2>
-          <div className="grid grid-cols-1 gap-4 mb-6">
-            <div className="bg-blue-50 p-4 rounded-lg">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-blue-600 text-sm">Current Humidity</p>
-                  <p className="text-2xl font-bold text-blue-900">{currentWeather.humidity}%</p>
-                  <p className="text-xs text-blue-700">Optimal for livestock</p>
+        {/* Stats Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <StatCard
+            title="Total Sheds"
+            value={totalSheds}
+            icon={Building2}
+            color="green"
+            trend={{ value: healthySheds, label: `${healthySheds} healthy`, positive: true }}
+          />
+          <StatCard
+            title="Temperature"
+            value={currentWeather.temperature}
+            suffix="°C"
+            icon={Thermometer}
+            color="orange"
+          />
+          <StatCard
+            title="Humidity"
+            value={currentWeather.humidity}
+            suffix="%"
+            icon={Droplets}
+            color="blue"
+          />
+          <StatCard
+            title="Rainfall"
+            value={currentWeather.rainfall}
+            suffix="mm"
+            icon={CloudRain}
+            color="purple"
+          />
+        </div>
+
+        {/* Disease Risk Section */}
+        <DiseaseRiskCard diseaseRisk={mockDiseaseRisk} />
+
+        {/* Main Content Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left Column - 2/3 width */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* IoT Sensor Analytics */}
+            <GlowCard glowColor="green">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <Cpu className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-800">IoT Sensor Analytics</h2>
+                    <p className="text-sm text-slate-500">Real-time shed environment monitoring</p>
+                  </div>
                 </div>
-                <Droplets className="h-8 w-8 text-blue-500" />
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
+                  <span className="text-xs font-medium text-emerald-600">Live</span>
+                </div>
               </div>
-            </div>
-          </div>
-          
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={humidityData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="day" />
-                <YAxis />
-                <Tooltip />
-                <Bar dataKey="humidity" fill="#3b82f6" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-lg shadow-md border border-slate-200">
-            <div className="p-6 border-b border-slate-200">
-              <h2 className="text-xl font-bold text-slate-800">IoT Sensor Analytics</h2>
-              <p className="text-sm text-slate-600 mt-1">Real-time animal health monitoring</p>
-            </div>
-            <div className="p-6">
-              <div className="grid grid-cols-3 gap-4 mb-6">
-                {mockAnimals.map((animal) => (
+              {/* Shed Selection */}
+              <div className="grid grid-cols-3 gap-3 mb-6">
+                {mockSheds.map((shed) => (
                   <button
-                    key={animal.id}
-                    onClick={() => setSelectedAnimal(animal)}
-                    className={`p-4 border-2 rounded-lg text-left transition-all ${
-                      selectedAnimal.id === animal.id
-                        ? 'border-green-500 bg-green-50'
-                        : `border-slate-200 hover:border-green-300 ${getStatusColor(
-                            animal.healthStatus
-                          )}`
-                    }`}
+                    key={shed.id}
+                    onClick={() => setSelectedShed(shed)}
+                    className={cn(
+                      'relative p-4 rounded-xl text-left transition-all duration-200',
+                      'border-2 overflow-hidden group',
+                      selectedShed.id === shed.id
+                        ? 'border-emerald-500 bg-emerald-50/50 shadow-lg shadow-emerald-500/10'
+                        : 'border-slate-200 hover:border-emerald-300 hover:bg-slate-50'
+                    )}
                   >
-                    <p className="font-semibold text-slate-800">{animal.earTagCode}</p>
-                    <p className="text-xs text-slate-600 mt-1 capitalize">
-                      {animal.breed}
-                    </p>
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <p className="font-semibold text-slate-800">{shed.shedCode}</p>
+                        <p className="text-xs text-slate-500 mt-1">{shed.location}</p>
+                      </div>
+                      <div className={cn('w-3 h-3 rounded-full', getStatusColor(shed.status))} />
+                    </div>
                   </button>
                 ))}
               </div>
 
-              <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold text-slate-800">
-                    {selectedAnimal.earTagCode} - Vitals
-                  </h3>
-                  <span
-                    className={`px-3 py-1 rounded-full text-xs font-medium border capitalize ${getStatusColor(
-                      selectedAnimal.healthStatus
-                    )}`}
-                  >
-                    {selectedAnimal.healthStatus}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-slate-50 rounded-lg p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm text-slate-600">Body Temperature</span>
-                      <Thermometer className="w-4 h-4 text-slate-400" />
+              {/* Sensor Data Display */}
+              <div className="space-y-4">
+                  <div className="flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-slate-50 to-slate-100/50">
+                    <div className="flex items-center gap-3">
+                      <Building2 className="w-5 h-5 text-slate-600" />
+                      <span className="text-lg font-semibold text-slate-800">{selectedShed.shedCode}</span>
+                      <span className="text-sm text-slate-500">• {selectedShed.location}</span>
+                      <span className={cn(
+                        'px-3 py-1 rounded-full text-xs font-medium capitalize',
+                        selectedShed.status === 'healthy' && 'bg-emerald-100 text-emerald-700',
+                        selectedShed.status === 'warning' && 'bg-amber-100 text-amber-700',
+                        selectedShed.status === 'critical' && 'bg-red-100 text-red-700'
+                      )}>
+                        {selectedShed.status}
+                      </span>
                     </div>
-                    <p
-                      className={`text-2xl font-bold ${getVitalColor(
-                        selectedAnimal.vitals.bodyTemperature,
-                        [40.5, 41.5]
-                      )}`}
-                    >
-                      {selectedAnimal.vitals.bodyTemperature}°C
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">Normal: 40.5-41.5°C</p>
+                    <Zap className="w-5 h-5 text-amber-500" />
                   </div>
 
-                  <div className="bg-slate-50 rounded-lg p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm text-slate-600">Heart Rate</span>
-                      <Heart className="w-4 h-4 text-slate-400" />
+                  <div className="grid grid-cols-3 gap-4">
+                    {/* Temperature */}
+                    <div className="p-4 rounded-xl bg-gradient-to-br from-orange-50 to-amber-50/50 border border-orange-100">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm text-slate-600">Temperature</span>
+                        <Thermometer className="w-4 h-4 text-orange-500" />
+                      </div>
+                      <p className={cn(
+                        'text-2xl font-bold',
+                        getTemperatureStatus(selectedShed.sensorData.temperature) === 'critical' && 'text-red-500',
+                        getTemperatureStatus(selectedShed.sensorData.temperature) === 'warning' && 'text-amber-500',
+                        getTemperatureStatus(selectedShed.sensorData.temperature) === 'healthy' && 'text-emerald-500'
+                      )}>
+                        {selectedShed.sensorData.temperature}°C
+                      </p>
+                      <p className="text-xs text-slate-500 mt-1">Optimal: 20-32°C</p>
                     </div>
-                    <p
-                      className={`text-2xl font-bold ${getVitalColor(
-                        selectedAnimal.vitals.heartRate,
-                        [250, 300]
-                      )}`}
-                    >
-                      {selectedAnimal.vitals.heartRate} BPM
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">Normal: 250-300 BPM</p>
+
+                    {/* Humidity */}
+                    <div className="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50/50 border border-blue-100">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm text-slate-600">Humidity</span>
+                        <Droplets className="w-4 h-4 text-blue-500" />
+                      </div>
+                      <p className={cn(
+                        'text-2xl font-bold',
+                        getHumidityStatus(selectedShed.sensorData.humidity) === 'critical' && 'text-red-500',
+                        getHumidityStatus(selectedShed.sensorData.humidity) === 'warning' && 'text-amber-500',
+                        getHumidityStatus(selectedShed.sensorData.humidity) === 'healthy' && 'text-emerald-500'
+                      )}>
+                        {selectedShed.sensorData.humidity}%
+                      </p>
+                      <p className="text-xs text-slate-500 mt-1">Optimal: 45-75%</p>
+                    </div>
+
+                    {/* Water Intake */}
+                    <div className="p-4 rounded-xl bg-gradient-to-br from-cyan-50 to-teal-50/50 border border-cyan-100">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm text-slate-600">Water Intake</span>
+                        <Gauge className="w-4 h-4 text-cyan-500" />
+                      </div>
+                      <p className={cn(
+                        'text-2xl font-bold',
+                        getWaterIntakeStatus(selectedShed.sensorData.waterIntake) === 'critical' && 'text-red-500',
+                        getWaterIntakeStatus(selectedShed.sensorData.waterIntake) === 'warning' && 'text-amber-500',
+                        getWaterIntakeStatus(selectedShed.sensorData.waterIntake) === 'healthy' && 'text-emerald-500'
+                      )}>
+                        {selectedShed.sensorData.waterIntake} <span className="text-sm font-normal">L</span>
+                      </p>
+                      <p className="text-xs text-slate-500 mt-1">Daily: 80-150L normal</p>
+                    </div>
                   </div>
 
-                  <div className="bg-slate-50 rounded-lg p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm text-slate-600">Activity Level</span>
-                      <Activity className="w-4 h-4 text-slate-400" />
-                    </div>
-                    <p className="text-2xl font-bold text-slate-800 capitalize">
-                      {selectedAnimal.vitals.activityLevel}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Steps: {selectedAnimal.vitals.stepsTaken}
-                    </p>
-                  </div>
-
-                  <div className="bg-slate-50 rounded-lg p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm text-slate-600">Resting Duration</span>
-                      <Clock className="w-4 h-4 text-slate-400" />
-                    </div>
-                    <p className="text-2xl font-bold text-slate-800">
-                      {selectedAnimal.vitals.restingDuration}h
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">Last 24 hours</p>
-                  </div>
-                </div>
-
-                {selectedAnimal.healthStatus !== 'healthy' && (
-                  <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                    <div className="flex items-start space-x-3">
-                      <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-semibold text-red-800">Health Alert</p>
-                        <p className="text-sm text-red-700 mt-1">
-                          {selectedAnimal.healthStatus === 'critical'
-                            ? 'Critical condition detected. Immediate attention required. Low temperature and minimal activity suggest possible illness.'
-                            : 'Below normal activity levels. Recommend checking feed area and monitoring closely.'}
-                        </p>
+                  {/* Status Alert */}
+                  {selectedShed.status !== 'healthy' && (
+                    <div className="p-4 rounded-xl bg-gradient-to-r from-red-50 to-rose-50 border border-red-200">
+                      <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center flex-shrink-0">
+                          <AlertTriangle className="w-5 h-5 text-red-600" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-red-800">Sensor Alert</p>
+                          <p className="text-sm text-red-700 mt-1">
+                            {selectedShed.status === 'critical'
+                              ? `Critical conditions detected in ${selectedShed.shedCode}. Temperature: ${selectedShed.sensorData.temperature}°C, Humidity: ${selectedShed.sensorData.humidity}%, Water Intake: ${selectedShed.sensorData.waterIntake}L. Immediate attention required.`
+                              : `Warning: ${selectedShed.shedCode} shows abnormal sensor readings. Please check environmental conditions and water supply.`}
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+                  )}
+                </div>
+            </GlowCard>
 
-          <div className="bg-white rounded-lg shadow-md border border-slate-200">
-            <div className="p-6 border-b border-slate-200">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-xl font-bold text-slate-800">Live CCTV Feed</h2>
-                  <p className="text-sm text-slate-600 mt-1">Real-time farm monitoring</p>
+            {/* Live CCTV Feed */}
+            <GlowCard glowColor="blue">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <Video className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-800">Live CCTV Feed</h2>
+                    <p className="text-sm text-slate-500">Real-time farm monitoring</p>
+                  </div>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
-                  <span className="text-sm text-red-600 font-medium">LIVE</span>
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500 text-white">
+                  <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
+                  <span className="text-xs font-semibold">LIVE</span>
                 </div>
               </div>
-            </div>
-            <div className="p-6">
-              <div className="relative bg-black rounded-lg overflow-hidden mb-4">
+
+              <div className="relative rounded-xl overflow-hidden mb-4 group">
                 <video 
-                  className="w-full h-64 object-cover"
+                  className="w-full h-64 object-cover rounded-xl"
                   autoPlay 
                   muted 
                   loop
                   src="/cctvvideo.mov"
-                >
-                  Your browser does not support the video tag.
-                </video>
-                <div className="absolute top-4 left-4 bg-black bg-opacity-60 text-white px-3 py-1 rounded text-sm">
-                  Camera 1 - Main Feeding Area
+                />
+                {/* Overlay */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                <div className="absolute bottom-4 left-4 text-white">
+                  <p className="text-sm font-medium">Camera 1 - Main Feeding Area</p>
+                  <p className="text-xs text-white/80">{currentTime.toLocaleTimeString()}</p>
                 </div>
-                <div className="absolute top-4 right-4 bg-black bg-opacity-60 text-white px-3 py-1 rounded text-sm">
-                  {new Date().toLocaleTimeString()}
-                </div>
-              </div>
-              
-              <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-4">
-                <div className="flex items-start space-x-3">
-                  <Activity className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-green-800">Live Analysis</p>
-                    <p className="text-sm text-green-700 mt-1">
-                      ✓ Healthy livestock currently feeding normally<br/>
-                      ✓ 8 animals detected in feeding area<br/>
-                      ✓ Feed levels adequate
-                    </p>
+                <div className="absolute top-4 right-4">
+                  <div className="px-2 py-1 rounded-lg bg-black/50 backdrop-blur-sm text-white text-xs">
+                    HD 1080p
                   </div>
                 </div>
               </div>
 
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <div className="flex items-start space-x-3">
-                  <Users className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-semibold text-blue-800">Visitor Detected</p>
-                    <p className="text-sm text-blue-700 mt-1">
-                      1 authorized person detected near fence perimeter
-                    </p>
+              {/* Analysis Results */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100">
+                  <div className="flex items-start gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-emerald-800 text-sm">Live Analysis</p>
+                      <p className="text-xs text-emerald-700 mt-1">8 animals detected • Feed adequate</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-100">
+                  <div className="flex items-start gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
+                      <Users className="w-4 h-4 text-blue-600" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-blue-800 text-sm">Visitor Alert</p>
+                      <p className="text-xs text-blue-700 mt-1">1 authorized person detected</p>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
+            </GlowCard>
 
-          <div className="bg-white rounded-lg shadow-md border border-slate-200">
-            <div className="p-6 border-b border-slate-200">
-              <h2 className="text-xl font-bold text-slate-800">Activity Logs</h2>
-              <p className="text-sm text-slate-600 mt-1">Movement and visitor tracking</p>
-            </div>
-            <div className="p-6">
-              <div className="space-y-4">
+            {/* Activity Logs */}
+            <GlowCard glowColor="purple">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-violet-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
+                    <Users className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-800">Activity Logs</h2>
+                    <p className="text-sm text-slate-500">Movement and visitor tracking</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3">
                 {mockVisitors.slice(0, 3).map((visitor) => (
                   <div
                     key={visitor.id}
-                    className="flex items-start space-x-4 p-4 bg-slate-50 rounded-lg"
+                    className="flex items-center gap-4 p-4 rounded-xl bg-slate-50/50 hover:bg-slate-100/50 transition-colors group"
                   >
-                    <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <div className={cn(
+                      'w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0',
+                      visitor.vehicleNumber 
+                        ? 'bg-gradient-to-br from-blue-100 to-cyan-100' 
+                        : 'bg-gradient-to-br from-purple-100 to-violet-100'
+                    )}>
                       {visitor.vehicleNumber ? (
                         <Car className="w-5 h-5 text-blue-600" />
                       ) : (
-                        <Users className="w-5 h-5 text-blue-600" />
+                        <Users className="w-5 h-5 text-purple-600" />
                       )}
                     </div>
-                    <div className="flex-1">
+                    <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
-                        <p className="font-semibold text-slate-800">{visitor.name}</p>
+                        <p className="font-medium text-slate-800 truncate">{visitor.name}</p>
                         <span className="text-xs text-slate-500">
-                          {new Date(visitor.entryTime).toLocaleTimeString()}
+                          {new Date(visitor.entryTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
-                      <p className="text-sm text-slate-600 mt-1">{visitor.purpose}</p>
-                      {visitor.vehicleNumber && (
-                        <p className="text-xs text-slate-500 mt-1">
-                          Vehicle: {visitor.vehicleNumber}
-                        </p>
-                      )}
-                      {visitor.qrScanned && (
-                        <span className="inline-block mt-2 px-2 py-1 bg-green-100 text-green-700 text-xs rounded">
-                          QR Verified
-                        </span>
-                      )}
+                      <p className="text-sm text-slate-500 truncate">{visitor.purpose}</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        {visitor.vehicleNumber && (
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
+                            {visitor.vehicleNumber}
+                          </span>
+                        )}
+                        {visitor.qrScanned && (
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                            ✓ QR Verified
+                          </span>
+                        )}
+                      </div>
                     </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>
                 ))}
               </div>
 
               {showVisitorForm && (
-                <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                  <h3 className="font-semibold text-blue-800 mb-3">Log New Visitor</h3>
-                  <div className="space-y-3">
-                    <input
-                      type="text"
-                      placeholder="Visitor Name"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Purpose of Visit"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Vehicle Number (Optional)"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg"
-                    />
-                    <div className="flex space-x-2">
-                      <button className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
-                        Save Entry
-                      </button>
-                      <button
-                        onClick={() => setShowVisitorForm(false)}
-                        className="px-4 py-2 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300"
-                      >
-                        Cancel
-                      </button>
+                  <div className="mt-4 p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-200"
+                  >
+                    <h3 className="font-semibold text-blue-800 mb-3">Log New Visitor</h3>
+                    <div className="space-y-3">
+                      <input
+                        type="text"
+                        placeholder="Visitor Name"
+                        className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Purpose of Visit"
+                        className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Vehicle Number (Optional)"
+                        className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                      <div className="flex gap-2">
+                        <button className="flex-1 px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-medium hover:shadow-lg hover:shadow-emerald-500/30 transition-all">
+                          Save Entry
+                        </button>
+                        <button
+                          onClick={() => setShowVisitorForm(false)}
+                          className="px-4 py-2.5 bg-slate-200 text-slate-700 rounded-xl font-medium hover:bg-slate-300 transition-colors"
+                        >
+                          Cancel
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
 
               {!showVisitorForm && (
                 <button
                   onClick={() => setShowVisitorForm(true)}
-                  className="w-full mt-4 px-4 py-3 border-2 border-dashed border-slate-300 rounded-lg text-slate-600 hover:border-green-500 hover:text-green-600 transition-colors"
+                  className="w-full mt-4 px-4 py-3 border-2 border-dashed border-slate-300 rounded-xl text-slate-500 hover:border-emerald-400 hover:text-emerald-600 hover:bg-emerald-50/50 transition-all"
                 >
                   + Add Visitor Entry
                 </button>
               )}
-            </div>
+            </GlowCard>
           </div>
-        </div>
 
-        <div className="space-y-6">
-          <div className="bg-white rounded-lg shadow-md border border-slate-200">
-            <div className="p-6 border-b border-slate-200">
-              <h2 className="text-xl font-bold text-slate-800">Critical Alerts</h2>
-            </div>
-            <div className="divide-y divide-slate-100">
-              {mockAlerts.slice(0, 4).map((alert) => (
-                <div key={alert.id} className="p-4 hover:bg-slate-50">
-                  <div className="flex items-start space-x-3">
-                    <div
-                      className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${
-                        alert.severity === 'critical'
-                          ? 'bg-red-500'
-                          : alert.severity === 'warning'
-                          ? 'bg-yellow-500'
-                          : 'bg-blue-500'
-                      }`}
-                    ></div>
-                    <div className="flex-1">
-                      <p className="text-sm text-slate-700">{alert.message}</p>
-                      <p className="text-xs text-slate-500 mt-1">
-                        {new Date(alert.timestamp).toLocaleString()}
+          {/* Right Column - 1/3 width */}
+          <div className="space-y-6">
+            {/* Critical Alerts */}
+            <GlowCard glowColor="red">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-rose-500 flex items-center justify-center shadow-lg shadow-red-500/20">
+                    <Bell className="w-5 h-5 text-white" />
+                  </div>
+                  <h2 className="text-lg font-semibold text-slate-800">Critical Alerts</h2>
+                </div>
+                <span className="px-2 py-1 rounded-full bg-red-100 text-red-600 text-xs font-medium">
+                  {mockAlerts.filter(a => a.severity === 'critical').length} critical
+                </span>
+              </div>
+
+              <div className="space-y-3 max-h-[300px] overflow-y-auto">
+                {mockAlerts.slice(0, 4).map((alert) => (
+                  <div
+                    key={alert.id}
+                    className={cn(
+                      'p-3 rounded-xl border transition-colors cursor-pointer hover:shadow-md',
+                      alert.severity === 'critical' && 'bg-red-50/50 border-red-200 hover:bg-red-50',
+                      alert.severity === 'warning' && 'bg-amber-50/50 border-amber-200 hover:bg-amber-50',
+                      alert.severity === 'info' && 'bg-blue-50/50 border-blue-200 hover:bg-blue-50'
+                    )}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className={cn(
+                        'w-2 h-2 rounded-full mt-2 flex-shrink-0',
+                        alert.severity === 'critical' && 'bg-red-500',
+                        alert.severity === 'warning' && 'bg-amber-500',
+                        alert.severity === 'info' && 'bg-blue-500'
+                      )} />
+                      <div>
+                        <p className="text-sm text-slate-700">{alert.message}</p>
+                        <p className="text-xs text-slate-500 mt-1">
+                          {new Date(alert.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </GlowCard>
+
+            {/* Today's Tasks */}
+            <GlowCard glowColor="green">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <CheckCircle2 className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-semibold text-slate-800">Today's Tasks</h2>
+                    <p className="text-xs text-slate-500">
+                      {tasks.filter(t => t.completed).length}/{tasks.length} completed
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Progress Bar */}
+              <div className="mb-4">
+                <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    style={{ width: `${(tasks.filter(t => t.completed).length / tasks.length) * 100}%` }}
+                    className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-300"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                {tasks.map((task) => (
+                  <div
+                    key={task.id}
+                    onClick={() => handleTaskClick(task)}
+                    className={cn(
+                      'flex items-start gap-3 p-3 rounded-xl cursor-pointer transition-all',
+                      'border hover:shadow-md',
+                      task.completed 
+                        ? 'bg-emerald-50/50 border-emerald-200' 
+                        : 'bg-white border-slate-200 hover:border-emerald-300'
+                    )}
+                  >
+                    <div className="flex-shrink-0 mt-0.5">
+                      {task.completed ? (
+                        <div className="w-5 h-5 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center">
+                          <CheckCircle2 className="w-3 h-3 text-white" />
+                        </div>
+                      ) : (
+                        <Circle className="w-5 h-5 text-slate-300 hover:text-emerald-400 transition-colors" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className={cn(
+                        'text-sm font-medium truncate',
+                        task.completed ? 'text-emerald-700 line-through' : 'text-slate-700'
+                      )}>
+                        {task.title}
+                      </p>
+                      <p className={cn(
+                        'text-xs truncate',
+                        task.completed ? 'text-emerald-600' : 'text-slate-500'
+                      )}>
+                        {task.description}
                       </p>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="bg-white rounded-lg shadow-md border border-slate-200">
-            <div className="p-6 border-b border-slate-200">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-slate-800">Today's Tasks</h2>
-                <span className="text-sm text-slate-500">
-                  {tasks.filter(t => t.completed).length}/{tasks.length} completed
-                </span>
+                ))}
               </div>
-              <p className="text-sm text-slate-600 mt-1">Daily farm management checklist</p>
-            </div>
-            <div className="p-6 space-y-4">
-              {tasks.map((task) => (
-                <div
-                  key={task.id}
-                  onClick={() => toggleTask(task.id)}
-                  className={`flex items-start space-x-4 p-4 rounded-lg border-2 cursor-pointer transition-all hover:shadow-md ${
-                    task.completed 
-                      ? 'bg-green-50 border-green-200 hover:bg-green-100' 
-                      : 'bg-white border-slate-200 hover:border-green-300 hover:bg-green-50'
-                  }`}
-                >
-                  <div className="flex-shrink-0 mt-1">
-                    {task.completed ? (
-                      <CheckCircle2 className="w-6 h-6 text-green-600" />
-                    ) : (
-                      <Circle className="w-6 h-6 text-slate-400 hover:text-green-500" />
-                    )}
-                  </div>
-                  <div className="flex-1">
-                    <p
-                      className={`text-base font-medium ${
-                        task.completed 
-                          ? 'text-green-800 line-through' 
-                          : 'text-slate-800'
-                      }`}
-                    >
-                      {task.title}
-                    </p>
-                    <p className={`text-sm mt-1 ${
-                      task.completed ? 'text-green-600' : 'text-slate-600'
-                    }`}>
-                      {task.description}
-                    </p>
-                    {task.completed && (
-                      <span className="inline-block mt-2 px-2 py-1 bg-green-100 text-green-700 text-xs rounded-full">
-                        ✓ Completed
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
+            </GlowCard>
+
+            {/* Smart Suggestion */}
+            <div className="relative overflow-hidden rounded-2xl p-6 bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-xl shadow-emerald-500/30">
+              {/* Background */}
+              <div className="absolute inset-0 bg-grid-pattern opacity-10" />
               
-              <div className="mt-6 p-4 bg-slate-50 rounded-lg border-2 border-dashed border-slate-300">
-                <div className="text-center">
-                  <Clock className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                  <p className="text-sm text-slate-600 font-medium">Great progress!</p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Click on tasks above to mark them as complete
-                  </p>
+              <div className="relative z-10">
+                <div className="flex items-center gap-2 mb-3">
+                  <Sparkles className="w-5 h-5" />
+                  <span className="font-semibold">Smart Suggestion</span>
                 </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg shadow-md border border-green-200 p-6">
-            <div className="flex items-start space-x-3">
-              <Activity className="w-6 h-6 text-green-600 flex-shrink-0" />
-              <div>
-                <h3 className="font-semibold text-green-800">Smart Suggestion</h3>
-                <p className="text-sm text-green-700 mt-2">
-                  Two birds show reduced motion. Recommend checking feed area for crowding and
-                  ensuring adequate water supply.
+                <p className="text-sm text-white/90 leading-relaxed">
+                  Two birds show reduced motion. Recommend checking feed area for crowding and ensuring adequate water supply.
                 </p>
+                <button className="mt-4 px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg text-sm font-medium transition-colors backdrop-blur-sm">
+                  View Details →
+                </button>
               </div>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Task Modal */}
+      {selectedTask && (
+        <TaskModal
+          key={selectedTask.id}
+          task={selectedTask}
+          isOpen={isModalOpen}
+          onClose={closeModal}
+          onSubmit={handleTaskSubmit}
+        />
+      )}
     </div>
   );
 };
