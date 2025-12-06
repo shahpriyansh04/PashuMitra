@@ -106,8 +106,11 @@ def process_pdf(pdf_files):
                         line_number = text_before_chunk.count('\n') + 1
                     break
             
+            # Normalize filename to use forward slashes for consistency
+            normalized_filename = filename.replace('\\', '/')
+            
             metadata = {
-                "filename": filename,
+                "filename": normalized_filename,
                 "page_number": primary_page,
                 "line_number": line_number,
                 "chunk_index": global_chunk_index
@@ -134,6 +137,23 @@ def create_chroma_db(documents):
     )
     print("✅ Chroma DB created successfully")
     return vector_store
+
+def load_existing_chroma_db():
+    """Load existing Chroma DB from disk"""
+    try:
+        if not os.path.exists("./chroma_db"):
+            print("⚠️ No existing Chroma DB found")
+            return None
+        print("📂 Loading existing Chroma DB...")
+        vector_store = Chroma(
+            persist_directory="./chroma_db",
+            embedding_function=embeddings
+        )
+        print("✅ Chroma DB loaded successfully")
+        return vector_store
+    except Exception as e:
+        print(f"❌ Error loading Chroma DB: {str(e)}")
+        return None
 
 def fetch_relevant_docs(query, vector_store, k=5, metadata_filter=None):
     if not vector_store:
@@ -274,7 +294,12 @@ def query_with_rag(user_query, metadata_filter=None):
 
 if __name__ == "__main__":
     print("🎯 Starting RAG System Execution")
-    pdf_files = ["avian_influenza.pdf", "all_diseases.pdf"]
+    pdf_files = ["docs_for_rag/all_diseases.pdf",
+                 "docs_for_rag/african_swine_fever.pdf",
+                 "docs_for_rag/avian_influenza.pdf",
+                 "docs_for_rag/Piggery_Biosecurity.pdf",
+                 "docs_for_rag/Poultry_Biosecurity.pdf"
+                 ]
     print(f"📚 Target PDF files: {pdf_files}")
     
     setup_result = setup_embeddings(pdf_files)
