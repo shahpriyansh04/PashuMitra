@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Heart, MessageCircle, Share2, Send, MapPin, Phone, Video, TrendingUp, Award, Users, Star, ArrowLeft } from 'lucide-react';
-import VetMap from '../components/VetMap';
+import { Heart, MessageCircle, Share2, Send, MapPin, TrendingUp, Award, Users, Star, ArrowLeft } from 'lucide-react';
 
 type TabType = 'feed' | 'chat' | 'vet';
 
@@ -21,11 +20,6 @@ const Community = () => {
     { title: 'Popular Vaccine Schedule', stat: '85% adoption rate', description: 'Newcastle Disease + Fowl Pox combo vaccination' },
   ];
 
-  const nearbyVets = [
-    { id: '1', name: 'Dr. Rajesh Kumar', specialty: 'Poultry Specialist', location: 'Wayanad', distance: '5 km', available: true, rating: 4.8 },
-    { id: '2', name: 'Dr. Lakshmi Menon', specialty: 'Livestock Veterinarian', location: 'Kalpetta', distance: '12 km', available: true, rating: 4.9 },
-    { id: '3', name: 'Dr. Suresh Babu', specialty: 'Farm Animal Health', location: 'Mananthavady', distance: '18 km', available: false, rating: 4.7 },
-  ];
 
   return (
     <div className="space-y-6">
@@ -40,7 +34,6 @@ const Community = () => {
             {[
               { id: 'feed', label: 'News Feed' },
               { id: 'chat', label: 'Farmer Chat' },
-              { id: 'vet', label: 'Vet Consultation' },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -92,7 +85,7 @@ const Community = () => {
                       imageUrl: '/Broiler.jpg'
                     },
                     {
-                      id: '2', 
+                      id: '2',
                       author: { name: 'Priya Menon', location: 'Thrissur, Kerala' },
                       timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
                       content: "Monsoon biosecurity tips that saved my farm this season! 🌧️ After losing 200 birds last year due to monsoon-related diseases, I implemented strict protocols this time. Key changes: 1) Upgraded drainage system with proper slopes, 2) Installed additional ventilation fans for humidity control, 3) Changed bedding material twice weekly instead of monthly, 4) Implemented footbaths with disinfectant at all entry points, 5) Started using probiotics in drinking water. Result: Zero mortality this monsoon season! The investment was worth every rupee. Sharing detailed cost breakdown and supplier contacts with anyone who needs it.",
@@ -229,22 +222,22 @@ const Community = () => {
                       </div>
                     </div>
                   </div>
-                  
+
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div className="space-y-4">
                       {[
-                        { 
-                          name: 'Kerala Poultry Farmers', 
-                          members: 234, 
-                          active: 45, 
+                        {
+                          name: 'Kerala Poultry Farmers',
+                          members: 234,
+                          active: 45,
                           description: 'Main discussion group for broiler and layer farmers across Kerala',
                           lastMessage: 'Dr. Rajesh: New vaccination schedule shared',
                           lastTime: '2 min ago'
                         },
-                        { 
-                          name: 'Wayanad Livestock Group', 
-                          members: 156, 
-                          active: 32, 
+                        {
+                          name: 'Wayanad Livestock Group',
+                          members: 156,
+                          active: 32,
                           description: 'Regional group for Wayanad district farmers',
                           lastMessage: 'Maria: Feed prices update for this week',
                           lastTime: '15 min ago'
@@ -281,7 +274,7 @@ const Community = () => {
                         </div>
                       ))}
                     </div>
-                    
+
                     <div className="space-y-4">
                       <div className="bg-white border border-slate-200 rounded-xl p-5">
                         <h4 className="font-semibold text-slate-800 mb-3 flex items-center">
@@ -305,7 +298,7 @@ const Community = () => {
                           ))}
                         </div>
                       </div>
-                      
+
                       <div className="bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200 rounded-xl p-5">
                         <h4 className="font-semibold text-green-800 mb-3">Quick Help</h4>
                         <div className="space-y-2 text-sm">
@@ -391,78 +384,6 @@ const Community = () => {
             </div>
           )}
 
-          {activeTab === 'vet' && (
-            <div className="space-y-6">
-              <div className="bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-200 rounded-lg p-4">
-                <h3 className="font-semibold text-blue-800 mb-2">Veterinary Consultation</h3>
-                <p className="text-sm text-blue-700">Connect with experienced veterinarians near you for expert advice</p>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                <div className="lg:col-span-2 bg-white rounded-lg border border-slate-200 p-2 h-[400px]">
-                  <VetMap pincode="673121" />
-                </div>
-                <div className="space-y-3">
-                  <div className="bg-white border border-slate-200 rounded-lg p-3">
-                    <h4 className="font-semibold text-slate-800 mb-3 text-sm flex items-center">
-                      <MapPin className="w-4 h-4 mr-2 text-blue-600" />
-                      Nearby Veterinarians
-                    </h4>
-                    <p className="text-xs text-slate-600 mb-3">Click on map markers or contact directly</p>
-                  </div>
-                  {nearbyVets.map((vet) => (
-                    <div key={vet.id} className="bg-white border border-slate-200 rounded-xl p-4 hover:shadow-md transition-shadow">
-                      <div className="flex items-start space-x-3">
-                        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-400 to-cyan-500 text-white font-bold flex items-center justify-center">
-                          {vet.name.charAt(0)}
-                        </div>
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between">
-                            <h4 className="font-semibold text-slate-800 text-sm">{vet.name}</h4>
-                            {vet.available && (
-                              <span className="px-2 py-0.5 bg-green-100 text-green-700 text-[10px] rounded">Available</span>
-                            )}
-                          </div>
-                          <p className="text-xs text-slate-600">{vet.specialty}</p>
-                          <div className="flex items-center justify-between mt-2">
-                            <span className="text-xs text-slate-500 flex items-center">
-                              <MapPin className="w-3 h-3 mr-1" /> {vet.location} • {vet.distance}
-                            </span>
-                            <span className="text-xs text-amber-500 flex items-center"><Star className="w-3 h-3 mr-1" /> {vet.rating}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-3 grid grid-cols-3 gap-2">
-                        <button className="px-2 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center justify-center text-xs">
-                          <Phone className="w-4 h-4" />
-                        </button>
-                        <button className="px-2 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center justify-center text-xs">
-                          <Video className="w-4 h-4" />
-                        </button>
-                        <button className="px-2 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 flex items-center justify-center text-xs">
-                          <Send className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
-                <h4 className="font-semibold text-amber-800 mb-2 text-sm">Emergency Veterinary Services</h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <p className="text-amber-700 font-medium">24/7 Emergency Hotline</p>
-                    <p className="text-amber-600">📞 1800-XXX-XXXX (Toll Free)</p>
-                  </div>
-                  <div>
-                    <p className="text-amber-700 font-medium">Disease Outbreak Reporting</p>
-                    <p className="text-amber-600">📱 +91-9876543210 (WhatsApp)</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
 
 
         </div>

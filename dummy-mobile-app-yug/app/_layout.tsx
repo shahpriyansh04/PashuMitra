@@ -5,7 +5,7 @@ import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { AuthProvider } from '@/context/AuthContext';
 import { LanguageProvider } from '@/context/LanguageContext';
 import 'react-native-url-polyfill/auto';
-
+import './globals.css'
 export default function RootLayout() {
   useFrameworkReady();
 

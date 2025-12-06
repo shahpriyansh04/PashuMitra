@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,11 +9,27 @@ import {
   StatusBar,
   Platform,
   Pressable,
-  Image, // Required for blur effects
+  ActivityIndicator,
+  Alert
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Camera, AlertCircle, Shield, ChevronRight, Activity, Zap } from 'lucide-react-native';
-import { BlurView } from 'expo-blur';
+import { Stack } from 'expo-router';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as Speech from 'expo-speech';
+import { 
+  ShieldCheck, 
+  AlertTriangle, 
+  ChevronRight, 
+  Activity, 
+  Thermometer, 
+  Droplets,
+  Scan,
+  AlertCircle,
+  X,
+  RefreshCw,
+  Volume2, 
+  Square
+} from 'lucide-react-native';
 import Animated, { 
   FadeInDown, 
   FadeInUp, 
@@ -23,24 +39,34 @@ import Animated, {
   withRepeat, 
   withSequence,
   withTiming,
-  Easing
+  SlideInDown,
+  useAnimatedScrollHandler
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import TimelineDemo from '@/components/timeline-demo'; // Ensure this path is correct for your project
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CARD_MARGIN = 20;
 
-// Reusable Glass Card Component
-const GlassCard = ({ children, style, intensity = 20, tint = 'dark' }: any) => (
-  <View style={[styles.glassContainer, style]}>
-    <BlurView intensity={intensity} tint={tint} style={StyleSheet.absoluteFill} />
-    <View style={styles.glassBorder} />
-    {children}
-  </View>
-);
+// --- Configuration ---
+const API_URL = 'https://72fec1871ab8.ngrok-free.app'; 
 
-// Bouncy Button Component
-const BouncyButton = ({ onPress, children, style }: any) => {
+// --- Color Palette ---
+const COLORS = {
+  background: '#F8FAFC',
+  surface: '#FFFFFF',
+  primary: '#2563EB',
+  success: '#10B981',
+  successLight: '#ECFDF5',
+  danger: '#EF4444', 
+  dangerLight: '#FEF2F2',
+  textMain: '#0F172A',
+  textSub: '#64748B',
+  border: '#E2E8F0',
+  cameraOverlay: 'rgba(15, 23, 42, 0.6)',
+};
+
+// --- Reusable Component ---
+const BouncyCard = ({ children, style, onPress, delay = 0 }: any) => {
   const scale = useSharedValue(1);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -48,7 +74,7 @@ const BouncyButton = ({ onPress, children, style }: any) => {
   }));
 
   const handlePressIn = () => {
-    scale.value = withSpring(0.96);
+    scale.value = withSpring(0.97);
   };
 
   const handlePressOut = () => {
@@ -56,585 +82,970 @@ const BouncyButton = ({ onPress, children, style }: any) => {
   };
 
   return (
-    <Animated.View style={[style, animatedStyle]}>
+    <Animated.View entering={FadeInDown.delay(delay).springify()} style={[style]}>
       <Pressable
         onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          onPress();
+          if(onPress) {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            onPress();
+          }
         }}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
+        style={{ flex: 1 }}
       >
-        {children}
+        <Animated.View style={[styles.cardShadow, animatedStyle]}>
+          {children}
+        </Animated.View>
       </Pressable>
     </Animated.View>
   );
 };
 
 export default function ARScreen() {
-  const [diseaseStatus, setDiseaseStatus] = useState('Safe');
-  const [issuesFound, setIssuesFound] = useState(2);
-  const [bioSecurityBreached, setBioSecurityBreached] = useState(true);
-
-  // Pulse Animation
-  const pulseOpacity = useSharedValue(0.4);
+  // --- State ---
+  const [isHealthy, setIsHealthy] = useState(true);
+  const [isScanning, setIsScanning] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [scanResult, setScanResult] = useState<any>(null);
   
+  // Speech State
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  const [permission, requestPermission] = useCameraPermissions();
+  const cameraRef = useRef<CameraView>(null);
+  const scrollY = useSharedValue(0);
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+
+  // --- Farm Data ---
+  const [farmData, setFarmData] = useState({
+    date: 'WEDNESDAY, DEC 6',
+    greeting: 'Farm Monitor',
+    label: 'Healthy',
+    statusTitle: 'Status : ',
+    statusDesc: 'Flock is showing excellent vitals. No irregularities detected.',
+    temp: '24°C',
+    humidity: '45%',
+    vitals: 'Normal',
+    alertCount: 0,
+    alertText: 'No Active Alerts',
+    scanTitle: 'AI Scan',
+    scanDesc: 'Detect diseases',
+    schedule: [
+      { id: 1, title: 'Morning Inspection', time: '08:00 AM', tag: 'Routine', color: COLORS.primary },
+      { id: 2, title: 'Feed Quality Check', time: '05:30 PM', tag: 'Quality', color: COLORS.success },
+    ]
+  });
+
+  // --- Animations ---
+  const pulseScale = useSharedValue(1);
   useEffect(() => {
-    pulseOpacity.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.ease) }),
-        withTiming(0.4, { duration: 1000, easing: Easing.inOut(Easing.ease) })
-      ),
+    pulseScale.value = withRepeat(
+      withSequence(withTiming(1.1, { duration: 1500 }), withTiming(1, { duration: 1500 })),
       -1,
       true
     );
   }, []);
 
-  const animatedPulseStyle = useAnimatedStyle(() => ({
-    opacity: pulseOpacity.value,
+  const animatedPulse = useAnimatedStyle(() => ({
+    transform: [{ scale: pulseScale.value }],
+    opacity: 0.3,
+    backgroundColor: isHealthy ? COLORS.primary : COLORS.danger 
   }));
 
-  const [roadmapSteps] = useState([
-    { day: 'MON', date: '9', task: 'Health Check', desc: 'Morning inspection', priority: 'high', time: '06:00 AM' },
-    { day: 'TUE', date: '10', task: 'Vaccination', desc: 'Seasonal vaccine schedule', priority: 'high', time: '08:00 AM' },
-    { day: 'WED', date: '11', task: 'Biosecurity', desc: 'Facility audit', priority: 'medium', time: '10:00 AM' },
-    { day: 'THU', date: '12', task: 'Feed Quality', desc: 'Quality test', priority: 'low', time: '07:00 AM' },
-    { day: 'FRI', date: '13', task: 'Report', desc: 'Compile data', priority: 'low', time: '04:00 PM' },
-  ]);
+  // --- Speech Logic ---
+
+  // 1. Play Audio Function
+  const playHindiAudio = async () => {
+    if (!scanResult?.text) return;
+
+    try {
+      // Stop any existing speech first
+      await Speech.stop();
+      setIsSpeaking(true);
+
+      Speech.speak(scanResult.text, {
+        language: 'hi-IN', // Hindi Locale
+        pitch: 1.0,
+        rate: 0.9,
+        onDone: () => setIsSpeaking(false),
+        onStopped: () => setIsSpeaking(false),
+        onError: (e) => {
+          console.log("Speech Error", e);
+          setIsSpeaking(false);
+        }
+      });
+    } catch (error) {
+      console.log("Speech Init Error", error);
+      setIsSpeaking(false);
+    }
+  };
+
+  // 2. Auto-Play Trigger
+  useEffect(() => {
+    if (scanResult) {
+      // Small delay to ensure modal animation starts first
+      const timer = setTimeout(() => {
+        playHindiAudio();
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [scanResult]);
+
+  // 3. Manual Toggle
+  const handleManualSpeechToggle = async () => {
+    if (isSpeaking) {
+      await Speech.stop();
+      setIsSpeaking(false);
+    } else {
+      playHindiAudio();
+    }
+  };
+
+  // 4. Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      Speech.stop();
+    };
+  }, []);
+
+
+  // --- Scan Logic ---
+
+  const handleStartScan = async () => {
+    if (!permission?.granted) {
+      const { granted } = await requestPermission();
+      if (!granted) {
+        Alert.alert("Permission Required", "Camera access is needed to scan animals.");
+        return;
+      }
+    }
+    setIsScanning(true);
+    setScanResult(null);
+  };
+
+  const handleCapture = async () => {
+    if (cameraRef.current) {
+      try {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        setIsProcessing(true);
+        
+        const photo = await cameraRef.current.takePictureAsync({
+          quality: 0.7,
+          base64: false, 
+        });
+
+        await analyzeImage(photo.uri);
+
+      } catch (error) {
+        Alert.alert("Error", "Failed to capture image");
+        setIsProcessing(false);
+      }
+    }
+  };
+
+  const analyzeImage = async (imageUri: string) => {
+    try {
+      const formData = new FormData();
+      // @ts-ignore
+      formData.append('file', {
+        uri: imageUri,
+        type: 'image/jpeg',
+        name: 'scan.jpg',
+      });
+
+      const response = await fetch(`${API_URL}/predict/pig`, {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+
+      const data = await response.json();
+      
+      setScanResult({
+        label: data.pred_label || "Unknown",
+        confidence: data.confidence ? Math.round(data.confidence * 100) : 0,
+        // Fallback to Hindi if API fails to provide text
+        text: data.text || "आपका सूअर संक्रमित है। कृपया डॉक्टर से संपर्क करें।"
+      });
+
+      const isScanHealthy = data.pred_label?.toLowerCase().includes("healthy");
+      setIsHealthy(isScanHealthy);
+      updateDashboardState(isScanHealthy);
+
+    } catch (error) {
+      console.error("API Error:", error);
+      setScanResult({
+        label: "Connection Error",
+        confidence: 0,
+        text: "सॉरी, इंटरनेट कनेक्शन में समस्या है।"
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const updateDashboardState = (healthy: boolean) => {
+    if (healthy) {
+      setFarmData(prev => ({
+        ...prev,
+        label: "Healthy",
+        statusTitle: 'Health Score',
+        statusDesc: 'Latest scan shows excellent vitals.',
+        alertCount: 0,
+        alertText: 'System Secure',
+      }));
+    } else {
+      setFarmData(prev => ({
+        ...prev,
+        label: "Unhealthy",
+        statusTitle: 'Critical Risk',
+        statusDesc: 'Issues detected in recent scan.',
+        alertCount: prev.alertCount + 1,
+        alertText: 'Health Threat',
+      }));
+    }
+  };
+
+  const closeCamera = () => {
+    Speech.stop();
+    setIsSpeaking(false);
+    setIsScanning(false);
+    setScanResult(null);
+  };
+
+  // --- Render Functions ---
+
+  const renderCameraView = () => (
+    <View style={styles.cameraContainer}>
+      <StatusBar barStyle="light-content" backgroundColor="#000" />
+      <CameraView style={StyleSheet.absoluteFill} ref={cameraRef} facing="back">
+        
+        <View style={styles.cameraOverlay}>
+          
+          {/* Top Bar */}
+          <View style={styles.cameraHeader}>
+            <TouchableOpacity onPress={closeCamera} style={styles.closeButton}>
+              <X color="#FFF" size={24} />
+            </TouchableOpacity>
+            <View style={styles.cameraTag}>
+              <Text style={styles.cameraTagText}>AI DIAGNOSIS MODE</Text>
+            </View>
+            <View style={{width: 40}} /> 
+          </View>
+
+          {/* Center Guide */}
+          <View style={styles.cameraCenter}>
+            <View style={styles.scanFrame}>
+              <View style={[styles.corner, styles.tl]} />
+              <View style={[styles.corner, styles.tr]} />
+              <View style={[styles.corner, styles.bl]} />
+              <View style={[styles.corner, styles.br]} />
+              
+              {isProcessing && (
+                <View style={styles.processingContainer}>
+                  <ActivityIndicator size="large" color={COLORS.primary} />
+                  <Text style={styles.processingText}>Analyzing...</Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.instructionText}>Align animal within the frame</Text>
+          </View>
+
+          {/* Bottom Controls */}
+          <View style={styles.cameraFooter}>
+            <TouchableOpacity 
+              onPress={handleCapture} 
+              disabled={isProcessing}
+              style={styles.captureBtnOuter}
+            >
+              <View style={styles.captureBtnInner} />
+            </TouchableOpacity>
+          </View>
+
+        </View>
+      </CameraView>
+
+      {/* Result Bottom Sheet */}
+      {scanResult && (
+        <View style={styles.resultOverlay}>
+          <Animated.View entering={SlideInDown.springify()} style={styles.resultCard}>
+            
+            <View style={styles.resultHeader}>
+              <View style={[styles.iconBox, { 
+                backgroundColor: scanResult.label.toLowerCase().includes('healthy') ? COLORS.successLight : COLORS.dangerLight 
+              }]}>
+                 {scanResult.label.toLowerCase().includes('healthy') ? (
+                    <ShieldCheck size={28} color={COLORS.success} />
+                 ) : (
+                    <AlertTriangle size={28} color={COLORS.danger} />
+                 )}
+              </View>
+              <View style={{flex: 1, marginLeft: 16}}>
+                <Text style={styles.resultLabel}>{scanResult.label}</Text>
+                <Text style={styles.resultConf}>Confidence: {scanResult.confidence}%</Text>
+              </View>
+              <TouchableOpacity onPress={closeCamera} style={styles.resultCloseBtn}>
+                <X size={20} color={COLORS.textSub} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.divider} />
+
+            {/* --- Speaker Controls --- */}
+            <View style={styles.resultTitleRow}>
+              <Text style={styles.resultTextTitle}>Analysis Report:</Text>
+              <TouchableOpacity 
+                onPress={handleManualSpeechToggle} 
+                style={[styles.speakButton, isSpeaking && styles.speakButtonActive]}
+              >
+                {isSpeaking ? (
+                  <>
+                    <Square size={14} color={COLORS.primary} fill={COLORS.primary} />
+                    <Text style={styles.speakText}>Stop</Text>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 size={16} color={COLORS.textSub} />
+                    <Text style={styles.speakTextInactive}>Listen (Hindi)</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{maxHeight: 120}}>
+              <Text style={styles.resultTextBody}>{scanResult.text}</Text>
+            </ScrollView>
+
+            <View style={styles.resultActions}>
+              <TouchableOpacity onPress={() => {
+                  Speech.stop();
+                  setIsSpeaking(false);
+                  setScanResult(null);
+                }} 
+                style={styles.retryBtn}
+              >
+                <RefreshCw size={20} color={COLORS.textSub} />
+                <Text style={styles.retryText}>Retake</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity onPress={closeCamera} style={styles.saveBtn}>
+                <Text style={styles.saveBtnText}>Save to Log</Text>
+                <ChevronRight size={20} color="#FFF" />
+              </TouchableOpacity>
+            </View>
+
+          </Animated.View>
+        </View>
+      )}
+    </View>
+  );
+
+  // --- Main Dashboard Render ---
+  if (isScanning) {
+    return renderCameraView();
+  }
+
+  const statusColor = isHealthy ? COLORS.success : COLORS.danger;
+  const statusBg = isHealthy ? COLORS.successLight : COLORS.dangerLight;
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
+      <Stack.Screen options={{ headerShown: false }} />
+      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
       
-      {/* Deep Background Gradient */}
-      <LinearGradient
-        colors={['#020617', '#0f172a', '#1e1b4b']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.gradientBackground}
-      />
+      {/* Header */}
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.dateText}>{farmData.date}</Text>
+          <Text style={styles.greetingText}>{farmData.greeting}</Text>
+        </View>
+        <TouchableOpacity style={styles.profileButton}>
+          <Text style={styles.profileInitial}>JD</Text>
+        </TouchableOpacity>
+      </View>
 
-      {/* Ambient Glows (Using Image for proper BlurRadius support) */}
-      <Image 
-        source={{ uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f6/White-circle.svg/2048px-White-circle.svg.png' }}
-        style={styles.glowOrbTop}
-        blurRadius={100}
-      />
-      <Image 
-        source={{ uri: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f6/White-circle.svg/2048px-White-circle.svg.png' }}
-        style={styles.glowOrbBottom}
-        blurRadius={80}
-      />
-
-      <ScrollView 
-        style={styles.scrollView}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+      <Animated.ScrollView 
+        showsVerticalScrollIndicator={false} 
+        contentContainerStyle={styles.scrollContent} 
+        scrollEventThrottle={16}
+        onScroll={scrollHandler}
       >
-        {/* Header */}
-        <Animated.View 
-          entering={FadeInDown.delay(100).springify()}
-          style={styles.header}
-        >
-          <View>
-            <Text style={styles.headerGreeting}>FARM MONITOR</Text>
-            <Text style={styles.headerTitle}>Overview</Text>
-          </View>
-          <GlassCard style={styles.headerBadge} intensity={40}>
-            <Animated.View style={[styles.liveDot, diseaseStatus === 'Safe' ? styles.liveDotGreen : styles.liveDotRed, animatedPulseStyle]} />
-            <Text style={styles.headerBadgeText}>SYSTEM LIVE</Text>
-          </GlassCard>
-        </Animated.View>
-
-        {/* Hero Card */}
-        <Animated.View entering={FadeInDown.delay(200).springify()}>
-          <BouncyButton onPress={() => {}}>
-            <LinearGradient
-              colors={diseaseStatus === 'Safe' ? ['#059669', '#047857'] : ['#dc2626', '#b91c1c']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.heroCard}
-            >
-              <View style={styles.noiseTexture} />
+        
+        {/* Main Status Card */}
+        <BouncyCard delay={100} style={styles.heroContainer}>
+          <View style={[styles.heroCardInner, !isHealthy && { borderColor: COLORS.dangerLight, borderWidth: 1 }]}>
+            <View style={styles.heroHeader}>
+              <View style={[styles.iconBox, { backgroundColor: statusBg }]}>
+                {isHealthy ? (
+                  <ShieldCheck size={24} color={statusColor} />
+                ) : (
+                  <AlertCircle size={24} color={statusColor} />
+                )}
+              </View>
               
-              <View style={styles.heroHeader}>
-                <View style={styles.heroIconContainer}>
-                  {diseaseStatus === 'Safe' ? <Shield color="#fff" size={24} /> : <AlertCircle color="#fff" size={24} />}
-                </View>
-                <View style={styles.pulseContainer}>
-                  <Text style={styles.heroDate}>Dec 5, 2024</Text>
-                </View>
+              <View style={[styles.badge, { backgroundColor: statusBg }]}>
+                <View style={[styles.badgeDot, { backgroundColor: statusColor }]} />
+                <Text style={[styles.badgeText, { color: statusColor }]}>
+                  {isHealthy ? 'OPTIMAL' : 'CRITICAL'}
+                </Text>
               </View>
-
-              <View style={styles.heroContent}>
-                <Text style={styles.heroLabel}>CURRENT STATUS</Text>
-                <Text style={styles.heroStatus}>{diseaseStatus === 'Safe' ? 'Optimal Health' : 'Critical Risk'}</Text>
-                <Text style={styles.heroSubtext}>AI Analysis confirms flock stability.</Text>
-              </View>
-
-              <View style={styles.heroFooter}>
-                <View style={styles.statPill}>
-                  <Activity size={14} color="rgba(255,255,255,0.8)" />
-                  <Text style={styles.statText}>98% Accuracy</Text>
-                </View>
-                <View style={styles.statPill}>
-                  <Zap size={14} color="rgba(255,255,255,0.8)" />
-                  <Text style={styles.statText}>Real-time</Text>
-                </View>
-              </View>
-            </LinearGradient>
-          </BouncyButton>
-        </Animated.View>
-
-        {/* Stats Grid */}
-        <View style={styles.gridContainer}>
-          <Animated.View entering={FadeInDown.delay(300).springify()} style={{flex: 1}}>
-            <GlassCard style={styles.statCard}>
-              <View style={[styles.iconCircle, { backgroundColor: 'rgba(245, 158, 11, 0.15)' }]}>
-                <AlertCircle size={22} color="#fbbf24" />
-              </View>
-              <Text style={styles.statValue}>{issuesFound}</Text>
-              <Text style={styles.statLabel}>Active Alerts</Text>
-            </GlassCard>
-          </Animated.View>
-
-          <View style={{width: 12}} />
-
-          <Animated.View entering={FadeInDown.delay(400).springify()} style={{flex: 1}}>
-            <GlassCard style={styles.statCard}>
-              <View style={[styles.iconCircle, { backgroundColor: bioSecurityBreached ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)' }]}>
-                <Shield size={22} color={bioSecurityBreached ? '#ef4444' : '#10b981'} />
-              </View>
-              <Text style={[styles.statValue, { color: bioSecurityBreached ? '#ef4444' : '#fff' }]}>
-                {bioSecurityBreached ? 'Breach' : 'Secure'}
+            </View>
+            
+            <View style={styles.heroMainContent}>
+              <Text style={[styles.heroScore, { color: isHealthy ? COLORS.textMain : COLORS.danger }]}>
+                {farmData.label}<Text style={styles.heroScoreSmall}></Text>
               </Text>
-              <Text style={styles.statLabel}>Bio-Security</Text>
-            </GlassCard>
-          </Animated.View>
+              <Text style={styles.heroLabel}>{farmData.statusTitle}</Text>
+              <Text style={styles.heroSub}>{farmData.statusDesc}</Text>
+            </View>
+
+            <View style={styles.heroFooter}>
+              <View style={styles.statItem}>
+                <Thermometer size={16} color={COLORS.textSub} />
+                <Text style={styles.statValue}>{farmData.temp}</Text>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.statItem}>
+                <Droplets size={16} color={COLORS.textSub} />
+                <Text style={styles.statValue}>{farmData.humidity}</Text>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.statItem}>
+                <Activity size={16} color={isHealthy ? COLORS.textSub : COLORS.danger} />
+                <Text style={[styles.statValue, !isHealthy && { color: COLORS.danger }]}>{farmData.vitals}</Text>
+              </View>
+            </View>
+          </View>
+        </BouncyCard>
+
+        {/* Action Grid */}
+        <View style={styles.gridContainer}>
+          <View style={styles.gridRow}>
+            
+            {/* Left: Scan Button - TRIGGERS CAMERA */}
+            <Animated.View entering={FadeInUp.delay(200).springify()} style={styles.scanContainer}>
+              <TouchableOpacity 
+                activeOpacity={0.9} 
+                onPress={handleStartScan} 
+                style={styles.scanWrapper}
+              >
+                <Animated.View style={[styles.scanPulse, animatedPulse]} />
+                <LinearGradient
+                  colors={isHealthy ? ['#2563EB', '#1D4ED8'] : ['#EF4444', '#B91C1C']}
+                  style={styles.scanButton}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                >
+                  <Scan size={32} color="#FFF" />
+                  <Text style={styles.scanText}>{farmData.scanTitle}</Text>
+                  <Text style={styles.scanSubText}>{farmData.scanDesc}</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </Animated.View>
+
+            {/* Right: Alerts */}
+            <View style={styles.sideStats}>
+              <BouncyCard delay={300} style={{ flex: 1 }}>
+                <View style={[styles.alertCard, !isHealthy && { backgroundColor: '#FEF2F2' }]}>
+                   <View style={[styles.miniIcon, { backgroundColor: isHealthy ? COLORS.successLight : '#FEE2E2' }]}>
+                    {isHealthy ? (
+                      <ShieldCheck size={24} color={COLORS.success} />
+                    ) : (
+                      <AlertTriangle size={24} color={COLORS.danger} />
+                    )}
+                  </View>
+                  <View style={styles.alertContent}>
+                    <Text style={[styles.alertValue, !isHealthy && { color: COLORS.danger }]}>
+                      {farmData.alertCount}
+                    </Text>
+                    <Text style={styles.alertLabel}>
+                      {farmData.alertText}
+                    </Text>
+                  </View>
+                </View>
+              </BouncyCard>
+            </View>
+            
+          </View>
         </View>
 
-        {/* Main Action Button */}
-        <Animated.View entering={FadeInUp.delay(500).springify()} style={styles.actionContainer}>
-          <BouncyButton onPress={() => console.log("Scan")} style={styles.scanButton}>
-            <LinearGradient
-              colors={['#3b82f6', '#2563eb']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.scanGradient}
-            >
-              <View style={styles.scanContent}>
-                <View style={styles.scanIconBox}>
-                  <Camera size={28} color="#fff" />
-                </View>
-                <View style={styles.scanTexts}>
-                  <Text style={styles.scanTitle}>Start AI Scan</Text>
-                  <Text style={styles.scanSubtitle}>Detect diseases instantly</Text>
-                </View>
-                <View style={styles.arrowCircle}>
-                  <ChevronRight size={20} color="#3b82f6" />
-                </View>
-              </View>
-            </LinearGradient>
-          </BouncyButton>
-        </Animated.View>
-
-        {/* Roadmap */}
+        {/* Schedule */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Upcoming Schedule</Text>
+          <Text style={styles.sectionTitle}>Today's Schedule</Text>
           <TouchableOpacity>
-            <Text style={styles.seeAll}>View Calendar</Text>
+            <Text style={styles.sectionLink}>View All</Text>
           </TouchableOpacity>
         </View>
 
-        <View style={styles.roadmapList}>
-          {roadmapSteps.map((step, index) => (
-            <Animated.View 
-              key={index} 
-              entering={FadeInDown.delay(600 + (index * 100)).springify()}
-            >
-              <GlassCard style={styles.roadmapItem} intensity={10}>
-                <View style={styles.dateBox}>
-                  <Text style={styles.dateDay}>{step.day}</Text>
-                  <Text style={styles.dateNum}>{step.date}</Text>
-                </View>
-                
-                <View style={styles.taskContent}>
-                  <View style={styles.taskTop}>
-                    <Text style={styles.taskName}>{step.task}</Text>
-                    <View style={[styles.priorityTag, 
-                      { backgroundColor: step.priority === 'high' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(59, 130, 246, 0.2)' }
-                    ]}>
-                      <Text style={[styles.priorityText,
-                        { color: step.priority === 'high' ? '#fca5a5' : '#93c5fd' }
-                      ]}>{step.time}</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.taskDesc}>{step.desc}</Text>
-                </View>
-                
-                <View style={[styles.statusLine, { 
-                  backgroundColor: step.priority === 'high' ? '#ef4444' : step.priority === 'medium' ? '#f59e0b' : '#10b981' 
-                }]} />
-              </GlassCard>
-            </Animated.View>
-          ))}
-        </View>
-
-      </ScrollView>
+        <TimelineDemo scrollY={scrollY}/>
+      </Animated.ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // --- Basic Layout ---
   container: {
     flex: 1,
-    backgroundColor: '#020617',
-  },
-  gradientBackground: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  glowOrbTop: {
-    position: 'absolute',
-    top: -100,
-    left: -50,
-    width: 300,
-    height: 300,
-    zIndex: 0,
-    tintColor: 'rgba(59, 130, 246, 0.4)', // Applied via Image prop
-  },
-  glowOrbBottom: {
-    position: 'absolute',
-    bottom: -50,
-    right: -50,
-    width: 350,
-    height: 350,
-    zIndex: 0,
-    tintColor: 'rgba(16, 185, 129, 0.3)', // Applied via Image prop
-  },
-  scrollView: {
-    flex: 1,
+    backgroundColor: COLORS.background,
   },
   scrollContent: {
-    paddingBottom: 40,
-    paddingTop: Platform.OS === 'ios' ? 60 : 40,
+    paddingBottom: 100,
   },
-  
-  // Header
   header: {
+    paddingHorizontal: 24,
+    paddingTop: Platform.OS === 'android' ? 70 : 70,
+    paddingBottom: 24,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: CARD_MARGIN,
-    marginBottom: 24,
   },
-  headerGreeting: {
+  dateText: {
     fontSize: 12,
-    color: '#94a3b8',
     fontWeight: '700',
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
+    color: COLORS.textSub,
+    letterSpacing: 1,
     marginBottom: 4,
+    textTransform: 'uppercase',
   },
-  headerTitle: {
-    fontSize: 32,
-    color: '#f8fafc',
+  greetingText: {
+    fontSize: 28,
     fontWeight: '800',
+    color: COLORS.textMain,
     letterSpacing: -0.5,
   },
-  headerBadge: {
-    flexDirection: 'row',
+  profileButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#fff',
+    justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 30,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginRight: 8,
-  },
-  liveDotGreen: { backgroundColor: '#4ade80', shadowColor: '#4ade80', shadowOpacity: 1, shadowRadius: 6 },
-  liveDotRed: { backgroundColor: '#ef4444', shadowColor: '#ef4444', shadowOpacity: 1, shadowRadius: 6 },
-  headerBadgeText: {
-    color: '#fff',
-    fontSize: 10,
+  profileInitial: {
+    fontSize: 16,
     fontWeight: '700',
-    letterSpacing: 0.5,
+    color: COLORS.textMain,
   },
-
-  // Glass Component
-  glassContainer: {
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  glassBorder: {
-    ...StyleSheet.absoluteFillObject,
+  
+  // --- Cards & Shadows ---
+  cardShadow: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 24,
+    shadowColor: "#64748B",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    elevation: 4,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 24,
+    borderColor: '#F1F5F9',
+    flex: 1,
   },
-
-  // Hero Card
-  heroCard: {
-    marginHorizontal: CARD_MARGIN,
-    borderRadius: 24,
+  
+  // --- Hero Section ---
+  heroContainer: {
+    marginHorizontal: 24,
+    marginBottom: 24,
+  },
+  heroCardInner: {
     padding: 24,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 10,
-    overflow: 'hidden',
-  },
-  noiseTexture: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    zIndex: 0,
+    backgroundColor: '#fff',
+    borderRadius: 24,
   },
   heroHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: 20,
   },
-  heroIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+  iconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
   },
-  pulseContainer: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+  badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
   },
-  heroDate: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 12,
-    fontWeight: '600',
+  badgeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 6,
   },
-  heroContent: {
-    marginBottom: 24,
-  },
-  heroLabel: {
-    color: 'rgba(255,255,255,0.7)',
+  badgeText: {
     fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 1,
-    marginBottom: 6,
+    letterSpacing: 0.5,
   },
-  heroStatus: {
-    color: '#fff',
-    fontSize: 28,
+  heroMainContent: {
+    marginBottom: 24,
+  },
+  heroScore: {
+    fontSize: 48,
     fontWeight: '800',
-    letterSpacing: -0.5,
-    marginBottom: 4,
+    lineHeight: 56,
   },
-  heroSubtext: {
-    color: 'rgba(255,255,255,0.8)',
+  heroScoreSmall: {
+    fontSize: 24,
+    fontWeight: '600',
+    color: COLORS.textSub,
+  },
+  heroLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.textMain,
+    marginBottom: 8,
+  },
+  heroSub: {
     fontSize: 14,
+    color: COLORS.textSub,
+    lineHeight: 20,
   },
   heroFooter: {
     flexDirection: 'row',
-    gap: 10,
+    alignItems: 'center',
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
   },
-  statPill: {
+  statItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.2)',
+    gap: 6,
+  },
+  statValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textMain,
+  },
+  divider: {
+    width: 1,
+    height: 16,
+    backgroundColor: COLORS.border,
+    marginHorizontal: 16,
+  },
+
+  // --- Grid & Buttons ---
+  gridContainer: {
+    paddingHorizontal: 24,
+    marginBottom: 32,
+  },
+  gridRow: {
+    flexDirection: 'row',
+    gap: 16,
+    height: 180, 
+  },
+  scanContainer: {
+    flex: 1.1,
+  },
+  scanWrapper: {
+    flex: 1,
+    position: 'relative',
+  },
+  scanPulse: {
+    position: 'absolute',
+    top: 0, left: 0, right: 0, bottom: 0,
+    borderRadius: 28,
+  },
+  scanButton: {
+    flex: 1,
+    borderRadius: 28,
+    padding: 24,
+    justifyContent: 'flex-end',
+    shadowColor: COLORS.primary,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  scanText: {
+    color: '#fff',
+    fontSize: 22,
+    fontWeight: '700',
+    marginTop: 12,
+  },
+  scanSubText: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 13,
+    marginTop: 4,
+  },
+  
+  // --- Alerts ---
+  sideStats: {
+    flex: 1,
+  },
+  alertCard: {
+    flex: 1,
+    padding: 20,
+    justifyContent: 'space-between',
+    borderRadius: 24,
+  },
+  miniIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  alertContent: {
+    justifyContent: 'flex-end',
+  },
+  alertValue: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: COLORS.textMain,
+    marginBottom: 4,
+  },
+  alertLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textSub,
+  },
+
+  // --- Schedule ---
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    marginBottom: 20,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.textMain,
+  },
+  sectionLink: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+
+  // --- Camera UI ---
+  cameraContainer: {
+    flex: 1,
+    backgroundColor: '#000',
+  },
+  cameraOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'space-between',
+  },
+  cameraHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: Platform.OS === 'ios' ? 60 : 50,
+    paddingHorizontal: 24,
+  },
+  closeButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cameraTag: {
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  cameraTagText: {
+    color: '#FFF',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  cameraCenter: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scanFrame: {
+    width: SCREEN_WIDTH * 0.75,
+    height: SCREEN_WIDTH * 0.75,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+    borderRadius: 30,
+    position: 'relative',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  corner: {
+    position: 'absolute',
+    width: 30,
+    height: 30,
+    borderColor: '#FFF',
+    borderWidth: 4,
+  },
+  tl: { top: -2, left: -2, borderRightWidth: 0, borderBottomWidth: 0, borderTopLeftRadius: 30 },
+  tr: { top: -2, right: -2, borderLeftWidth: 0, borderBottomWidth: 0, borderTopRightRadius: 30 },
+  bl: { bottom: -2, left: -2, borderRightWidth: 0, borderTopWidth: 0, borderBottomLeftRadius: 30 },
+  br: { bottom: -2, right: -2, borderLeftWidth: 0, borderTopWidth: 0, borderBottomRightRadius: 30 },
+  
+  processingContainer: {
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    padding: 20,
+    borderRadius: 20,
+    alignItems: 'center',
+    gap: 10,
+  },
+  processingText: {
+    color: COLORS.primary,
+    fontWeight: '700',
+  },
+  instructionText: {
+    color: '#FFF',
+    marginTop: 24,
+    fontSize: 14,
+    fontWeight: '500',
+    opacity: 0.8,
+  },
+  cameraFooter: {
+    paddingBottom: 50,
+    alignItems: 'center',
+  },
+  captureBtnOuter: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    borderWidth: 4,
+    borderColor: '#FFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  captureBtnInner: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#FFF',
+  },
+
+  // --- Result Overlay ---
+  resultOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  resultCard: {
+    backgroundColor: '#FFF',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    padding: 24,
+    paddingBottom: 40,
+  },
+  resultHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  resultLabel: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: COLORS.textMain,
+  },
+  resultConf: {
+    fontSize: 14,
+    color: COLORS.textSub,
+    marginTop: 2,
+  },
+  resultCloseBtn: {
+    padding: 8,
+    backgroundColor: COLORS.background,
+    borderRadius: 50,
+  },
+  
+  // --- Speaker Button Styles ---
+  resultTitleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  speakButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
     gap: 6,
   },
-  statText: {
-    color: '#fff',
+  speakButtonActive: {
+    backgroundColor: '#DBEAFE', 
+  },
+  speakText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  speakTextInactive: {
     fontSize: 12,
     fontWeight: '600',
+    color: COLORS.textSub,
   },
-
-  // Grid
-  gridContainer: {
-    flexDirection: 'row',
-    marginHorizontal: CARD_MARGIN,
-    marginBottom: 24,
-  },
-  statCard: {
-    padding: 16,
-    borderRadius: 24,
-    backgroundColor: 'rgba(30, 41, 59, 0.4)',
-    height: 140,
-    justifyContent: 'space-between',
-  },
-  iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#fff',
-    marginTop: 12,
-  },
-  statLabel: {
-    fontSize: 13,
-    color: '#94a3b8',
-    fontWeight: '500',
-  },
-
-  // Scan Button
-  actionContainer: {
-    marginHorizontal: CARD_MARGIN,
-    marginBottom: 32,
-  },
-  scanButton: {
-    shadowColor: '#3b82f6',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  scanGradient: {
-    borderRadius: 20,
-    padding: 4,
-  },
-  scanContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 18,
-    padding: 16,
-  },
-  scanIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: '#fff',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-  },
-  scanTexts: {
-    flex: 1,
-  },
-  scanTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  scanSubtitle: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 13,
-  },
-  arrowCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#fff',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  // Roadmap Section
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginHorizontal: CARD_MARGIN,
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  seeAll: {
-    color: '#3b82f6',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  roadmapList: {
-    paddingHorizontal: CARD_MARGIN,
-    gap: 12,
-  },
-  roadmapItem: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(30, 41, 59, 0.3)',
-    borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
-  },
-  dateBox: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    padding: 10,
-    borderRadius: 12,
-    minWidth: 50,
-  },
-  dateDay: {
-    color: '#94a3b8',
-    fontSize: 10,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  dateNum: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  taskContent: {
-    flex: 1,
-    marginLeft: 16,
-  },
-  taskTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  taskName: {
-    color: '#fff',
+  // -----------------------------
+  
+  resultTextTitle: {
     fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.textMain,
+  },
+  resultTextBody: {
+    fontSize: 14,
+    color: COLORS.textSub,
+    lineHeight: 22,
+  },
+  resultActions: {
+    flexDirection: 'row',
+    gap: 16,
+    marginTop: 24,
+  },
+  retryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderRadius: 16,
+    backgroundColor: COLORS.background,
+    gap: 8,
+  },
+  retryText: {
+    color: COLORS.textMain,
     fontWeight: '600',
   },
-  priorityTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
+  saveBtn: {
+    flex: 2,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderRadius: 16,
+    backgroundColor: COLORS.primary,
+    gap: 8,
   },
-  priorityText: {
-    fontSize: 10,
+  saveBtnText: {
+    color: '#FFF',
     fontWeight: '700',
-  },
-  taskDesc: {
-    color: '#94a3b8',
-    fontSize: 13,
-  },
-  statusLine: {
-    width: 4,
-    height: 24,
-    borderRadius: 2,
-    marginLeft: 16,
   },
 });

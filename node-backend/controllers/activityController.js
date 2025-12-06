@@ -1,7 +1,7 @@
 const JsonResponse = require('../helper/JsonResponse');
 const ActivityLog = require('../models/ActivityLog');
 const Messages = require('../constants/Message');
-const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData } = require('../helper/geminiHelper');
+const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData } = require('../helper/geminiHelper');
 
 // Helper function to get current time in HH:MM:SS format
 function getCurrentTimeString() {
@@ -14,7 +14,7 @@ function getCurrentTimeString() {
 
 exports.createLog = async function (req, res) {
   try {
-    const { activity_type, value, entryDate, entryTime, exitDate, exitTime, activity_json } = req.body || {};
+    const { activity_type, value, entryDate, entryTime, exitDate, exitTime } = req.body || {};
 
     // basic validation
     if (!activity_type || !value) {
@@ -30,37 +30,23 @@ exports.createLog = async function (req, res) {
       return new JsonResponse(req, res).jsonError();
     }
 
-    // Parse activity_json if it's a string (frontend might send it as JSON string)
-    let parsedActivityJson = {};
-    if (activity_json) {
-      try {
-        parsedActivityJson = typeof activity_json === 'string' 
-          ? JSON.parse(activity_json) 
-          : activity_json;
-      } catch (parseError) {
-        // If parsing fails, use empty object
-        console.warn('Failed to parse activity_json:', parseError);
-        parsedActivityJson = {};
-      }
-    }
+    // Normalize activity data using AI
+    const normalized = await normalizeActivityData(activity_type, value);
 
-    // Call AI scoring helper
-    const aiResult = await scoreActivity(activity_type, value);
-
-    // Build log document merging input + AI output
+    // Build log document with normalized data
     const doc = {
       farmer_id: req.apiUser._id,
       activity_type,
       value,
-      impact_score: aiResult.impact_score,
-      weight: aiResult.weight,
-      description: aiResult.description,
-      confidence: aiResult.confidence,
+      activity_json: normalized.activity_json,
+      description: normalized.description,
+      impact_score: normalized.impact_score,
+      weight: normalized.weight,
+      confidence: normalized.confidence,
       entryDate: entryDate ? new Date(entryDate) : new Date(),
       entryTime: entryTime || getCurrentTimeString(),
       exitDate: exitDate ? new Date(exitDate) : null,
       exitTime: exitTime || '',
-      activity_json: parsedActivityJson,
       meta: { ...(req.body.meta || {}) }
     };
 
@@ -112,8 +98,8 @@ exports.createFromNote = async function (req, res) {
         // Create individual activity logs for each entry
         for (const entry of entries) {
           try {
-            // Score the individual activity
-            const aiResult = await scoreActivity(entry.activity_type || 'general_note', entry.description || '');
+            // Normalize the individual activity using AI
+            const normalized = await normalizeActivityData(entry.activity_type || 'general_note', entry.description || '');
 
             // Build entry date/time
             const entryDate = entry.date ? new Date(entry.date) : new Date();
@@ -121,27 +107,15 @@ exports.createFromNote = async function (req, res) {
             const exitDate = entry.exitTime ? new Date(entry.date || new Date()) : null;
             const exitTime = entry.exitTime || '';
 
-            // Parse activity_json if provided
-            let parsedActivityJson = {};
-            if (req.body.activity_json) {
-              try {
-                parsedActivityJson = typeof req.body.activity_json === 'string' 
-                  ? JSON.parse(req.body.activity_json) 
-                  : req.body.activity_json;
-              } catch (parseError) {
-                console.warn('Failed to parse activity_json:', parseError);
-                parsedActivityJson = {};
-              }
-            }
-
             const doc = {
               farmer_id: req.apiUser._id,
               activity_type: entry.activity_type || 'general_note',
               value: entry.description || extractedText,
-              impact_score: aiResult.impact_score,
-              weight: aiResult.weight,
-              description: aiResult.description,
-              confidence: aiResult.confidence,
+              activity_json: normalized.activity_json,
+              description: normalized.description,
+              impact_score: normalized.impact_score,
+              weight: normalized.weight,
+              confidence: normalized.confidence,
               entryDate,
               entryTime,
               exitDate,
@@ -172,8 +146,8 @@ exports.createFromNote = async function (req, res) {
     const activityTypeToUse = activity_type || await inferActivityFromText(extractedText);
     const value = extractedText;
 
-    // Score using AI
-    const aiResult = await scoreActivity(activityTypeToUse, value);
+    // Normalize activity data using AI
+    const normalized = await normalizeActivityData(activityTypeToUse, value);
 
     // Extract entry/exit dates and times from the note text using AI
     const extractedTimes = await extractEntryExitTimes(extractedText);
@@ -195,32 +169,19 @@ exports.createFromNote = async function (req, res) {
       ? req.body.exitTime 
       : (extractedTimes.exitTime || '');
 
-    // Parse activity_json if provided
-    let parsedActivityJson = {};
-    if (req.body.activity_json) {
-      try {
-        parsedActivityJson = typeof req.body.activity_json === 'string' 
-          ? JSON.parse(req.body.activity_json) 
-          : req.body.activity_json;
-      } catch (parseError) {
-        console.warn('Failed to parse activity_json:', parseError);
-        parsedActivityJson = {};
-      }
-    }
-
     const doc = {
       farmer_id: req.apiUser._id,
       activity_type: activityTypeToUse,
       value,
-      impact_score: aiResult.impact_score,
-      weight: aiResult.weight,
-      description: aiResult.description,
-      confidence: aiResult.confidence,
+      activity_json: normalized.activity_json,
+      description: normalized.description,
+      impact_score: normalized.impact_score,
+      weight: normalized.weight,
+      confidence: normalized.confidence,
       entryDate,
       entryTime,
       exitDate,
       exitTime,
-      activity_json: parsedActivityJson,
       meta: { ...(req.body.meta || {}), source: 'note' }
     };
 

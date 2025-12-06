@@ -45,7 +45,7 @@ const Layout = ({ children }: LayoutProps) => {
     const id = Date.now();
     const newToast = { id, message, type };
     setToasts(prev => [...prev, newToast]);
-    
+
     // Auto-remove toast after 3 seconds
     setTimeout(() => {
       setToasts(prev => prev.filter(toast => toast.id !== id));
@@ -85,45 +85,45 @@ const Layout = ({ children }: LayoutProps) => {
   };
 
   const navItems = [
-    { 
-      name: 'Dashboard', 
-      link: '/dashboard', 
-      icon: <LayoutDashboard className="h-4 w-4 text-neutral-500 dark:text-white" /> 
+    {
+      name: 'Dashboard',
+      link: '/dashboard',
+      icon: <LayoutDashboard className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
-    { 
-      name: 'Logs', 
-      link: '/logs', 
-      icon: <FileText className="h-4 w-4 text-neutral-500 dark:text-white" /> 
+    {
+      name: 'Logs',
+      link: '/logs',
+      icon: <FileText className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
-    { 
-      name: 'AI Assistant', 
-      link: '/ai-assistant', 
-      icon: <MessageSquare className="h-4 w-4 text-neutral-500 dark:text-white" /> 
+    {
+      name: 'AI Assistant',
+      link: '/ai-assistant',
+      icon: <MessageSquare className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
-    { 
-      name: 'Community', 
-      link: '/community', 
-      icon: <Users className="h-4 w-4 text-neutral-500 dark:text-white" /> 
+    {
+      name: 'Community',
+      link: '/community',
+      icon: <Users className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
-    { 
-      name: 'AI Vet', 
-      link: '/ai-vet', 
-      icon: <Stethoscope className="h-4 w-4 text-neutral-500 dark:text-white" /> 
+    {
+      name: 'Vet',
+      link: '/ai-vet',
+      icon: <Stethoscope className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
-    { 
-      name: 'Education', 
-      link: '/education', 
-      icon: <GraduationCap className="h-4 w-4 text-neutral-500 dark:text-white" /> 
+    {
+      name: 'Education',
+      link: '/education',
+      icon: <GraduationCap className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
-    { 
-      name: 'AR/VR', 
-      link: '/gamification', 
-      icon: <Gamepad2 className="h-4 w-4 text-neutral-500 dark:text-white" /> 
+    {
+      name: 'AR/VR',
+      link: '/gamification',
+      icon: <Gamepad2 className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
-    { 
-      name: 'Gov Schemes', 
-      link: '/schemes', 
-      icon: <Landmark className="h-4 w-4 text-neutral-500 dark:text-white" /> 
+    {
+      name: 'Gov Schemes',
+      link: '/schemes',
+      icon: <Landmark className="h-4 w-4 text-neutral-500 dark:text-white" />
     }
   ];
 
@@ -143,8 +143,8 @@ const Layout = ({ children }: LayoutProps) => {
         )}
       >
         {/* Logo */}
-        <Link 
-          to="/dashboard" 
+        <Link
+          to="/dashboard"
           className="flex items-center space-x-2 text-lg font-bold text-green-600 hover:text-green-700 transition-colors flex-shrink-0"
         >
           <div className="bg-green-100 rounded-full p-1.5">
@@ -180,7 +180,7 @@ const Layout = ({ children }: LayoutProps) => {
         {/* Action Buttons */}
         <div className="flex items-center space-x-2 flex-shrink-0">
           {/* Notifications */}
-          <div 
+          <div
             className="relative"
             onMouseEnter={() => setShowNotifications(true)}
             onMouseLeave={() => setShowNotifications(false)}
@@ -212,13 +212,12 @@ const Layout = ({ children }: LayoutProps) => {
                     mockAlerts.map((alert) => (
                       <div key={alert.id} className="px-4 py-3 text-sm text-gray-700 hover:bg-blue-50 border-b border-gray-100 last:border-b-0 cursor-pointer transition-colors">
                         <div className="flex items-start space-x-2">
-                          <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${
-                            alert.severity === 'critical'
+                          <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${alert.severity === 'critical'
                               ? 'bg-red-500'
                               : alert.severity === 'warning'
-                              ? 'bg-yellow-500'
-                              : 'bg-blue-500'
-                          }`}></div>
+                                ? 'bg-yellow-500'
+                                : 'bg-blue-500'
+                            }`}></div>
                           <div className="flex-1">
                             <p className="leading-relaxed">{alert.message}</p>
                             <p className="text-xs text-gray-500 mt-1">
@@ -235,8 +234,8 @@ const Layout = ({ children }: LayoutProps) => {
           </div>
 
           {/* Call Button */}
-          <button 
-            className="p-2.5 text-neutral-600 hover:text-green-600 transition-colors" 
+          <button
+            className="p-2.5 text-neutral-600 hover:text-green-600 transition-colors"
             onClick={handleCall}
             disabled={isCallLoading}
           >
@@ -278,17 +277,16 @@ const Layout = ({ children }: LayoutProps) => {
 
       {/* Main Content with top padding to account for floating navbar */}
       <main className="max-w-7xl mx-auto px-4 pt-28 pb-6">{children}</main>
-      
+
       {/* Toast Container */}
       <div className="fixed top-24 right-4 z-[6000] space-y-2">
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`flex items-center p-4 rounded-lg shadow-xl border transform transition-all duration-300 ease-in-out animate-in slide-in-from-right-5 ${
-              toast.type === 'success'
+            className={`flex items-center p-4 rounded-lg shadow-xl border transform transition-all duration-300 ease-in-out animate-in slide-in-from-right-5 ${toast.type === 'success'
                 ? 'bg-green-50 text-green-800 border-green-200'
                 : 'bg-red-50 text-red-800 border-red-200'
-            }`}
+              }`}
           >
             <div className="flex items-center space-x-3">
               {toast.type === 'success' ? (
@@ -300,9 +298,8 @@ const Layout = ({ children }: LayoutProps) => {
             </div>
             <button
               onClick={() => removeToast(toast.id)}
-              className={`ml-4 hover:opacity-70 transition-opacity ${
-                toast.type === 'success' ? 'text-green-600' : 'text-red-600'
-              }`}
+              className={`ml-4 hover:opacity-70 transition-opacity ${toast.type === 'success' ? 'text-green-600' : 'text-red-600'
+                }`}
             >
               <X className="w-4 h-4" />
             </button>

@@ -233,7 +233,7 @@ export const ThreeDFlatList = ({
               position: 'absolute',
               backfaceVisibility: 'visible',
               zIndex: -1,
-              height:width -  15,
+              height:width ,
               top: SPACING * 2,
               alignSelf: 'center',
               bottom: 0,

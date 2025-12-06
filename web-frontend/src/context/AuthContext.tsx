@@ -6,6 +6,7 @@ interface AuthContextType {
   farmer: Farmer | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isInitializing: boolean;
   login: (phone: string, password: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
   register: (farmer: Farmer) => void;
@@ -24,13 +25,16 @@ export const useAuth = () => {
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [farmer, setFarmer] = useState<Farmer | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isInitializing, setIsInitializing] = useState(true);
 
   useEffect(() => {
+    // Check localStorage for existing auth
     const token = localStorage.getItem('token');
     const storedFarmer = localStorage.getItem('farmer');
     if (token && storedFarmer) {
       setFarmer(JSON.parse(storedFarmer));
     }
+    setIsInitializing(false);
   }, []);
 
   const login = async (phone: string, password: string): Promise<{ success: boolean; message?: string }> => {
@@ -40,10 +44,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       if (response.success) {
         const { token, name, id } = response.data;
-        
+
         // Store the token and user data
         localStorage.setItem('token', token);
-        
+
         // Create farmer object with the data we have
         const farmerData: Farmer = {
           id,
@@ -59,19 +63,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           monitoring: { cctv: false, microphones: false },
           createdAt: new Date().toISOString(),
         };
-        
+
         setFarmer(farmerData);
         localStorage.setItem('farmer', JSON.stringify(farmerData));
-        
+
         return { success: true };
       } else {
         return { success: false, message: response.message || 'Login failed' };
       }
     } catch (error: any) {
       console.error('Login error:', error);
-      return { 
-        success: false, 
-        message: error.response?.data?.message || 'Network error. Please try again.' 
+      return {
+        success: false,
+        message: error.response?.data?.message || 'Network error. Please try again.'
       };
     } finally {
       setIsLoading(false);
@@ -96,6 +100,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         farmer,
         isAuthenticated: !!farmer,
         isLoading,
+        isInitializing,
         login,
         logout,
         register,
