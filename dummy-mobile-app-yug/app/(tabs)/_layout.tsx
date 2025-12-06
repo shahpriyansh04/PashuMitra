@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Tabs } from 'expo-router';
-import { View, TouchableOpacity, StyleSheet, Text, Alert, Modal, FlatList } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Text, Alert, Modal, FlatList, Platform } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage, Language } from '@/context/LanguageContext';
 import { router } from 'expo-router';
@@ -51,21 +51,21 @@ function HeaderRight() {
         style={styles.iconButton}
         onPress={() => router.push('/assistant')}
       >
-        <MessageCircle size={24} color="#ffffff" />
+        <MessageCircle size={Platform.OS === 'ios' ? 22 : 24} color="#ffffff" />
       </TouchableOpacity>
 
       <TouchableOpacity
         style={styles.iconButton}
         onPress={() => setShowLanguageModal(true)}
       >
-        <Globe size={24} color="#ffffff" />
+        <Globe size={Platform.OS === 'ios' ? 22 : 24} color="#ffffff" />
       </TouchableOpacity>
 
       <TouchableOpacity
         style={styles.iconButton}
         onPress={() => router.push('/notifications')}
       >
-        <Bell size={24} color="#ffffff" />
+        <Bell size={Platform.OS === 'ios' ? 22 : 24} color="#ffffff" />
         {unreadAlerts > 0 && (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{unreadAlerts}</Text>
@@ -77,7 +77,7 @@ function HeaderRight() {
         style={styles.iconButton}
         onPress={handleTherapyCall}
       >
-        <Phone size={24} color="#ffffff" />
+        <Phone size={Platform.OS === 'ios' ? 22 : 24} color="#ffffff" />
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -87,7 +87,7 @@ function HeaderRight() {
           router.replace('/login');
         }}
       >
-        <LogOut size={24} color="#ffffff" />
+        <LogOut size={Platform.OS === 'ios' ? 22 : 24} color="#ffffff" />
       </TouchableOpacity>
 
       {/* Language Selection Modal */}
@@ -160,9 +160,17 @@ export default function TabLayout() {
         headerTintColor: '#ffffff',
         headerTitleStyle: {
           fontWeight: '700',
-          fontSize: 18,
+          fontSize: Platform.OS === 'ios' ? 17 : 18,
         },
+        headerTitleAlign: 'center',
+        headerTitleContainerStyle: {
+          paddingHorizontal: Platform.OS === 'ios' ? 60 : 0,
+        },
+        headerBackTitleVisible: false,
         headerRight: () => <HeaderRight />,
+        headerRightContainerStyle: {
+          paddingRight: Platform.OS === 'ios' ? 8 : 16,
+        },
       }}
     >
       <Tabs.Screen
@@ -229,8 +237,8 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 16,
-    gap: 16,
+    marginRight: Platform.OS === 'ios' ? 4 : 16,
+    gap: Platform.OS === 'ios' ? 8 : 16,
   },
   iconButton: {
     position: 'relative',

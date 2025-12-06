@@ -1,0 +1,20 @@
+// Backend API Configuration
+// Change this URL to point to your server location
+export const API_BASE_URL = 'http://192.168.68.50:3000';
+
+// API Endpoints
+export const API_ENDPOINTS = {
+  farmer: {
+    login: `${API_BASE_URL}/farmer/login`,
+  },
+  vet: {
+    login: `${API_BASE_URL}/vet/login`,
+  },
+  auditor: {
+    login: `${API_BASE_URL}/auditor/login`,
+  },
+  cleaner: {
+    login: `${API_BASE_URL}/cleaner/login`,
+  },
+};
+
