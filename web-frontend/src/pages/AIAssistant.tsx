@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { Send, Mic, MessageSquare, Cloud, Activity, FileText, Newspaper, Shield, Lightbulb } from 'lucide-react';
+import { Send, Mic, MessageSquare, Cloud, Activity, Newspaper, Shield, Lightbulb, Bot, CheckCircle2, Circle } from 'lucide-react';
 import { ChatMessage } from '../types';
+import { GlowCard } from '../components/ui/glow-card';
+import { GradientText } from '../components/ui/sparkles-text';
+import { cn } from '../lib/utils';
 
 const AIAssistant = () => {
   type AnalysisStatus = 'pending' | 'in_progress' | 'done';
@@ -198,190 +201,279 @@ const AIAssistant = () => {
     setInputText(question);
   };
 
-  const getAgentColor = (agentType?: string) => {
-    const agent = agentInfo.find(a => a.type === agentType);
-    return agent ? agent.color : 'teal';
-  };
-
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-slate-800">AI Assistant</h1>
-        <p className="text-slate-600 mt-1">Multi-agent system for comprehensive farm management</p>
-      </div>
-
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {agentInfo.map((agent) => {
-          const Icon = agent.icon;
-          const pastelColors = {
-            blue: { bg: 'bg-blue-50', border: 'border-blue-100', icon: 'text-blue-400', text: 'text-blue-600' },
-            red: { bg: 'bg-rose-50', border: 'border-rose-100', icon: 'text-rose-400', text: 'text-rose-600' },
-            green: { bg: 'bg-emerald-50', border: 'border-emerald-100', icon: 'text-emerald-400', text: 'text-emerald-600' },
-            purple: { bg: 'bg-purple-50', border: 'border-purple-100', icon: 'text-purple-400', text: 'text-purple-600' },
-            teal: { bg: 'bg-teal-50', border: 'border-teal-100', icon: 'text-teal-400', text: 'text-teal-600' },
-            yellow: { bg: 'bg-amber-50', border: 'border-amber-100', icon: 'text-amber-400', text: 'text-amber-600' },
-          };
-          const colors = pastelColors[agent.color as keyof typeof pastelColors] || pastelColors.teal;
-          return (
-            <div
-              key={agent.type}
-              className={`${colors.bg} ${colors.border} border rounded-lg p-3 text-center hover:shadow-sm transition-all duration-200`}
-            >
-              <Icon className={`w-6 h-6 ${colors.icon} mx-auto mb-1`} />
-              <p className="text-xs font-medium text-slate-700">{agent.label}</p>
-              <p className="text-xs text-slate-500 mt-1">{agent.description}</p>
+    <div className="min-h-screen">
+      <div className="space-y-8 pb-8">
+        {/* Header */}
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/30">
+              <Bot className="w-7 h-7 text-white" />
             </div>
-          );
-        })}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        <div className="lg:col-span-3">
-          <div className="bg-white rounded-lg shadow-md border border-slate-200 flex flex-col h-[600px]">
-            <div className="p-4 border-b border-slate-200">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <MessageSquare className="w-5 h-5 text-green-600" />
-                  <span className="font-semibold text-slate-800">Chat</span>
-                </div>
-                <select
-                  value={selectedLanguage}
-                  onChange={(e) => setSelectedLanguage(e.target.value)}
-                  className="px-3 py-1 border border-slate-300 rounded-lg text-sm"
-                >
-                  <option value="english">English</option>
-                  <option value="hindi">Hindi</option>
-                  <option value="malayalam">Malayalam</option>
-                  <option value="punjabi">Punjabi</option>
-                  <option value="tamil">Tamil</option>
-                </select>
-              </div>
+            <div>
+              <h1 className="text-3xl font-bold text-slate-800 tracking-tight">
+                <GradientText>PashuMitra AI Assistant</GradientText>
+              </h1>
+              <p className="text-slate-500 mt-1">
+                Multi-agent system for comprehensive farm management
+              </p>
             </div>
-
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {messages.map((message) => (
-                <div
-                  key={message.id}
-                  className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div
-                    className={`max-w-[80%] rounded-lg p-4 ${message.role === 'user'
-                      ? 'bg-green-600 text-white'
-                      : `bg-${getAgentColor(message.agentType)}-50 text-slate-800 border border-${getAgentColor(message.agentType)}-200`
-                      }`}
-                  >
-                    {message.role === 'assistant' && message.agentType && (
-                      <p className={`text-xs font-medium text-${getAgentColor(message.agentType)}-600 mb-2`}>
-                        {agentInfo.find(a => a.type === message.agentType)?.label}
-                      </p>
-                    )}
-                    <p className="text-sm whitespace-pre-line">{message.content}</p>
-                    <p className={`text-xs mt-2 ${message.role === 'user' ? 'text-green-100' : 'text-slate-500'}`}>
-                      {new Date(message.timestamp).toLocaleTimeString()}
-                    </p>
-                  </div>
-                </div>
-              ))}
-
-              {isLoading && (
-                <div className="flex justify-start">
-                  <div className="max-w-[80%] rounded-lg p-4 bg-slate-50 text-slate-800 border border-slate-200 w-full">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-4 h-4 border-2 border-slate-300 border-t-blue-500 rounded-full animate-spin"></div>
-                      <p className="text-sm text-slate-700 font-medium">
-                        {currentAnalyzingAgent} analyzing...
-                      </p>
-                    </div>
-                    {analysisSteps.length > 0 && (
-                      <div className="mt-2 flex items-center space-x-2">
-                        <FileText className="w-4 h-4 text-blue-500" />
-                        <p className="text-sm text-slate-600">
-                          {analysisSteps.find(s => s.status === 'in_progress')?.label || analysisSteps[0]?.label}
-                        </p>
-                      </div>
-                    )}
-                    <div className="mt-3 flex items-center space-x-3">
-                      <div className={`w-2 h-2 rounded-full bg-${getAgentColor(messages[messages.length - 1]?.agentType)}-500`}></div>
-                      <span className={`text-xs underline text-${getAgentColor(messages[messages.length - 1]?.agentType)}-700`}>{currentAnalyzingAgent} Analysis</span>
-                      <span className="text-xs text-slate-500">{new Date().toLocaleTimeString()}</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-              <div ref={messagesEndRef} />
-            </div>
-
-            <div className="p-4 border-t border-slate-200">
-              <div className="flex items-center space-x-2">
-                <button
-                  onClick={() => setIsRecording(!isRecording)}
-                  disabled={isLoading}
-                  className={`p-3 rounded-lg transition-colors ${isRecording
-                    ? 'bg-red-600 text-white'
-                    : isLoading
-                      ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                >
-                  <Mic className="w-5 h-5" />
-                </button>
-                <input
-                  type="text"
-                  value={inputText}
-                  onChange={(e) => setInputText(e.target.value)}
-                  onKeyPress={(e) => e.key === 'Enter' && !isLoading && handleSendMessage()}
-                  placeholder={isLoading ? "AI is analyzing..." : "Ask anything about your farm..."}
-                  disabled={isLoading}
-                  className={`flex-1 px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent ${isLoading ? 'bg-slate-50 text-slate-400 cursor-not-allowed' : ''
-                    }`}
-                />
-                <button
-                  onClick={handleSendMessage}
-                  disabled={isLoading || !inputText.trim()}
-                  className={`p-3 rounded-lg transition-colors ${isLoading || !inputText.trim()
-                    ? 'bg-slate-300 text-slate-400 cursor-not-allowed'
-                    : 'bg-green-600 text-white hover:bg-green-700'
-                    }`}
-                >
-                  <Send className="w-5 h-5" />
-                </button>
-              </div>
-              {isRecording && (
-                <div className="mt-2 flex items-center space-x-2 text-sm text-red-600">
-                  <div className="w-2 h-2 bg-red-600 rounded-full animate-pulse"></div>
-                  <span>Recording in {selectedLanguage}...</span>
-                </div>
-              )}
-            </div>
+          </div>
+          <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200">
+            <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
+            <span className="text-sm font-medium text-emerald-700">6 Agents Online</span>
           </div>
         </div>
 
-        <div className="space-y-4">
-          <div className="bg-white rounded-lg shadow-md border border-slate-200 p-4">
-            <h3 className="font-semibold text-slate-800 mb-3">Quick Questions</h3>
-            <div className="space-y-2">
-              {sampleQuestions.map((question, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleQuestionClick(question)}
-                  className="w-full text-left p-3 bg-slate-50 hover:bg-green-50 rounded-lg text-sm text-slate-700 hover:text-green-700 transition-colors border border-slate-200 hover:border-green-300"
-                >
-                  {question}
-                </button>
-              ))}
-            </div>
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          {/* Chat Section */}
+          <div className="lg:col-span-3">
+            <GlowCard glowColor="green" className="p-0 overflow-hidden">
+              <div className="flex flex-col h-[700px]">
+                {/* Chat Header */}
+                <div className="px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                        <MessageSquare className="w-5 h-5 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-slate-800">Chat with AI Agents</h3>
+                        <p className="text-xs text-slate-500">Ask anything about your farm</p>
+                      </div>
+                    </div>
+                    <select
+                      value={selectedLanguage}
+                      onChange={(e) => setSelectedLanguage(e.target.value)}
+                      className="px-4 py-2 border-2 border-slate-200 rounded-xl text-sm font-medium text-slate-700 bg-white focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all cursor-pointer"
+                    >
+                      <option value="english">🇺🇸 English</option>
+                      <option value="hindi">🇮🇳 Hindi</option>
+                      <option value="malayalam">🇮🇳 Malayalam</option>
+                      <option value="punjabi">🇮🇳 Punjabi</option>
+                      <option value="tamil">🇮🇳 Tamil</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Messages Area */}
+                <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-gradient-to-b from-slate-50/50 to-white">
+                  {messages.map((message) => (
+                    <div
+                      key={message.id}
+                      className={cn('flex', message.role === 'user' ? 'justify-end' : 'justify-start')}
+                    >
+                      <div
+                        className={cn(
+                          'max-w-[80%] rounded-2xl p-4 shadow-sm',
+                          message.role === 'user'
+                            ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-br-md'
+                            : 'bg-white text-slate-800 border border-slate-200 rounded-bl-md'
+                        )}
+                      >
+                        {message.role === 'assistant' && message.agentType && (
+                          <div className="flex items-center gap-2 mb-2 pb-2 border-b border-slate-100">
+                            <div className={cn(
+                              'w-6 h-6 rounded-lg flex items-center justify-center',
+                              message.agentType === 'weather' && 'bg-sky-100',
+                              message.agentType === 'health' && 'bg-rose-100',
+                              message.agentType === 'news' && 'bg-emerald-100',
+                              message.agentType === 'compliance' && 'bg-purple-100',
+                              message.agentType === 'context' && 'bg-teal-100',
+                              message.agentType === 'digital_twin' && 'bg-amber-100'
+                            )}>
+                              {message.agentType === 'weather' && <Cloud className="w-3.5 h-3.5 text-sky-600" />}
+                              {message.agentType === 'health' && <Activity className="w-3.5 h-3.5 text-rose-600" />}
+                              {message.agentType === 'news' && <Newspaper className="w-3.5 h-3.5 text-emerald-600" />}
+                              {message.agentType === 'compliance' && <Shield className="w-3.5 h-3.5 text-purple-600" />}
+                              {message.agentType === 'context' && <MessageSquare className="w-3.5 h-3.5 text-teal-600" />}
+                              {message.agentType === 'digital_twin' && <Lightbulb className="w-3.5 h-3.5 text-amber-600" />}
+                            </div>
+                            <span className={cn(
+                              'text-xs font-semibold',
+                              message.agentType === 'weather' && 'text-sky-600',
+                              message.agentType === 'health' && 'text-rose-600',
+                              message.agentType === 'news' && 'text-emerald-600',
+                              message.agentType === 'compliance' && 'text-purple-600',
+                              message.agentType === 'context' && 'text-teal-600',
+                              message.agentType === 'digital_twin' && 'text-amber-600'
+                            )}>
+                              {agentInfo.find(a => a.type === message.agentType)?.label}
+                            </span>
+                          </div>
+                        )}
+                        <p className="text-sm whitespace-pre-line leading-relaxed">{message.content}</p>
+                        <p className={cn(
+                          'text-xs mt-3',
+                          message.role === 'user' ? 'text-emerald-200' : 'text-slate-400'
+                        )}>
+                          {new Date(message.timestamp).toLocaleTimeString()}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Loading State */}
+                  {isLoading && (
+                    <div className="flex justify-start">
+                      <div className="max-w-[85%] rounded-2xl p-5 bg-white border border-slate-200 shadow-sm w-full">
+                        <div className="flex items-center gap-3 mb-4">
+                          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center">
+                            <Bot className="w-4 h-4 text-white animate-pulse" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-slate-800">{currentAnalyzingAgent}</p>
+                            <p className="text-xs text-slate-500">Analyzing your query...</p>
+                          </div>
+                        </div>
+                        {analysisSteps.length > 0 && (
+                          <div className="space-y-2">
+                            {analysisSteps.map((step) => (
+                              <div key={step.id} className="flex items-center gap-3">
+                                {step.status === 'done' ? (
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                                ) : step.status === 'in_progress' ? (
+                                  <div className="w-4 h-4 border-2 border-emerald-200 border-t-emerald-500 rounded-full animate-spin flex-shrink-0" />
+                                ) : (
+                                  <Circle className="w-4 h-4 text-slate-300 flex-shrink-0" />
+                                )}
+                                <span className={cn(
+                                  'text-sm',
+                                  step.status === 'done' && 'text-emerald-700',
+                                  step.status === 'in_progress' && 'text-slate-700 font-medium',
+                                  step.status === 'pending' && 'text-slate-400'
+                                )}>
+                                  {step.label}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  <div ref={messagesEndRef} />
+                </div>
+
+                {/* Input Area with Quick Questions */}
+                <div className="px-6 py-4 border-t border-slate-100 bg-white">
+                  {/* Quick Question Chips - Show when input is empty and not loading */}
+                  {!inputText.trim() && !isLoading && messages.length <= 1 && (
+                    <div className="mb-4">
+                      <p className="text-xs text-slate-500 mb-2">Try asking:</p>
+                      <div className="flex flex-wrap gap-2">
+                        {sampleQuestions.map((question, idx) => (
+                          <button
+                            key={idx}
+                            onClick={() => handleQuestionClick(question)}
+                            className="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 rounded-full border border-slate-200 hover:border-emerald-300 transition-all"
+                          >
+                            {question}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => setIsRecording(!isRecording)}
+                      disabled={isLoading}
+                      className={cn(
+                        'w-12 h-12 rounded-xl flex items-center justify-center transition-all flex-shrink-0',
+                        isRecording
+                          ? 'bg-red-500 text-white shadow-lg shadow-red-500/30 animate-pulse'
+                          : isLoading
+                            ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      )}
+                    >
+                      <Mic className="w-5 h-5" />
+                    </button>
+                    <input
+                      type="text"
+                      value={inputText}
+                      onChange={(e) => setInputText(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && !isLoading && handleSendMessage()}
+                      placeholder={isLoading ? "AI is analyzing..." : "Ask anything about your farm..."}
+                      disabled={isLoading}
+                      className={cn(
+                        'flex-1 px-4 py-3 border-2 border-slate-200 rounded-xl text-sm focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all bg-white',
+                        isLoading && 'bg-slate-50 text-slate-400 cursor-not-allowed'
+                      )}
+                    />
+                    <button
+                      onClick={handleSendMessage}
+                      disabled={isLoading || !inputText.trim()}
+                      className={cn(
+                        'w-12 h-12 rounded-xl flex items-center justify-center transition-all flex-shrink-0',
+                        isLoading || !inputText.trim()
+                          ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/30 hover:shadow-xl hover:shadow-emerald-500/40'
+                      )}
+                    >
+                      <Send className="w-5 h-5" />
+                    </button>
+                  </div>
+                  {isRecording && (
+                    <div className="mt-3 flex items-center gap-2 px-4 py-2 bg-red-50 rounded-lg border border-red-200">
+                      <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                      <span className="text-sm font-medium text-red-700">Recording in {selectedLanguage}...</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </GlowCard>
           </div>
 
-          <div className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-lg border border-blue-200 p-4">
-            <h3 className="font-semibold text-blue-800 mb-2">Agent Capabilities</h3>
-            <ul className="space-y-2 text-sm text-blue-700">
-              <li>• Real-time weather alerts</li>
-              <li>• Health anomaly detection</li>
-              <li>• Compliance checking</li>
-              <li>• Scenario simulations</li>
-              <li>• Latest news updates</li>
-              <li>• Holistic farm insights</li>
-            </ul>
+          {/* Sidebar - Agents List */}
+          <div className="space-y-6">
+            {/* Available Agents */}
+            <GlowCard glowColor="green">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                  <Bot className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-800">AI Agents</h3>
+                  <p className="text-xs text-slate-500">6 agents available</p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                {agentInfo.map((agent) => {
+                  const Icon = agent.icon;
+                  const colorStyles = {
+                    blue: { gradient: 'from-sky-500 to-blue-500', text: 'text-sky-600' },
+                    red: { gradient: 'from-rose-500 to-red-500', text: 'text-rose-600' },
+                    green: { gradient: 'from-emerald-500 to-teal-500', text: 'text-emerald-600' },
+                    purple: { gradient: 'from-purple-500 to-violet-500', text: 'text-purple-600' },
+                    teal: { gradient: 'from-teal-500 to-cyan-500', text: 'text-teal-600' },
+                    yellow: { gradient: 'from-amber-500 to-orange-500', text: 'text-amber-600' },
+                  };
+                  const style = colorStyles[agent.color as keyof typeof colorStyles] || colorStyles.teal;
+                  return (
+                    <div
+                      key={agent.type}
+                      className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-all cursor-pointer group"
+                    >
+                      <div className={cn(
+                        'w-9 h-9 rounded-lg flex items-center justify-center shadow-sm transition-transform group-hover:scale-105',
+                        `bg-gradient-to-br ${style.gradient}`
+                      )}>
+                        <Icon className="w-4 h-4 text-white" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-slate-800 truncate">{agent.label}</p>
+                        <p className={cn('text-xs truncate', style.text)}>{agent.description}</p>
+                      </div>
+                      <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse flex-shrink-0" />
+                    </div>
+                  );
+                })}
+              </div>
+            </GlowCard>
+
+
           </div>
         </div>
       </div>

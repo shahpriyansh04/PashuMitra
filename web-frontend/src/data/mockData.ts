@@ -11,6 +11,10 @@ import {
   WeatherData,
   SensorReading,
   Shed,
+  BiosecurityFlashCard,
+  AudioCapsule,
+  Article,
+  VideoPlaylist,
 } from '../types';
 
 export const mockAnimals: Animal[] = [
@@ -555,3 +559,177 @@ export const mockDiseaseRisk: DiseaseRisk = {
   ],
   lastUpdated: new Date().toISOString(),
 };
+
+export const mockBiosecurityFlashCards: BiosecurityFlashCard[] = [
+  {
+    id: '1',
+    question: 'What biosecurity violation occurs when a worker enters the farm, touches sick animals, then immediately handles feed without changing clothes or washing hands?',
+    answer: 'Critical violations: Cross-contamination and failure to follow the clean-to-dirty sequence. Worker must change clothes between areas, wash hands thoroughly, use separate equipment, wear dedicated PPE, and follow proper decontamination protocols.',
+    type: 'image-question',
+  },
+  {
+    id: '2',
+    question: 'Why is it problematic to place new animals directly with the main herd without quarantine?',
+    answer: 'Risk of disease introduction and spread. New animals must be isolated for 14-21 days in separate housing to observe for disease signs, preventing potential outbreak and protecting existing herd health.',
+    type: 'question',
+  },
+  {
+    id: '3',
+    question: 'Identify the incorrect farm visit sequence: Sick animals → Young animals → Healthy adults',
+    answer: 'Correct sequence is: Healthy adults → Growing animals → Young animals → Sick animals (last). This prevents disease transmission and ensures disease exposure, if any, occurs to animals with the strongest immunity first.',
+    type: 'question',
+  },
+  {
+    id: '4',
+    question: 'What contamination risks exist when water containers are stored near chemicals and never cleaned between refills?',
+    answer: 'Chemical contamination and bacterial growth. Water must be stored away from chemicals, containers cleaned weekly, water tested regularly, kept covered. Contaminated water causes disease and productivity loss.',
+    type: 'question',
+  },
+  {
+    id: '5',
+    question: 'How does wearing the same boots in multiple barns without disinfection between visits compromise biosecurity?',
+    answer: 'Facilitates cross-contamination between barns. Requires disinfecting equipment between uses, maintaining dedicated boots per barn, foot baths at barn entrance, changing clothes between areas, and proper hand washing.',
+    type: 'question',
+  },
+  {
+    id: '6',
+    question: 'Why is rinsing farm equipment with water only inadequate before moving it between farms?',
+    answer: 'Incomplete disinfection leaves pathogens active. Proper procedure: wash with detergent, apply approved disinfectant, allow contact time, air dry in sunlight, wait before reuse to ensure pathogen elimination.',
+    type: 'question',
+  },
+  {
+    id: '7',
+    question: 'What is the risk of leaving dead animals exposed in the farm yard?',
+    answer: 'Significant disease hazard for remaining flock. Dead animals must be buried 1-2 meters deep away from water sources, covered with lime, or incinerated immediately. Never leave exposed as it attracts scavengers and spreads pathogens.',
+    type: 'question',
+  },
+  {
+    id: '8',
+    question: 'What problems result from storing feed in open containers exposed to rodents and insects?',
+    answer: 'Feed contamination and disease introduction. Feed must be stored in sealed containers with pest control measures, expiry dates checked, records maintained, and old and new feed kept separate to prevent contamination and mycotoxin accumulation.',
+    type: 'question',
+  },
+];
+
+export const mockAudioCapsules: AudioCapsule[] = [
+  {
+    id: '1',
+    title: 'Hand Washing & PPE',
+    titleHindi: 'हाथ धोना और व्यक्तिगत सुरक्षा',
+    content: 'Always wash hands with soap and water before handling feed, after touching animals or farm equipment, and after using the toilet. Wear appropriate PPE including gloves, boots, and protective clothing when working in farm areas to prevent disease transmission and contamination.',
+    contentHindi: 'फीड संभालने से पहले साबुन और पानी से हाथ धोएं, जानवरों या फार्म उपकरण को छूने के बाद और शौचालय का उपयोग करने के बाद। फार्म में काम करते समय दस्ताने, जूते और सुरक्षात्मक कपड़े पहनें ताकि रोग प्रसारण और दूषण रोका जा सके।',
+    duration: 18,
+    audioUrl: 'https://example.com/audio/handwashing.mp3',
+  },
+  {
+    id: '2',
+    title: 'Quarantine & Isolation',
+    titleHindi: 'संगरोध और अलगाव',
+    content: 'New animals should be kept isolated for 14-21 days in a separate area before introducing them to the main herd. This quarantine period helps observe animals for any signs of illness and prevents disease spread. Maintain separate feeding and water facilities during quarantine.',
+    contentHindi: 'नए जानवरों को मुख्य झुंड में लाने से पहले अलग क्षेत्र में 14-21 दिनों के लिए अलग रखा जाना चाहिए। यह संगरोध अवधि जानवरों में बीमारी के किसी भी संकेत को देखने में मदद करती है और रोग प्रसारण को रोकती है। संगरोध के दौरान अलग खिला और जल सुविधाएं रखें।',
+    duration: 20,
+    audioUrl: 'https://example.com/audio/quarantine.mp3',
+  },
+  {
+    id: '3',
+    title: 'Water Management',
+    titleHindi: 'जल प्रबंधन',
+    content: 'Clean and maintain water containers at least once per week. Store water in sealed, covered containers away from chemicals and contamination sources. Change water daily to prevent algae growth and microbial contamination. Keep water containers elevated from the ground to minimize disease risk.',
+    contentHindi: 'जल कंटेनर को कम से कम सप्ताह में एक बार साफ और बनाए रखें। पानी को रसायनों और दूषण के स्रोतों से दूर सील किए गए, ढके हुए कंटेनर में स्टोर करें। शैवाल वृद्धि और सूक्ष्मजीव दूषण को रोकने के लिए प्रतिदिन पानी बदलें। रोग जोखिम को कम करने के लिए जल कंटेनर को जमीन से ऊपर रखें।',
+    duration: 17,
+    audioUrl: 'https://example.com/audio/water.mp3',
+  },
+  {
+    id: '4',
+    title: 'Disinfection Procedures',
+    titleHindi: 'कीटाणुरहित करने की प्रक्रिया',
+    content: 'Proper disinfection involves washing surfaces with detergent first to remove organic matter, applying a suitable disinfectant, allowing adequate contact time (usually 10-30 minutes), rinsing thoroughly, and air drying in sunlight. Use disinfectants approved for livestock facilities. Disinfect farm equipment, vehicles, and work areas regularly.',
+    contentHindi: 'उचित कीटाणुरहित करण में पहले जैविक पदार्थ को हटाने के लिए सतहों को डिटर्जेंट से धोना, उपयुक्त कीटाणुनाशक लागू करना, पर्याप्त संपर्क समय की अनुमति देना (आमतौर पर 10-30 मिनट), पूरी तरह से कुल्ला करना, और धूप में हवा में सूखना शामिल है। पशुपालन सुविधाओं के लिए अनुमोदित कीटाणुनाशक का उपयोग करें।',
+    duration: 19,
+    audioUrl: 'https://example.com/audio/disinfection.mp3',
+  },
+  {
+    id: '5',
+    title: 'Dead Animal Disposal',
+    titleHindi: 'मृत पशु निपटान',
+    content: 'Dead animals must be safely disposed of to prevent disease spread. Bury carcasses 1-2 meters deep in a designated area away from water sources, wells, and grazing areas. Cover the burial site with lime to aid decomposition and reduce odor. Alternatively, use approved incinerators or contact veterinary authorities for proper disposal guidance.',
+    contentHindi: 'रोग प्रसारण को रोकने के लिए मृत जानवरों का सुरक्षित रूप से निपटान किया जाना चाहिए। लाशों को जल स्रोत, कुओं और चराई क्षेत्रों से दूर एक निर्दिष्ट क्षेत्र में 1-2 मीटर गहराई में दफनाएं।',
+    duration: 18,
+    audioUrl: 'https://example.com/audio/disposal.mp3',
+  },
+];
+
+export const mockArticles: Article[] = [
+  {
+    id: '1',
+    title: 'Biosecurity in Pig Farms: A Comprehensive Review',
+    category: 'Biosecurity',
+    summary: 'External and internal biosecurity measures, disease-prevention strategies, and risk-analysis frameworks for swine farms.',
+    content: 'For safe and productive pig farming, it is essential to control movement, enforce rigorous hygiene standards, monitor disease risks, and develop a farm-specific biosecurity plan. This comprehensive review covers external and internal biosecurity measures in pig farming including visitor control, animal movement protocols, cleaning and disinfection procedures, water and food hygiene standards.',
+    readTime: 8,
+    source: 'Alarcón et al., 2021 - SpringerLink',
+    articleUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7780598/',
+    tags: ['Pig Farming', 'Biosecurity Measures', 'Disease Prevention', 'Farm Management'],
+    date: '2025-10-20',
+  },
+  {
+    id: '2',
+    title: 'Relation Between Farm Biosecurity Measures and Poultry Infectious Diseases',
+    category: 'Health',
+    summary: 'How biosecurity reduces disease occurrence and improves poultry production outcomes and profitability.',
+    content: 'Many farms neglect biosecurity because they don\'t see immediate benefits — but research shows biosecurity directly improves flock health, production output, and overall profitability. This study examines the critical role of biosecurity in poultry farming and demonstrates how intensification of poultry production increases disease risk significantly.',
+    readTime: 7,
+    source: 'Ngom et al. - PMC',
+    articleUrl: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12288695/',
+    tags: ['Poultry Farming', 'Biosecurity', 'Disease Control', 'Production Efficiency'],
+    date: '2025-10-15',
+  },
+  {
+    id: '3',
+    title: 'Smart Pig Farms: Integration and Application of Digital Technologies',
+    category: 'Technology',
+    summary: 'How precision livestock farming technologies are transforming pig farming with sensors and real-time data monitoring.',
+    content: 'Digitalization is transforming pig farming through precision livestock farming (PLF) technologies. Smart sensors, digital monitoring systems, and data-driven approaches enable real-time animal health and welfare management, improved production efficiency, and reduced environmental footprint.',
+    readTime: 9,
+    source: 'Marić et al., 2025 - MDPI',
+    articleUrl: 'https://www.mdpi.com/2077-0472/15/9/937',
+    tags: ['Pig Farming', 'Digital Technology', 'Smart Farming', 'IoT Sensors', 'Data Analytics'],
+    date: '2025-10-10',
+  },
+];
+
+export const mockVideoPlaylists: VideoPlaylist[] = [
+  {
+    id: '1',
+    title: 'Biosecurity in Farm',
+    description: 'Comprehensive guide on biosecurity practices in farming',
+    category: 'Biosecurity',
+    language: 'English',
+    thumbnailEmoji: '🛡️',
+    videoCount: 12,
+    playlistUrl: 'https://www.youtube.com/watch?v=_DOP3NDjjTQ&list=PLFDdaBaOVmBDDO_wQqBPz-3OTq2X4D6tJ',
+    duration: '2-3 hours',
+  },
+  {
+    id: '2',
+    title: 'Poultry Farm Management',
+    description: 'Complete poultry farming guide with best practices',
+    category: 'Poultry',
+    language: 'Hindi',
+    thumbnailEmoji: '🐔',
+    videoCount: 18,
+    playlistUrl: 'https://www.youtube.com/watch?v=FBXiA2qFcuQ&list=PLb6ZSFvAfe0rdeWp0g2PlxWB00odzNq5E',
+    duration: '3-4 hours',
+  },
+  {
+    id: '3',
+    title: 'Pig Farm Care',
+    description: 'Essential pig farming techniques and disease management in Hindi',
+    category: 'Pig',
+    language: 'Hindi',
+    thumbnailEmoji: '🐷',
+    videoCount: 15,
+    playlistUrl: 'https://www.youtube.com/watch?v=bLDXmo2Irkc&list=PLrQiyqapJMm_wmhVaFOzYIQ0ApMpBBXcf',
+    duration: '2.5-3.5 hours',
+  },
+];
