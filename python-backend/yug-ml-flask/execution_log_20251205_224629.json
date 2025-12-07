@@ -1,0 +1,124 @@
+[
+  {
+    "timestamp": "2025-12-05T22:44:07.862471",
+    "query": "what is avian influenza symptoms",
+    "metadata_filter": {
+      "filename": "avian_influenza.pdf"
+    },
+    "relevant_docs": [],
+    "conversation_history_state": [
+      {
+        "role": "user",
+        "content": "what is avian influenza symptoms"
+      },
+      {
+        "role": "assistant",
+        "content": {
+          "response": "The context provided does not contain information about the symptoms of avian influenza.",
+          "references": []
+        }
+      }
+    ],
+    "ai_response": {
+      "response": "The context provided does not contain information about the symptoms of avian influenza.",
+      "references": []
+    }
+  },
+  {
+    "timestamp": "2025-12-05T22:46:29.752143",
+    "query": "what is avian influenza symptoms",
+    "metadata_filter": null,
+    "relevant_docs": [
+      {
+        "content": "spokesperson, advice to public on handling, processing and consuming poultry product, biosecurity \nmeasures and advice about contact with poultry in an area with AI.  \nChapter 5:  This chapter is on Information, Education and Communication campaign on Avia n \ninfluenza and the advisories on biosecurity and hygiene.  \nChapter 6:  This chapter is regarding guidelines for zoological parks  \nChapter 7:  This chapter is regarding guidelines for establishment of avian influenza free \ncompartment in the country . \nThe Action  Plan is duly supported by advisories, annexures, proforma, links to international \nwebsites and the check lists.  \n 3 \n  \nINTRODUCTION  \n \nAvian influenza (AI), as per World Organization for Animal Health (OIE), is \ndefined as an infection  of poultry  caused by any influenza A virus of the H5 or H7 \nsubtypes or by any influenza A virus with an intravenous pathogenicity index (IVPI) \ngreater than 1.2 (or as an alternative at least 75%  mortality) as described below. These \nviruses are divided into high pathogenicity avian influenza viruses and low \npathogenicity avian influenza viruses : \n High pathogenicity avian influenza (HPAI) viruses  have  an IVPI in six -week -old \nchicken greater than 1. 2 or, as an alternative, cause at least 75% mortality in four -to eight -\nweek -old chickens infected intravenously. H5 and H7 viruses which do not have an IVPI of \ngreater than 1.2 or cause less than 75% mortality in an intravenous lethality test should be",
+        "metadata": {
+          "page_number": 3,
+          "line_number": 31,
+          "filename": "docs_for_rag\\avian_influenza.pdf",
+          "chunk_index": 1250
+        },
+        "similarity_score": 0.7771806120872498
+      },
+      {
+        "content": "69 \n \u2022 Do migratory birds spread highly pathogenic avian influenza  viruses?  \n \nThe role of migratory birds in the spread of highly pathogenic AI is not fully \nunderstood. Wild waterfowl are considered the natural reservoir of all influenza \nA viruses. They have probably carried influenza viruses, with no apparent harm, \nfor centuries. They are known to carry viruses of the H5 and H7 subtypes, but \nusually in the low pathogenic form . Considerable c ircumstantial evidence \nsuggests that migratory birds can introduce low pathogenic H5 and H7 viruses \nto poultry flocks, which may then mutate to highly pathogenic form.  As such \nevents are very rare, migratory birds do not pose significant th reat to poultry.  \n \n\u2022 How do people become  infected?  \n \nDirect contact with infected poultry, or surfaces and objects contaminated by \ntheir faeces, is presently considered the main route of human infection. To date, \nmost human cases have occurred in rural or sem i-urban areas where many \nhouseholds keep small poultry flocks, which often roam freely, sometimes \nentering homes or sharing outdoor areas where children play. As infected birds \nshed large quantities of virus in their faeces, opportunities for exposure to \ninfected droppings or to environments contaminated by the virus are abundant \nunder such conditions. Moreover, because many households depend on \npoultry for income and food, they may  sell or slaughter and consume birds",
+        "metadata": {
+          "page_number": 130,
+          "line_number": 1,
+          "chunk_index": 1399,
+          "filename": "docs_for_rag\\avian_influenza.pdf"
+        },
+        "similarity_score": 0.9185830950737
+      },
+      {
+        "content": "listlessness, shivering, huddling, mucus discharge \nfrom the orifices, ruffled feathers, and cyanosis may \nbe seen. In acute cases, a green diarrhoea can be an \nearly symptom. Pneumonia is particularly common \nin turkeys. Respiratory sound, sneezing and sticky \nnasal discharges are sometimes observed. The \nfeathers surrounding the vent, eyes and beak may \nbecome matted with secretion. The droppings which \nstart out as pasty and yellow, fetid (foul-smelling), \nbecome bloodstained due to intestinal ulceration.\nThe chronic form occurs in birds which survive the \nmore acute disease, or it may result from infection \nwith an organism of relatively low virulence. The \nsigns are mainly due to localized infections of joints, \ntendon sheaths, footpads, and abscesses of the head \n(cranial bones, infraorbital sinuses, sternal bursae, \nwattles, subcutaneous tissue, comb and wattles), \noviduct and the respiratory tract (dyspnea and \nrales). There may be exudative conjunctivitis and \npharyngitis. The clinical signs include depression, \nweight loss, abdominal distention, conjunctivitis, \ndyspnea, and - in a few cases - lameness, torticollis, \nand swelling of the wattles. Torticollis may be \nassociated with infections of the cranial bones, \nmiddle ear, and meninges. Dermal necrosis in \nturkeys may also be observed.\nPostmortem Lesions\nLesions observed in per acute and acute disease \nare dominated by general septicaemic lesions, \nincluding vascular disturbances in the form of",
+        "metadata": {
+          "line_number": 6,
+          "page_number": 212,
+          "chunk_index": 714,
+          "filename": "docs_for_rag\\all_diseases.pdf"
+        },
+        "similarity_score": 0.9237287044525146
+      },
+      {
+        "content": "farm has been put under restriction after confirmation of NAI):  \nFarm put under restri ction (dead or alive): Number of ill \nbirds (Farm put under   restriction):  \nNumber of dead birds (Farm put under restriction):  \nNumber of birds depopulated:  \n6. CLINICALINVESTIGATION:  \nSpecies:  Depression:  \nRespiratory  signs:  mild/severe Drop \nor cessation of egg  laying:  \nOedema, cyanosis or cutaneous haemorrhage: \nDiarrhoea:  \nNervous signs:  \nOther  \n \n7. GROSS FINDINGS: \nRhinitis and sinusitis  \nTracheitis: catarrhal /haemor  rhagic \u2013 Airsacculitis  \nHaemorrhages  epicardium \u2013endocardium -proventriculus \u2013 ovarian \nfollicles  \nEnteritis catarrhal /haemorrhagic \u2013 Pancreatitis  \nOther: Remarks \nSignature Date:  62  Annexure 13 \nTransport of material for testing Avian Influenza in Three Layer Packing  \n\u25aa Preparation for packing  \n\u25aa All packing materials required should be gathered before the start. Frozen gel packs \nshould be arranged in advance, kept ready and placed in to shipping container, if required. \nTiming of the shipping should be planned in such a way  that the package is not held up \nover a weekend or holiday  \n\u25aa Before shipping the samples, inform the concerned RDDLs or NIHSAD by mail or fax.  \n\u25aa Properly label the samples with nature of content and identification number, if any  (to be \nmatched with the sample dispatch letter and epidemiological enquiry form ) \n\u25aa Samples should ALWAYS be sent with duly filled epidemiological enquiry form .",
+        "metadata": {
+          "line_number": 9,
+          "filename": "docs_for_rag\\avian_influenza.pdf",
+          "page_number": 117,
+          "chunk_index": 1388
+        },
+        "similarity_score": 0.9281611442565918
+      },
+      {
+        "content": "The avian influenza surveillance programme should include an early warning \nsystem throughout the production, marketing and processing chain for reporting \nsuspicious  cases.  \n \n 6 \n Objectives   \n1. Early detection of clinical disease and infection  \n2. Assess temporal and spatial patterns of the disease to improve effectiveness of \ncontrol efforts  \n3. Demonstrate country freedom from the disease  \n \nSurveillance strategies  \nSurveillance is aimed at identification of disease and infection and should cover al l the \nsusceptible poultry species within the country, zone or compartment . Regular surveillance \nincluding active and passive surveillance for Avian Influenza should be ong oing. \nSurveillance  should be composed of random and targeted approaches using clinical, \nvirological, and serological methods.  \n \nTargeted surveillance e.g. based on the increased likelihood of infection in particular \nlocalities or species, may be an appropriate strategy for valuable clues on the disease.  \n \nSpecial emphasis should be given on surveillance in Live Bird Markets (LBMs), \nwetlands, border areas, areas with high bird density  and areas inhabited by wild and \nmigratory birds to rule out any possibility of new or low pathogenic virus strains.  \n \nSurveillance must include both poultry and migratory birds  \n \nPoultry includes chicken and all other domesticated birds , viz. ducks, geese, turkey s,",
+        "metadata": {
+          "filename": "docs_for_rag\\avian_influenza.pdf",
+          "line_number": 28,
+          "chunk_index": 1254,
+          "page_number": 6
+        },
+        "similarity_score": 0.9287856817245483
+      }
+    ],
+    "conversation_history_state": [
+      {
+        "role": "user",
+        "content": "what is avian influenza symptoms"
+      },
+      {
+        "role": "assistant",
+        "content": {
+          "response": "The context provided does not contain information about the symptoms of avian influenza.",
+          "references": []
+        }
+      },
+      {
+        "role": "user",
+        "content": "what is avian influenza symptoms"
+      },
+      {
+        "role": "assistant",
+        "content": {
+          "response": "Avian influenza symptoms in birds can include listlessness, shivering, huddling, mucus discharge from the orifices, ruffled feathers, cyanosis, green diarrhoea (especially in acute cases), respiratory sounds, sneezing, sticky nasal discharges, matted feathers around the vent, eyes, and beak, and bloodstained droppings due to intestinal ulceration. In chronic cases, symptoms may include localized infections of joints, tendon sheaths, footpads, abscesses of the head, oviduct and respiratory tract (dyspnea and rales), exudative conjunctivitis and pharyngitis, depression, weight loss, abdominal distention, conjunctivitis, dyspnea, lameness, torticollis, swelling of the wattles, and dermal necrosis in turkeys.",
+          "references": [
+            {
+              "filename": "docs_for_rag/all_diseases.pdf",
+              "page_number": 212,
+              "line_number": 6
+            }
+          ]
+        }
+      }
+    ],
+    "ai_response": {
+      "response": "Avian influenza symptoms in birds can include listlessness, shivering, huddling, mucus discharge from the orifices, ruffled feathers, cyanosis, green diarrhoea (especially in acute cases), respiratory sounds, sneezing, sticky nasal discharges, matted feathers around the vent, eyes, and beak, and bloodstained droppings due to intestinal ulceration. In chronic cases, symptoms may include localized infections of joints, tendon sheaths, footpads, abscesses of the head, oviduct and respiratory tract (dyspnea and rales), exudative conjunctivitis and pharyngitis, depression, weight loss, abdominal distention, conjunctivitis, dyspnea, lameness, torticollis, swelling of the wattles, and dermal necrosis in turkeys.",
+      "references": [
+        {
+          "filename": "docs_for_rag/all_diseases.pdf",
+          "page_number": 212,
+          "line_number": 6
+        }
+      ]
+    }
+  }
+]

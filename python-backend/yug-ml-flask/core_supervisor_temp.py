@@ -14,8 +14,10 @@ import os
 from langchain.chat_models import init_chat_model
 
 os.environ["OPENAI_API_KEY"] = os.getenv("OPENAI_API_KEY")
+os.environ["GOOGLE_API_KEY"] = os.getenv("GOOGLE_API_KEY")
 
 model = init_chat_model("gpt-4.1")
+# model = init_chat_model("gemini-2.5-flash")
 
 @tool
 def create_calendar_event(
