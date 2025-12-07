@@ -26,5 +26,9 @@ export const API_ENDPOINTS = {
     getChat: (userId: string, chatContactId: string) => `${API_BASE_URL}/chat/get-my-chat/${userId}/${chatContactId}`,
     sendChat: `${API_BASE_URL}/chat/send-chat`,
   },
+  sosDiseaseAlerts: {
+    create: `${API_BASE_URL}/sosdiseasealerts/create`,
+    getAlerts30d: `${API_BASE_URL}/sosdiseasealerts/get-alerts-30d`,
+  },
 };
 

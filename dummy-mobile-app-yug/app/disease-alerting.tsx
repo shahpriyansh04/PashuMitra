@@ -192,6 +192,46 @@ export default function DiseaseAlertingScreen() {
     fetchFarmers();
   }, [fetchFarmers]);
 
+  // Create SOS disease alert API call
+  const createSosDiseaseAlert = useCallback(async () => {
+    try {
+      if (!user?.id || !user?.token) {
+        console.error('User not authenticated');
+        return;
+      }
+
+      const diseaseTypeValue = params.diseaseType as string || 'Disease';
+      const severityValue = params.severity as string || 'high';
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${user.token}`,
+      };
+
+      const requestBody = {
+        diseaseType: diseaseTypeValue,
+        severity: severityValue,
+        reportedBy: user.id,
+      };
+
+      const response = await fetch(API_ENDPOINTS.sosDiseaseAlerts.create, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(requestBody),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        console.log('SOS Disease Alert created successfully:', data);
+      } else {
+        console.error('Failed to create SOS Disease Alert:', data.message);
+      }
+    } catch (error) {
+      console.error('Error creating SOS Disease Alert:', error);
+    }
+  }, [user?.id, user?.token, params.diseaseType, params.severity]);
+
   // Countdown timer
   useEffect(() => {
     if (countdown > 0) {
@@ -205,8 +245,10 @@ export default function DiseaseAlertingScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       // Play sound when alert is sent
       playAlertSound();
+      // Create SOS disease alert after countdown
+      createSosDiseaseAlert();
     }
-  }, [countdown]);
+  }, [countdown, createSosDiseaseAlert]);
 
   // Start pulse animations - one wave at a time, slower and more subtle
   useEffect(() => {

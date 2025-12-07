@@ -47,7 +47,9 @@ import Animated, {
   useAnimatedScrollHandler
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import TimelineDemo from '@/components/timeline-demo'; 
+import TimelineDemo from '@/components/timeline-demo';
+import { useAuth } from '@/context/AuthContext';
+import { API_ENDPOINTS } from '@/lib/config'; 
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -122,6 +124,17 @@ export default function ARScreen() {
   const cameraRef = useRef<CameraView>(null);
   const scrollY = useSharedValue(0);
   const router = useRouter();
+  const { user } = useAuth();
+  
+  // Disease Alerts State
+  const [showAlertsModal, setShowAlertsModal] = useState(false);
+  const [alerts, setAlerts] = useState<any[]>([]);
+  const [loadingAlerts, setLoadingAlerts] = useState(false);
+  
+  // My Alerts State
+  const [showMyAlertsModal, setShowMyAlertsModal] = useState(false);
+  const [myAlerts, setMyAlerts] = useState<any[]>([]);
+  const [loadingMyAlerts, setLoadingMyAlerts] = useState(false);
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
@@ -351,6 +364,86 @@ export default function ARScreen() {
     setScanResult(null);
     setCapturedImage(null);
     setIsProcessing(false);
+  };
+
+  // Fetch nearby disease alerts
+  const fetchNearbyAlerts = async () => {
+    try {
+      setLoadingAlerts(true);
+      setShowAlertsModal(true);
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+
+      if (user?.token) {
+        headers['Authorization'] = `Bearer ${user.token}`;
+      }
+
+      const response = await fetch(API_ENDPOINTS.sosDiseaseAlerts.getAlerts30d, {
+        method: 'GET',
+        headers,
+      });
+
+      const data = await response.json();
+
+      if (data.success && data.data?.alerts) {
+        // Filter out alerts from the current logged-in user
+        const filteredAlerts = data.data.alerts.filter((alert: any) => {
+          return alert.user_id !== user?.id;
+        });
+        setAlerts(filteredAlerts);
+      } else {
+        setAlerts([]);
+        Alert.alert('Error', data.message || 'Failed to fetch alerts');
+      }
+    } catch (error: any) {
+      console.error('Error fetching alerts:', error);
+      setAlerts([]);
+      Alert.alert('Error', 'Failed to load nearby disease alerts');
+    } finally {
+      setLoadingAlerts(false);
+    }
+  };
+
+  // Fetch my disease alerts
+  const fetchMyAlerts = async () => {
+    try {
+      setLoadingMyAlerts(true);
+      setShowMyAlertsModal(true);
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+
+      if (user?.token) {
+        headers['Authorization'] = `Bearer ${user.token}`;
+      }
+
+      const response = await fetch(API_ENDPOINTS.sosDiseaseAlerts.getAlerts30d, {
+        method: 'GET',
+        headers,
+      });
+
+      const data = await response.json();
+
+      if (data.success && data.data?.alerts) {
+        // Filter to show only alerts from the current logged-in user
+        const myFilteredAlerts = data.data.alerts.filter((alert: any) => {
+          return alert.user_id === user?.id;
+        });
+        setMyAlerts(myFilteredAlerts);
+      } else {
+        setMyAlerts([]);
+        Alert.alert('Error', data.message || 'Failed to fetch alerts');
+      }
+    } catch (error: any) {
+      console.error('Error fetching my alerts:', error);
+      setMyAlerts([]);
+      Alert.alert('Error', 'Failed to load my disease alerts');
+    } finally {
+      setLoadingMyAlerts(false);
+    }
   };
 
   // --- Render ---
@@ -644,7 +737,251 @@ export default function ARScreen() {
         </View>
 
         <TimelineDemo scrollY={scrollY}/>
+
+        {/* View Nearby Disease Alerts Card */}
+        <Animated.View entering={FadeInUp.delay(400).springify()} style={{ marginHorizontal: 24, marginTop: 24, marginBottom: 24 }}>
+          <BouncyCard delay={500}>
+            <TouchableOpacity 
+              activeOpacity={0.9}
+              onPress={fetchNearbyAlerts}
+              style={styles.alertsCard}
+            >
+              <View style={styles.alertsCardContent}>
+                <View style={[styles.miniIcon, { backgroundColor: '#FEF2F2' }]}>
+                  <AlertTriangle size={24} color={COLORS.danger} />
+                </View>
+                <View style={styles.alertsCardText}>
+                  <Text style={styles.alertsCardTitle}>View Nearby Disease Alerts</Text>
+                  <Text style={styles.alertsCardSubtitle}>Check alerts within 30 days</Text>
+                </View>
+                <ChevronRight size={20} color={COLORS.textSub} />
+              </View>
+            </TouchableOpacity>
+          </BouncyCard>
+        </Animated.View>
+
+        {/* Alerts Reported By Me Card */}
+        <Animated.View entering={FadeInUp.delay(500).springify()} style={{ marginHorizontal: 24, marginTop: 0, marginBottom: 24 }}>
+          <BouncyCard delay={600}>
+            <TouchableOpacity 
+              activeOpacity={0.9}
+              onPress={fetchMyAlerts}
+              style={styles.alertsCard}
+            >
+              <View style={styles.alertsCardContent}>
+                <View style={[styles.miniIcon, { backgroundColor: '#DBEAFE' }]}>
+                  <FileText size={24} color={COLORS.primary} />
+                </View>
+                <View style={styles.alertsCardText}>
+                  <Text style={styles.alertsCardTitle}>Alerts Reported By Me</Text>
+                  <Text style={styles.alertsCardSubtitle}>View your reported alerts</Text>
+                </View>
+                <ChevronRight size={20} color={COLORS.textSub} />
+              </View>
+            </TouchableOpacity>
+          </BouncyCard>
+        </Animated.View>
       </Animated.ScrollView>
+
+      {/* Disease Alerts Modal */}
+      {showAlertsModal && (
+        <View style={styles.modalOverlay}>
+          <Animated.View entering={SlideInDown.springify()} style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Nearby Disease Alerts</Text>
+              <TouchableOpacity 
+                onPress={() => {
+                  setShowAlertsModal(false);
+                  setAlerts([]);
+                }}
+                style={styles.modalCloseButton}
+              >
+                <X size={24} color={COLORS.textMain} />
+              </TouchableOpacity>
+            </View>
+
+            {loadingAlerts ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={COLORS.primary} />
+                <Text style={styles.loadingText}>Loading alerts...</Text>
+              </View>
+            ) : alerts.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <AlertCircle size={48} color={COLORS.textSub} />
+                <Text style={styles.emptyTitle}>No Alerts Found</Text>
+                <Text style={styles.emptyText}>No disease alerts found in your area within the last 30 days.</Text>
+              </View>
+            ) : (
+              <ScrollView style={styles.alertsList} showsVerticalScrollIndicator={false}>
+                {alerts.map((alert, index) => {
+                  const severityColor = alert.severity === 'critical' ? '#DC2626' : 
+                                       alert.severity === 'high' ? '#EF4444' : 
+                                       alert.severity === 'medium' ? '#F59E0B' : '#10B981';
+                  const severityBg = alert.severity === 'critical' ? '#FEE2E2' : 
+                                    alert.severity === 'high' ? '#FEE2E2' : 
+                                    alert.severity === 'medium' ? '#FEF3C7' : '#ECFDF5';
+                  
+                  const reportedDate = new Date(alert.reported_date);
+                  const daysAgo = alert.days_back_from_current || 0;
+                  
+                  return (
+                    <View key={index} style={[styles.alertItem, { borderLeftColor: severityColor }]}>
+                      <View style={styles.alertItemHeader}>
+                        <View style={[styles.severityBadge, { backgroundColor: severityBg }]}>
+                          <View style={[styles.severityDot, { backgroundColor: severityColor }]} />
+                          <Text style={[styles.severityText, { color: severityColor }]}>
+                            {alert.severity.toUpperCase()}
+                          </Text>
+                        </View>
+                        {alert.is_within_7km === 'yes' && (
+                          <View style={styles.nearbyBadge}>
+                            <Text style={styles.nearbyText}>Within 7km</Text>
+                          </View>
+                        )}
+                      </View>
+                      
+                      <Text style={styles.alertDisease}>{alert.problem_reported}</Text>
+                      
+                      <View style={styles.alertDetails}>
+                        <View style={styles.alertDetailRow}>
+                          <Text style={styles.alertDetailLabel}>Farm Type:</Text>
+                          <Text style={styles.alertDetailValue}>{alert.farm_type}</Text>
+                        </View>
+                        <View style={styles.alertDetailRow}>
+                          <Text style={styles.alertDetailLabel}>Distance:</Text>
+                          <Text style={styles.alertDetailValue}>
+                            {alert.distance_calculated_haversine?.toFixed(2) || '0'} km
+                          </Text>
+                        </View>
+                        <View style={styles.alertDetailRow}>
+                          <Text style={styles.alertDetailLabel}>Pincode:</Text>
+                          <Text style={styles.alertDetailValue}>{alert.pincode}</Text>
+                        </View>
+                        <View style={styles.alertDetailRow}>
+                          <Text style={styles.alertDetailLabel}>Reported:</Text>
+                          <Text style={styles.alertDetailValue}>
+                            {daysAgo === 0 ? 'Today' : `${daysAgo} day${daysAgo > 1 ? 's' : ''} ago`}
+                          </Text>
+                        </View>
+                      </View>
+                      
+                      <Text style={styles.alertDate}>
+                        {reportedDate.toLocaleDateString('en-US', { 
+                          month: 'short', 
+                          day: 'numeric', 
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </Animated.View>
+        </View>
+      )}
+
+      {/* My Disease Alerts Modal */}
+      {showMyAlertsModal && (
+        <View style={styles.modalOverlay}>
+          <Animated.View entering={SlideInDown.springify()} style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Alerts Reported By Me</Text>
+              <TouchableOpacity 
+                onPress={() => {
+                  setShowMyAlertsModal(false);
+                  setMyAlerts([]);
+                }}
+                style={styles.modalCloseButton}
+              >
+                <X size={24} color={COLORS.textMain} />
+              </TouchableOpacity>
+            </View>
+
+            {loadingMyAlerts ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={COLORS.primary} />
+                <Text style={styles.loadingText}>Loading alerts...</Text>
+              </View>
+            ) : myAlerts.length === 0 ? (
+              <View style={styles.emptyContainer}>
+                <AlertCircle size={48} color={COLORS.textSub} />
+                <Text style={styles.emptyTitle}>No Alerts Found</Text>
+                <Text style={styles.emptyText}>You haven't reported any disease alerts yet.</Text>
+              </View>
+            ) : (
+              <ScrollView style={styles.alertsList} showsVerticalScrollIndicator={false}>
+                {myAlerts.map((alert, index) => {
+                  const severityColor = alert.severity === 'critical' ? '#DC2626' : 
+                                       alert.severity === 'high' ? '#EF4444' : 
+                                       alert.severity === 'medium' ? '#F59E0B' : '#10B981';
+                  const severityBg = alert.severity === 'critical' ? '#FEE2E2' : 
+                                    alert.severity === 'high' ? '#FEE2E2' : 
+                                    alert.severity === 'medium' ? '#FEF3C7' : '#ECFDF5';
+                  
+                  const reportedDate = new Date(alert.reported_date);
+                  const daysAgo = alert.days_back_from_current || 0;
+                  
+                  return (
+                    <View key={index} style={[styles.alertItem, { borderLeftColor: severityColor }]}>
+                      <View style={styles.alertItemHeader}>
+                        <View style={[styles.severityBadge, { backgroundColor: severityBg }]}>
+                          <View style={[styles.severityDot, { backgroundColor: severityColor }]} />
+                          <Text style={[styles.severityText, { color: severityColor }]}>
+                            {alert.severity.toUpperCase()}
+                          </Text>
+                        </View>
+                        {alert.is_within_7km === 'yes' && (
+                          <View style={styles.nearbyBadge}>
+                            <Text style={styles.nearbyText}>Within 7km</Text>
+                          </View>
+                        )}
+                      </View>
+                      
+                      <Text style={styles.alertDisease}>{alert.problem_reported}</Text>
+                      
+                      <View style={styles.alertDetails}>
+                        <View style={styles.alertDetailRow}>
+                          <Text style={styles.alertDetailLabel}>Farm Type:</Text>
+                          <Text style={styles.alertDetailValue}>{alert.farm_type}</Text>
+                        </View>
+                        <View style={styles.alertDetailRow}>
+                          <Text style={styles.alertDetailLabel}>Distance:</Text>
+                          <Text style={styles.alertDetailValue}>
+                            {alert.distance_calculated_haversine?.toFixed(2) || '0'} km
+                          </Text>
+                        </View>
+                        <View style={styles.alertDetailRow}>
+                          <Text style={styles.alertDetailLabel}>Pincode:</Text>
+                          <Text style={styles.alertDetailValue}>{alert.pincode}</Text>
+                        </View>
+                        <View style={styles.alertDetailRow}>
+                          <Text style={styles.alertDetailLabel}>Reported:</Text>
+                          <Text style={styles.alertDetailValue}>
+                            {daysAgo === 0 ? 'Today' : `${daysAgo} day${daysAgo > 1 ? 's' : ''} ago`}
+                          </Text>
+                        </View>
+                      </View>
+                      
+                      <Text style={styles.alertDate}>
+                        {reportedDate.toLocaleDateString('en-US', { 
+                          month: 'short', 
+                          day: 'numeric', 
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </Animated.View>
+        </View>
+      )}
     </View>
   );
 }
@@ -1123,5 +1460,172 @@ const styles = StyleSheet.create({
   saveBtnText: {
     color: '#FFF',
     fontWeight: '700',
+  },
+  // Disease Alerts Card Styles
+  alertsCard: {
+    padding: 20,
+    borderRadius: 24,
+  },
+  alertsCardContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  alertsCardText: {
+    flex: 1,
+  },
+  alertsCardTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.textMain,
+    marginBottom: 4,
+  },
+  alertsCardSubtitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textSub,
+  },
+  // Modal Styles
+  modalOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+    zIndex: 1000,
+  },
+  modalContainer: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    maxHeight: '90%',
+    paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  modalTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: COLORS.textMain,
+  },
+  modalCloseButton: {
+    padding: 8,
+    borderRadius: 20,
+    backgroundColor: COLORS.background,
+  },
+  loadingContainer: {
+    padding: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.textSub,
+  },
+  emptyContainer: {
+    padding: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: COLORS.textMain,
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptyText: {
+    fontSize: 14,
+    color: COLORS.textSub,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  alertsList: {
+    padding: 24,
+    maxHeight: 600,
+  },
+  alertItem: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    borderLeftWidth: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  alertItemHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  severityBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    gap: 6,
+  },
+  severityDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  severityText: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  nearbyBadge: {
+    backgroundColor: '#DBEAFE',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  nearbyText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#2563EB',
+  },
+  alertDisease: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.textMain,
+    marginBottom: 12,
+  },
+  alertDetails: {
+    gap: 8,
+    marginBottom: 12,
+  },
+  alertDetailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  alertDetailLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textSub,
+  },
+  alertDetailValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textMain,
+  },
+  alertDate: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSub,
+    marginTop: 4,
   },
 });
