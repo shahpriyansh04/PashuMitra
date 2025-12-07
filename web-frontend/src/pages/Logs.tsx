@@ -114,6 +114,9 @@ const Logs = () => {
   const [endDate, setEndDate] = useState(() => {
     return new Date().toISOString().slice(0, 10);
   });
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [selectedFilterTypes, setSelectedFilterTypes] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Form states for different log types
   const [visitorForm, setVisitorForm] = useState({
@@ -827,6 +830,65 @@ const Logs = () => {
     }
   }, [activeTab]);
 
+  // Get color classes for activity type chips
+  const getTypeColorClasses = (type: string): string => {
+    const config = logTypeConfig[type as LogFormType];
+    if (!config) {
+      return 'bg-slate-100 text-slate-700';
+    }
+
+    const colorMap: Record<string, string> = {
+      blue: 'bg-blue-100 text-blue-700',
+      purple: 'bg-purple-100 text-purple-700',
+      green: 'bg-green-100 text-green-700',
+      red: 'bg-red-100 text-red-700',
+      cyan: 'bg-cyan-100 text-cyan-700',
+      amber: 'bg-amber-100 text-amber-700',
+      orange: 'bg-orange-100 text-orange-700',
+      yellow: 'bg-yellow-100 text-yellow-700',
+      emerald: 'bg-emerald-100 text-emerald-700',
+      slate: 'bg-slate-100 text-slate-700',
+    };
+
+    return colorMap[config.color] || 'bg-slate-100 text-slate-700';
+  };
+
+  // Get unique activity types from logs
+  const getUniqueActivityTypes = () => {
+    const types = new Set(activityLogs.map(log => log.type));
+    return Array.from(types).sort();
+  };
+
+  // Filter logs based on selected types and search query
+  const filteredLogs = activityLogs.filter(log => {
+    // Filter by type
+    const matchesType = selectedFilterTypes.length === 0 || selectedFilterTypes.includes(log.type);
+
+    // Filter by search query (search in description, type, and metadata)
+    const matchesSearch = searchQuery.trim() === '' ||
+      log.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      log.type.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      JSON.stringify(log.metadata || {}).toLowerCase().includes(searchQuery.toLowerCase());
+
+    return matchesType && matchesSearch;
+  });
+
+  // Toggle filter type selection
+  const toggleFilterType = (type: string) => {
+    setSelectedFilterTypes(prev =>
+      prev.includes(type)
+        ? prev.filter(t => t !== type)
+        : [...prev, type]
+    );
+    setCurrentPage(1); // Reset to first page when filter changes
+  };
+
+  // Clear all filters
+  const clearFilters = () => {
+    setSelectedFilterTypes([]);
+    setCurrentPage(1);
+  };
+
   // Initialize Speech Recognition
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -1367,11 +1429,141 @@ const Logs = () => {
               <div className="flex gap-3 flex-wrap">
                 <div className="relative">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input type="text" placeholder="Search logs..." className="pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none w-64" />
+                  <input
+                    type="text"
+                    placeholder="Search logs..."
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setCurrentPage(1); // Reset to first page when search changes
+                    }}
+                    className="pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none w-64"
+                  />
+                  {searchQuery && (
+                    <button
+                      onClick={() => {
+                        setSearchQuery('');
+                        setCurrentPage(1);
+                      }}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
-                <button className="p-2.5 border border-slate-200 rounded-xl hover:bg-slate-50 text-slate-600 transition-colors">
-                  <Filter className="w-4 h-4" />
-                </button>
+                <div className="relative">
+                  <button
+                    onClick={() => setIsFilterOpen(!isFilterOpen)}
+                    className={cn(
+                      "p-2.5 border rounded-xl transition-colors",
+                      selectedFilterTypes.length > 0
+                        ? "border-emerald-500 bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
+                        : "border-slate-200 hover:bg-slate-50 text-slate-600"
+                    )}
+                  >
+                    <Filter className="w-4 h-4" />
+                    {selectedFilterTypes.length > 0 && (
+                      <span className="absolute -top-1 -right-1 w-5 h-5 bg-emerald-500 text-white text-xs rounded-full flex items-center justify-center">
+                        {selectedFilterTypes.length}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Filter Popup */}
+                  {isFilterOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        onClick={() => setIsFilterOpen(false)}
+                      />
+                      <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 max-h-96 overflow-hidden flex flex-col">
+                        {/* Header */}
+                        <div className="p-4 border-b border-slate-200 bg-gradient-to-r from-emerald-50 to-teal-50">
+                          <div className="flex items-center justify-between">
+                            <h3 className="font-semibold text-slate-800">Filter by Activity Type</h3>
+                            <button
+                              onClick={() => setIsFilterOpen(false)}
+                              className="p-1 hover:bg-white/50 rounded-lg transition-colors"
+                            >
+                              <X className="w-4 h-4 text-slate-600" />
+                            </button>
+                          </div>
+                          {selectedFilterTypes.length > 0 && (
+                            <button
+                              onClick={clearFilters}
+                              className="mt-2 text-xs text-emerald-600 hover:text-emerald-700 font-medium"
+                            >
+                              Clear all filters
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Filter Options */}
+                        <div className="overflow-y-auto p-4 space-y-2">
+                          {getUniqueActivityTypes().length === 0 ? (
+                            <p className="text-sm text-slate-500 text-center py-4">No activity types available</p>
+                          ) : (
+                            getUniqueActivityTypes().map((type) => {
+                              const isSelected = selectedFilterTypes.includes(type);
+                              const Icon = logTypeConfig[type as LogFormType]?.icon || FileText;
+                              const label = logTypeConfig[type as LogFormType]?.label || type.replace('_', ' ');
+                              const count = activityLogs.filter(log => log.type === type).length;
+
+                              return (
+                                <label
+                                  key={type}
+                                  className={cn(
+                                    "flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all border-2",
+                                    isSelected
+                                      ? "bg-emerald-50 border-emerald-300"
+                                      : "bg-slate-50 border-slate-200 hover:border-emerald-200"
+                                  )}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isSelected}
+                                    onChange={() => toggleFilterType(type)}
+                                    className="w-4 h-4 text-emerald-500 rounded focus:ring-emerald-500 focus:ring-2"
+                                  />
+                                  <div className="flex items-center gap-2 flex-1">
+                                    <div className={cn(
+                                      "w-8 h-8 rounded-lg flex items-center justify-center",
+                                      isSelected ? "bg-emerald-100" : "bg-slate-100"
+                                    )}>
+                                      <Icon className={cn(
+                                        "w-4 h-4",
+                                        isSelected ? "text-emerald-600" : "text-slate-500"
+                                      )} />
+                                    </div>
+                                    <div className="flex-1">
+                                      <p className={cn(
+                                        "text-sm font-medium",
+                                        isSelected ? "text-emerald-900" : "text-slate-700"
+                                      )}>
+                                        {label}
+                                      </p>
+                                      <p className="text-xs text-slate-500">{count} log{count !== 1 ? 's' : ''}</p>
+                                    </div>
+                                  </div>
+                                </label>
+                              );
+                            })
+                          )}
+                        </div>
+
+                        {/* Footer */}
+                        <div className="p-4 border-t border-slate-200 bg-slate-50">
+                          <button
+                            onClick={() => setIsFilterOpen(false)}
+                            className="w-full px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg transition-all"
+                          >
+                            Apply Filters
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
                 <button
                   onClick={fetchActivityLogs}
                   disabled={isLoadingLogs}
@@ -1409,11 +1601,30 @@ const Logs = () => {
                 <Loader2 className="w-8 h-8 text-emerald-500 animate-spin mb-4" />
                 <p className="text-slate-600 font-medium">Loading activity logs...</p>
               </div>
-            ) : activityLogs.length === 0 ? (
+            ) : filteredLogs.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12">
                 <FileText className="w-12 h-12 text-slate-300 mb-4" />
-                <p className="text-slate-600 font-medium">No activity logs found</p>
-                <p className="text-sm text-slate-400 mt-1">Start creating logs to see them here</p>
+                <p className="text-slate-600 font-medium">
+                  {selectedFilterTypes.length > 0 || searchQuery.trim() !== ''
+                    ? 'No logs match your search or filters'
+                    : 'No activity logs found'}
+                </p>
+                <p className="text-sm text-slate-400 mt-1">
+                  {selectedFilterTypes.length > 0 || searchQuery.trim() !== ''
+                    ? 'Try adjusting your search or filters'
+                    : 'Start creating logs to see them here'}
+                </p>
+                {(selectedFilterTypes.length > 0 || searchQuery.trim() !== '') && (
+                  <button
+                    onClick={() => {
+                      clearFilters();
+                      setSearchQuery('');
+                    }}
+                    className="mt-4 px-4 py-2 text-sm text-emerald-600 hover:text-emerald-700 font-medium"
+                  >
+                    Clear all filters
+                  </button>
+                )}
               </div>
             ) : (
               <>
@@ -1428,20 +1639,16 @@ const Logs = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {activityLogs.slice((currentPage - 1) * logsPerPage, currentPage * logsPerPage).map((log) => (
+                      {filteredLogs.slice((currentPage - 1) * logsPerPage, currentPage * logsPerPage).map((log) => (
                         <tr key={log.id} className="hover:bg-slate-50/50 transition-colors">
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="text-sm font-semibold text-slate-800">{new Date(log.timestamp).toLocaleDateString()}</div>
                             <div className="text-xs text-slate-400">{new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
-                            <span className={cn("inline-flex items-center px-3 py-1 rounded-lg text-xs font-semibold capitalize",
-                              log.type === 'health' ? "bg-red-100 text-red-700" :
-                                log.type === 'cleaning' ? "bg-blue-100 text-blue-700" :
-                                  log.type === 'vehicle_entry' ? "bg-purple-100 text-purple-700" :
-                                    log.type === 'visitor_entry' ? "bg-cyan-100 text-cyan-700" :
-                                      "bg-slate-100 text-slate-700"
-                            )}>{log.type.replace('_', ' ')}</span>
+                            <span className={cn("inline-flex items-center px-3 py-1 rounded-lg text-xs font-semibold capitalize", getTypeColorClasses(log.type))}>
+                              {logTypeConfig[log.type as LogFormType]?.label || log.type.replace('_', ' ')}
+                            </span>
                           </td>
                           <td className="px-6 py-4 text-sm text-slate-600 max-w-xs truncate">{log.description}</td>
                           <td className="px-6 py-4 whitespace-nowrap">
@@ -1462,10 +1669,15 @@ const Logs = () => {
                 </div>
 
                 <div className="flex items-center justify-between mt-6 pt-6 border-t border-slate-100">
-                  <p className="text-sm text-slate-500">Showing <span className="font-semibold text-slate-700">{(currentPage - 1) * logsPerPage + 1}-{Math.min(currentPage * logsPerPage, activityLogs.length)}</span> of <span className="font-semibold text-slate-700">{activityLogs.length}</span></p>
+                  <p className="text-sm text-slate-500">
+                    Showing <span className="font-semibold text-slate-700">{(currentPage - 1) * logsPerPage + 1}-{Math.min(currentPage * logsPerPage, filteredLogs.length)}</span> of <span className="font-semibold text-slate-700">{filteredLogs.length}</span>
+                    {(selectedFilterTypes.length > 0 || searchQuery.trim() !== '') && (
+                      <span className="text-emerald-600 ml-2">({activityLogs.length} total)</span>
+                    )}
+                  </p>
                   <div className="flex gap-2">
                     <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="flex items-center gap-1 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 transition-colors"><ChevronLeft className="w-4 h-4" />Prev</button>
-                    <button onClick={() => setCurrentPage(p => Math.min(Math.ceil(activityLogs.length / logsPerPage), p + 1))} disabled={currentPage === Math.ceil(activityLogs.length / logsPerPage)} className="flex items-center gap-1 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 transition-colors">Next<ChevronRight className="w-4 h-4" /></button>
+                    <button onClick={() => setCurrentPage(p => Math.min(Math.ceil(filteredLogs.length / logsPerPage), p + 1))} disabled={currentPage === Math.ceil(filteredLogs.length / logsPerPage)} className="flex items-center gap-1 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 transition-colors">Next<ChevronRight className="w-4 h-4" /></button>
                   </div>
                 </div>
               </>

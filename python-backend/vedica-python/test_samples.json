@@ -1,0 +1,566 @@
+{
+  "test_cases": [
+    {
+      "test_id": "poultry_avian_influenza_severe",
+      "description": "Severe Avian Influenza outbreak - high mortality, blue comb, respiratory distress",
+      "input": {
+        "animal_type": "poultry",
+        "farm_id": "FARM-001",
+        "shed_id": "SHED-A1",
+        "data_period": {
+          "start_date": "2025-12-03",
+          "end_date": "2025-12-05",
+          "days": 3
+        },
+        "sensor_data": [
+          {"date": "2025-12-03", "time": "08:00", "temperature": 22, "humidity": 65, "water_level": 45},
+          {"date": "2025-12-03", "time": "18:00", "temperature": 24, "humidity": 68, "water_level": 42},
+          {"date": "2025-12-04", "time": "08:00", "temperature": 23, "humidity": 67, "water_level": 30},
+          {"date": "2025-12-04", "time": "18:00", "temperature": 23, "humidity": 66, "water_level": 28},
+          {"date": "2025-12-05", "time": "08:00", "temperature": 22, "humidity": 64, "water_level": 15},
+          {"date": "2025-12-05", "time": "18:00", "temperature": 23, "humidity": 65, "water_level": 12}
+        ],
+        "mortality": [
+          {"date": "2025-12-03", "count": 2, "disposal_method": "burial", "mortality_percent": 0.5},
+          {"date": "2025-12-04", "count": 8, "disposal_method": "burial", "mortality_percent": 2.0},
+          {"date": "2025-12-05", "count": 15, "disposal_method": "burial", "mortality_percent": 3.5}
+        ],
+        "disease_report": [],
+        "morbidity": [
+          {"date": "2025-12-03", "observations": ["some birds looking weak", "not eating properly"]},
+          {"date": "2025-12-04", "observations": ["blue comb on several birds", "purple discoloration", "ruffled feathers", "birds huddling together"]},
+          {"date": "2025-12-05", "observations": ["many birds with blue comb", "bleeding on legs", "birds gasping", "very inactive"]}
+        ],
+        "egg_production": [
+          {"date": "2025-12-03", "count_status": "medium", "defect_noticed": false},
+          {"date": "2025-12-04", "count_status": "low", "defect_noticed": true},
+          {"date": "2025-12-05", "count_status": "low", "defect_noticed": true}
+        ],
+        "cctv_activity": [
+          {"date": "2025-12-03", "time": "10:00", "activity_detected": "normal"},
+          {"date": "2025-12-04", "time": "10:00", "activity_detected": "huddling"},
+          {"date": "2025-12-05", "time": "10:00", "activity_detected": "huddling"}
+        ],
+        "microphone_audio": [
+          {"date": "2025-12-03", "time": "10:00", "audio_pattern": "healthy"},
+          {"date": "2025-12-04", "time": "10:00", "audio_pattern": "noisy_coughing"},
+          {"date": "2025-12-05", "time": "10:00", "audio_pattern": "noisy_coughing"}
+        ]
+      },
+      "expected_diagnosis": "avian_influenza"
+    },
+    {
+      "test_id": "poultry_newcastle_nervous_signs",
+      "description": "Newcastle Disease with twisted neck and nervous signs",
+      "input": {
+        "animal_type": "poultry",
+        "farm_id": "FARM-002",
+        "shed_id": "SHED-B2",
+        "data_period": {
+          "start_date": "2025-12-03",
+          "end_date": "2025-12-05",
+          "days": 3
+        },
+        "sensor_data": [
+          {"date": "2025-12-03", "time": "08:00", "temperature": 21, "humidity": 62, "water_level": 50},
+          {"date": "2025-12-03", "time": "18:00", "temperature": 23, "humidity": 64, "water_level": 48},
+          {"date": "2025-12-04", "time": "08:00", "temperature": 22, "humidity": 63, "water_level": 42},
+          {"date": "2025-12-04", "time": "18:00", "temperature": 22, "humidity": 62, "water_level": 40},
+          {"date": "2025-12-05", "time": "08:00", "temperature": 21, "humidity": 61, "water_level": 35},
+          {"date": "2025-12-05", "time": "18:00", "temperature": 22, "humidity": 63, "water_level": 33}
+        ],
+        "mortality": [
+          {"date": "2025-12-03", "count": 1, "disposal_method": "burial", "mortality_percent": 0.3},
+          {"date": "2025-12-04", "count": 3, "disposal_method": "burial", "mortality_percent": 0.8},
+          {"date": "2025-12-05", "count": 5, "disposal_method": "burial", "mortality_percent": 1.2}
+        ],
+        "disease_report": [],
+        "morbidity": [
+          {"date": "2025-12-03", "observations": ["few birds with twisted necks", "star gazing"]},
+          {"date": "2025-12-04", "observations": ["more birds walking in circles", "neck twisted", "tremors", "greenish diarrhea"]},
+          {"date": "2025-12-05", "observations": ["many birds with torticollis", "convulsions", "drooping wings", "green watery feces"]}
+        ],
+        "egg_production": [
+          {"date": "2025-12-03", "count_status": "medium", "defect_noticed": true},
+          {"date": "2025-12-04", "count_status": "low", "defect_noticed": true},
+          {"date": "2025-12-05", "count_status": "low", "defect_noticed": true}
+        ],
+        "cctv_activity": [
+          {"date": "2025-12-03", "time": "14:00", "activity_detected": "normal"},
+          {"date": "2025-12-04", "time": "14:00", "activity_detected": "huddling"},
+          {"date": "2025-12-05", "time": "14:00", "activity_detected": "huddling"}
+        ],
+        "microphone_audio": [
+          {"date": "2025-12-03", "time": "14:00", "audio_pattern": "healthy"},
+          {"date": "2025-12-04", "time": "14:00", "audio_pattern": "noisy_coughing"},
+          {"date": "2025-12-05", "time": "14:00", "audio_pattern": "noisy_coughing"}
+        ]
+      },
+      "expected_diagnosis": "newcastle_disease"
+    },
+    {
+      "test_id": "poultry_crd_chronic",
+      "description": "Chronic Respiratory Disease with high humidity",
+      "input": {
+        "animal_type": "poultry",
+        "farm_id": "FARM-003",
+        "shed_id": "SHED-C1",
+        "data_period": {
+          "start_date": "2025-12-03",
+          "end_date": "2025-12-05",
+          "days": 3
+        },
+        "sensor_data": [
+          {"date": "2025-12-03", "time": "08:00", "temperature": 20, "humidity": 75, "water_level": 48},
+          {"date": "2025-12-03", "time": "18:00", "temperature": 21, "humidity": 78, "water_level": 47},
+          {"date": "2025-12-04", "time": "08:00", "temperature": 20, "humidity": 76, "water_level": 46},
+          {"date": "2025-12-04", "time": "18:00", "temperature": 21, "humidity": 77, "water_level": 45},
+          {"date": "2025-12-05", "time": "08:00", "temperature": 20, "humidity": 79, "water_level": 44},
+          {"date": "2025-12-05", "time": "18:00", "temperature": 20, "humidity": 80, "water_level": 43}
+        ],
+        "mortality": [
+          {"date": "2025-12-03", "count": 0, "disposal_method": "", "mortality_percent": 0.0},
+          {"date": "2025-12-04", "count": 1, "disposal_method": "burial", "mortality_percent": 0.2},
+          {"date": "2025-12-05", "count": 1, "disposal_method": "burial", "mortality_percent": 0.2}
+        ],
+        "disease_report": [],
+        "morbidity": [
+          {"date": "2025-12-03", "observations": ["foamy eyes", "nasal discharge", "sneezing"]},
+          {"date": "2025-12-04", "observations": ["eye discharge", "runny nose", "swollen face", "coughing"]},
+          {"date": "2025-12-05", "observations": ["eye foam", "swollen sinuses", "rattling sounds", "gurgling", "weight loss"]}
+        ],
+        "egg_production": [
+          {"date": "2025-12-03", "count_status": "medium", "defect_noticed": false},
+          {"date": "2025-12-04", "count_status": "medium", "defect_noticed": false},
+          {"date": "2025-12-05", "count_status": "medium", "defect_noticed": false}
+        ],
+        "cctv_activity": [
+          {"date": "2025-12-03", "time": "12:00", "activity_detected": "normal"},
+          {"date": "2025-12-04", "time": "12:00", "activity_detected": "normal"},
+          {"date": "2025-12-05", "time": "12:00", "activity_detected": "normal"}
+        ],
+        "microphone_audio": [
+          {"date": "2025-12-03", "time": "12:00", "audio_pattern": "noisy_coughing"},
+          {"date": "2025-12-04", "time": "12:00", "audio_pattern": "noisy_coughing"},
+          {"date": "2025-12-05", "time": "12:00", "audio_pattern": "noisy_coughing"}
+        ]
+      },
+      "expected_diagnosis": "chronic_respiratory_disease"
+    },
+    {
+      "test_id": "poultry_coccidiosis_bloody_diarrhea",
+      "description": "Coccidiosis with bloody diarrhea and anemia",
+      "input": {
+        "animal_type": "poultry",
+        "farm_id": "FARM-004",
+        "shed_id": "SHED-D1",
+        "data_period": {
+          "start_date": "2025-12-03",
+          "end_date": "2025-12-05",
+          "days": 3
+        },
+        "sensor_data": [
+          {"date": "2025-12-03", "time": "08:00", "temperature": 22, "humidity": 72, "water_level": 50},
+          {"date": "2025-12-03", "time": "18:00", "temperature": 23, "humidity": 74, "water_level": 49},
+          {"date": "2025-12-04", "time": "08:00", "temperature": 22, "humidity": 73, "water_level": 47},
+          {"date": "2025-12-04", "time": "18:00", "temperature": 23, "humidity": 75, "water_level": 46},
+          {"date": "2025-12-05", "time": "08:00", "temperature": 22, "humidity": 74, "water_level": 44},
+          {"date": "2025-12-05", "time": "18:00", "temperature": 23, "humidity": 76, "water_level": 43}
+        ],
+        "mortality": [
+          {"date": "2025-12-03", "count": 2, "disposal_method": "burial", "mortality_percent": 0.5},
+          {"date": "2025-12-04", "count": 3, "disposal_method": "burial", "mortality_percent": 0.8},
+          {"date": "2025-12-05", "count": 4, "disposal_method": "burial", "mortality_percent": 1.0}
+        ],
+        "disease_report": [],
+        "morbidity": [
+          {"date": "2025-12-03", "observations": ["bloody diarrhea", "red feces", "birds hunched"]},
+          {"date": "2025-12-04", "observations": ["blood in droppings", "orange feces", "pale comb", "droopy birds"]},
+          {"date": "2025-12-05", "observations": ["hemorrhagic diarrhea", "chocolate colored droppings", "anemia", "white comb", "standing still"]}
+        ],
+        "egg_production": [
+          {"date": "2025-12-03", "count_status": "medium", "defect_noticed": false},
+          {"date": "2025-12-04", "count_status": "low", "defect_noticed": false},
+          {"date": "2025-12-05", "count_status": "low", "defect_noticed": false}
+        ],
+        "cctv_activity": [
+          {"date": "2025-12-03", "time": "11:00", "activity_detected": "huddling"},
+          {"date": "2025-12-04", "time": "11:00", "activity_detected": "huddling"},
+          {"date": "2025-12-05", "time": "11:00", "activity_detected": "huddling"}
+        ],
+        "microphone_audio": [
+          {"date": "2025-12-03", "time": "11:00", "audio_pattern": "healthy"},
+          {"date": "2025-12-04", "time": "11:00", "audio_pattern": "healthy"},
+          {"date": "2025-12-05", "time": "11:00", "audio_pattern": "healthy"}
+        ]
+      },
+      "expected_diagnosis": "coccidiosis"
+    },
+    {
+      "test_id": "pig_asf_severe",
+      "description": "African Swine Fever - very high mortality, skin discoloration",
+      "input": {
+        "animal_type": "pig",
+        "farm_id": "FARM-005",
+        "shed_id": "PIG-PEN-1",
+        "data_period": {
+          "start_date": "2025-12-03",
+          "end_date": "2025-12-05",
+          "days": 3
+        },
+        "sensor_data": [
+          {"date": "2025-12-03", "time": "08:00", "temperature": 20, "humidity": 60, "water_level": 80},
+          {"date": "2025-12-03", "time": "18:00", "temperature": 21, "humidity": 62, "water_level": 75},
+          {"date": "2025-12-04", "time": "08:00", "temperature": 20, "humidity": 61, "water_level": 45},
+          {"date": "2025-12-04", "time": "18:00", "temperature": 21, "humidity": 63, "water_level": 40},
+          {"date": "2025-12-05", "time": "08:00", "temperature": 20, "humidity": 62, "water_level": 15},
+          {"date": "2025-12-05", "time": "18:00", "temperature": 21, "humidity": 64, "water_level": 10}
+        ],
+        "mortality": [
+          {"date": "2025-12-03", "count": 5, "disposal_method": "burial", "mortality_percent": 2.5},
+          {"date": "2025-12-04", "count": 12, "disposal_method": "burial", "mortality_percent": 6.0},
+          {"date": "2025-12-05", "count": 18, "disposal_method": "burial", "mortality_percent": 9.0}
+        ],
+        "disease_report": [],
+        "morbidity": [
+          {"date": "2025-12-03", "observations": ["purple skin", "red ears", "not eating", "weakness"]},
+          {"date": "2025-12-04", "observations": ["blue ears", "purple ears", "skin discoloration", "red belly", "bloody diarrhea", "sudden death"]},
+          {"date": "2025-12-05", "observations": ["purple abdomen", "ear cyanosis", "hemorrhagic diarrhea", "vomiting", "high fever", "found dead"]}
+        ],
+        "egg_production": [],
+        "cctv_activity": [
+          {"date": "2025-12-03", "time": "09:00", "activity_detected": "normal"},
+          {"date": "2025-12-04", "time": "09:00", "activity_detected": "huddling"},
+          {"date": "2025-12-05", "time": "09:00", "activity_detected": "huddling"}
+        ],
+        "microphone_audio": []
+      },
+      "expected_diagnosis": "african_swine_fever"
+    },
+    {
+      "test_id": "pig_csf_nervous",
+      "description": "Classical Swine Fever with tremors and nervous signs",
+      "input": {
+        "animal_type": "pig",
+        "farm_id": "FARM-006",
+        "shed_id": "PIG-PEN-2",
+        "data_period": {
+          "start_date": "2025-12-03",
+          "end_date": "2025-12-05",
+          "days": 3
+        },
+        "sensor_data": [
+          {"date": "2025-12-03", "time": "08:00", "temperature": 19, "humidity": 58, "water_level": 70},
+          {"date": "2025-12-03", "time": "18:00", "temperature": 20, "humidity": 60, "water_level": 68},
+          {"date": "2025-12-04", "time": "08:00", "temperature": 19, "humidity": 59, "water_level": 55},
+          {"date": "2025-12-04", "time": "18:00", "temperature": 20, "humidity": 61, "water_level": 52},
+          {"date": "2025-12-05", "time": "08:00", "temperature": 19, "humidity": 60, "water_level": 40},
+          {"date": "2025-12-05", "time": "18:00", "temperature": 20, "humidity": 62, "water_level": 38}
+        ],
+        "mortality": [
+          {"date": "2025-12-03", "count": 2, "disposal_method": "burial", "mortality_percent": 1.0},
+          {"date": "2025-12-04", "count": 4, "disposal_method": "burial", "mortality_percent": 2.0},
+          {"date": "2025-12-05", "count": 6, "disposal_method": "burial", "mortality_percent": 3.0}
+        ],
+        "disease_report": [],
+        "morbidity": [
+          {"date": "2025-12-03", "observations": ["fever", "high temperature", "tremors"]},
+          {"date": "2025-12-04", "observations": ["shaking", "purple ears", "wobbly", "diarrhea", "hot to touch"]},
+          {"date": "2025-12-05", "observations": ["convulsions", "blue ears", "uncoordinated", "constipation", "skin hemorrhage"]}
+        ],
+        "egg_production": [],
+        "cctv_activity": [
+          {"date": "2025-12-03", "time": "10:00", "activity_detected": "normal"},
+          {"date": "2025-12-04", "time": "10:00", "activity_detected": "huddling"},
+          {"date": "2025-12-05", "time": "10:00", "activity_detected": "huddling"}
+        ],
+        "microphone_audio": []
+      },
+      "expected_diagnosis": "classical_swine_fever"
+    },
+    {
+      "test_id": "pig_fmd_lameness",
+      "description": "Foot and Mouth Disease with blisters and lameness",
+      "input": {
+        "animal_type": "pig",
+        "farm_id": "FARM-007",
+        "shed_id": "PIG-PEN-3",
+        "data_period": {
+          "start_date": "2025-12-03",
+          "end_date": "2025-12-05",
+          "days": 3
+        },
+        "sensor_data": [
+          {"date": "2025-12-03", "time": "08:00", "temperature": 20, "humidity": 62, "water_level": 65},
+          {"date": "2025-12-03", "time": "18:00", "temperature": 21, "humidity": 64, "water_level": 63},
+          {"date": "2025-12-04", "time": "08:00", "temperature": 20, "humidity": 63, "water_level": 58},
+          {"date": "2025-12-04", "time": "18:00", "temperature": 21, "humidity": 65, "water_level": 56},
+          {"date": "2025-12-05", "time": "08:00", "temperature": 20, "humidity": 64, "water_level": 50},
+          {"date": "2025-12-05", "time": "18:00", "temperature": 21, "humidity": 66, "water_level": 48}
+        ],
+        "mortality": [
+          {"date": "2025-12-03", "count": 1, "disposal_method": "burial", "mortality_percent": 0.5},
+          {"date": "2025-12-04", "count": 1, "disposal_method": "burial", "mortality_percent": 0.5},
+          {"date": "2025-12-05", "count": 2, "disposal_method": "burial", "mortality_percent": 1.0}
+        ],
+        "disease_report": [],
+        "morbidity": [
+          {"date": "2025-12-03", "observations": ["lameness", "limping", "foot pain"]},
+          {"date": "2025-12-04", "observations": ["blisters on hooves", "drooling", "excessive saliva", "fever"]},
+          {"date": "2025-12-05", "observations": ["blisters on snout", "mouth blisters", "hoof lesions", "smacking lips", "unable to walk"]}
+        ],
+        "egg_production": [],
+        "cctv_activity": [
+          {"date": "2025-12-03", "time": "13:00", "activity_detected": "normal"},
+          {"date": "2025-12-04", "time": "13:00", "activity_detected": "normal"},
+          {"date": "2025-12-05", "time": "13:00", "activity_detected": "normal"}
+        ],
+        "microphone_audio": []
+      },
+      "expected_diagnosis": "foot_and_mouth_disease"
+    },
+    {
+      "test_id": "pig_prrs_blue_ear",
+      "description": "PRRS (Blue Ear Disease) with reproductive issues",
+      "input": {
+        "animal_type": "pig",
+        "farm_id": "FARM-008",
+        "shed_id": "PIG-PEN-4",
+        "data_period": {
+          "start_date": "2025-12-03",
+          "end_date": "2025-12-05",
+          "days": 3
+        },
+        "sensor_data": [
+          {"date": "2025-12-03", "time": "08:00", "temperature": 19, "humidity": 61, "water_level": 68},
+          {"date": "2025-12-03", "time": "18:00", "temperature": 20, "humidity": 63, "water_level": 66},
+          {"date": "2025-12-04", "time": "08:00", "temperature": 19, "humidity": 62, "water_level": 62},
+          {"date": "2025-12-04", "time": "18:00", "temperature": 20, "humidity": 64, "water_level": 60},
+          {"date": "2025-12-05", "time": "08:00", "temperature": 19, "humidity": 63, "water_level": 58},
+          {"date": "2025-12-05", "time": "18:00", "temperature": 20, "humidity": 65, "water_level": 56}
+        ],
+        "mortality": [
+          {"date": "2025-12-03", "count": 3, "disposal_method": "burial", "mortality_percent": 1.5},
+          {"date": "2025-12-04", "count": 4, "disposal_method": "burial", "mortality_percent": 2.0},
+          {"date": "2025-12-05", "count": 5, "disposal_method": "burial", "mortality_percent": 2.5}
+        ],
+        "disease_report": [],
+        "morbidity": [
+          {"date": "2025-12-03", "observations": ["blue ears", "weak piglets", "abortion"]},
+          {"date": "2025-12-04", "observations": ["purple ears", "stillborn", "rapid breathing", "coughing"]},
+          {"date": "2025-12-05", "observations": ["ear discoloration", "dead piglets at birth", "thumping", "labored breathing", "fever"]}
+        ],
+        "egg_production": [],
+        "cctv_activity": [
+          {"date": "2025-12-03", "time": "11:00", "activity_detected": "normal"},
+          {"date": "2025-12-04", "time": "11:00", "activity_detected": "huddling"},
+          {"date": "2025-12-05", "time": "11:00", "activity_detected": "huddling"}
+        ],
+        "microphone_audio": []
+      },
+      "expected_diagnosis": "prrs"
+    },
+    {
+      "test_id": "poultry_healthy_baseline",
+      "description": "Healthy poultry farm - normal parameters",
+      "input": {
+        "animal_type": "poultry",
+        "farm_id": "FARM-009",
+        "shed_id": "SHED-H1",
+        "data_period": {
+          "start_date": "2025-12-03",
+          "end_date": "2025-12-05",
+          "days": 3
+        },
+        "sensor_data": [
+          {"date": "2025-12-03", "time": "08:00", "temperature": 22, "humidity": 60, "water_level": 50},
+          {"date": "2025-12-03", "time": "18:00", "temperature": 23, "humidity": 62, "water_level": 49},
+          {"date": "2025-12-04", "time": "08:00", "temperature": 22, "humidity": 61, "water_level": 49},
+          {"date": "2025-12-04", "time": "18:00", "temperature": 23, "humidity": 63, "water_level": 48},
+          {"date": "2025-12-05", "time": "08:00", "temperature": 22, "humidity": 62, "water_level": 48},
+          {"date": "2025-12-05", "time": "18:00", "temperature": 23, "humidity": 64, "water_level": 47}
+        ],
+        "mortality": [
+          {"date": "2025-12-03", "count": 0, "disposal_method": "", "mortality_percent": 0.0},
+          {"date": "2025-12-04", "count": 0, "disposal_method": "", "mortality_percent": 0.0},
+          {"date": "2025-12-05", "count": 0, "disposal_method": "", "mortality_percent": 0.0}
+        ],
+        "disease_report": [],
+        "morbidity": [
+          {"date": "2025-12-03", "observations": []},
+          {"date": "2025-12-04", "observations": []},
+          {"date": "2025-12-05", "observations": []}
+        ],
+        "egg_production": [
+          {"date": "2025-12-03", "count_status": "high", "defect_noticed": false},
+          {"date": "2025-12-04", "count_status": "high", "defect_noticed": false},
+          {"date": "2025-12-05", "count_status": "high", "defect_noticed": false}
+        ],
+        "cctv_activity": [
+          {"date": "2025-12-03", "time": "10:00", "activity_detected": "normal"},
+          {"date": "2025-12-04", "time": "10:00", "activity_detected": "normal"},
+          {"date": "2025-12-05", "time": "10:00", "activity_detected": "normal"}
+        ],
+        "microphone_audio": [
+          {"date": "2025-12-03", "time": "10:00", "audio_pattern": "healthy"},
+          {"date": "2025-12-04", "time": "10:00", "audio_pattern": "healthy"},
+          {"date": "2025-12-05", "time": "10:00", "audio_pattern": "healthy"}
+        ]
+      },
+      "expected_diagnosis": "healthy"
+    },
+    {
+      "test_id": "pig_healthy_baseline",
+      "description": "Healthy pig farm - normal parameters",
+      "input": {
+        "animal_type": "pig",
+        "farm_id": "FARM-010",
+        "shed_id": "PIG-PEN-H1",
+        "data_period": {
+          "start_date": "2025-12-03",
+          "end_date": "2025-12-05",
+          "days": 3
+        },
+        "sensor_data": [
+          {"date": "2025-12-03", "time": "08:00", "temperature": 20, "humidity": 58, "water_level": 70},
+          {"date": "2025-12-03", "time": "18:00", "temperature": 21, "humidity": 60, "water_level": 69},
+          {"date": "2025-12-04", "time": "08:00", "temperature": 20, "humidity": 59, "water_level": 68},
+          {"date": "2025-12-04", "time": "18:00", "temperature": 21, "humidity": 61, "water_level": 67},
+          {"date": "2025-12-05", "time": "08:00", "temperature": 20, "humidity": 60, "water_level": 66},
+          {"date": "2025-12-05", "time": "18:00", "temperature": 21, "humidity": 62, "water_level": 65}
+        ],
+        "mortality": [
+          {"date": "2025-12-03", "count": 0, "disposal_method": "", "mortality_percent": 0.0},
+          {"date": "2025-12-04", "count": 0, "disposal_method": "", "mortality_percent": 0.0},
+          {"date": "2025-12-05", "count": 0, "disposal_method": "", "mortality_percent": 0.0}
+        ],
+        "disease_report": [],
+        "morbidity": [
+          {"date": "2025-12-03", "observations": []},
+          {"date": "2025-12-04", "observations": []},
+          {"date": "2025-12-05", "observations": []}
+        ],
+        "egg_production": [],
+        "cctv_activity": [
+          {"date": "2025-12-03", "time": "09:00", "activity_detected": "normal"},
+          {"date": "2025-12-04", "time": "09:00", "activity_detected": "normal"},
+          {"date": "2025-12-05", "time": "09:00", "activity_detected": "normal"}
+        ],
+        "microphone_audio": []
+      },
+      "expected_diagnosis": "healthy"
+    },
+    {
+      "test_id": "poultry_vet_confirmed_avian_influenza",
+      "description": "Veterinarian confirmed Avian Influenza case",
+      "input": {
+        "animal_type": "poultry",
+        "farm_id": "FARM-011",
+        "shed_id": "SHED-V1",
+        "data_period": {
+          "start_date": "2025-12-03",
+          "end_date": "2025-12-05",
+          "days": 3
+        },
+        "sensor_data": [
+          {"date": "2025-12-03", "time": "08:00", "temperature": 22, "humidity": 65, "water_level": 45},
+          {"date": "2025-12-03", "time": "18:00", "temperature": 24, "humidity": 68, "water_level": 42}
+        ],
+        "mortality": [
+          {"date": "2025-12-03", "count": 10, "disposal_method": "burial", "mortality_percent": 2.5}
+        ],
+        "disease_report": [
+          {
+            "location": "poultry_shed_1",
+            "disease_name": "Avian Influenza H5N1",
+            "date": "2025-12-04",
+            "time": "14:30"
+          }
+        ],
+        "morbidity": [
+          {"date": "2025-12-03", "observations": ["blue comb", "respiratory distress", "high mortality"]}
+        ],
+        "egg_production": [
+          {"date": "2025-12-03", "count_status": "low", "defect_noticed": true}
+        ],
+        "cctv_activity": [
+          {"date": "2025-12-03", "time": "10:00", "activity_detected": "huddling"}
+        ],
+        "microphone_audio": [
+          {"date": "2025-12-03", "time": "10:00", "audio_pattern": "noisy_coughing"}
+        ]
+      },
+      "expected_diagnosis": "avian_influenza"
+    },
+    {
+      "test_id": "poultry_mixed_data_missing_fields",
+      "description": "Poultry with missing sensor readings and partial logs",
+      "input": {
+        "animal_type": "poultry",
+        "farm_id": "FARM-012",
+        "shed_id": "SHED-M1",
+        "data_period": {
+          "start_date": "2025-12-03",
+          "end_date": "2025-12-05",
+          "days": 3
+        },
+        "sensor_data": [
+          {"date": "2025-12-03", "time": "08:00", "temperature": 22, "humidity": 65, "water_level": 50},
+          {"date": "2025-12-05", "time": "18:00", "temperature": 23, "humidity": 68, "water_level": 25}
+        ],
+        "mortality": [
+          {"date": "2025-12-04", "count": 5, "disposal_method": "burial", "mortality_percent": 1.2}
+        ],
+        "disease_report": [],
+        "morbidity": [
+          {"date": "2025-12-04", "observations": ["twisted neck", "circling", "green poop"]}
+        ],
+        "egg_production": [],
+        "cctv_activity": [],
+        "microphone_audio": [
+          {"date": "2025-12-04", "time": "14:00", "audio_pattern": "noisy_coughing"}
+        ]
+      },
+      "expected_diagnosis": "newcastle_disease"
+    },
+    {
+      "test_id": "pig_asf_with_hindi_observations",
+      "description": "ASF case with Hindi/colloquial morbidity observations",
+      "input": {
+        "animal_type": "pig",
+        "farm_id": "FARM-013",
+        "shed_id": "PIG-PEN-5",
+        "data_period": {
+          "start_date": "2025-12-03",
+          "end_date": "2025-12-05",
+          "days": 3
+        },
+        "sensor_data": [
+          {"date": "2025-12-03", "time": "08:00", "temperature": 20, "humidity": 60, "water_level": 80},
+          {"date": "2025-12-03", "time": "18:00", "temperature": 21, "humidity": 62, "water_level": 75},
+          {"date": "2025-12-04", "time": "08:00", "temperature": 20, "humidity": 61, "water_level": 30},
+          {"date": "2025-12-05", "time": "18:00", "temperature": 21, "humidity": 64, "water_level": 10}
+        ],
+        "mortality": [
+          {"date": "2025-12-03", "count": 5, "disposal_method": "burial", "mortality_percent": 2.5},
+          {"date": "2025-12-04", "count": 15, "disposal_method": "burial", "mortality_percent": 7.5},
+          {"date": "2025-12-05", "count": 20, "disposal_method": "burial", "mortality_percent": 10.0}
+        ],
+        "disease_report": [],
+        "morbidity": [
+          {"date": "2025-12-03", "observations": ["बैंगनी कान", "laal pet", "nahin kha raha"]},
+          {"date": "2025-12-04", "observations": ["purple skin dikha", "khooni dast", "ulti ho rahi hai", "bahut kamzor"]},
+          {"date": "2025-12-05", "observations": ["achanak mrityu", "laal twacha", "खूनी दस्त", "found dead"]}
+        ],
+        "egg_production": [],
+        "cctv_activity": [
+          {"date": "2025-12-03", "time": "09:00", "activity_detected": "normal"},
+          {"date": "2025-12-04", "time": "09:00", "activity_detected": "huddling"},
+          {"date": "2025-12-05", "time": "09:00", "activity_detected": "huddling"}
+        ],
+        "microphone_audio": []
+      },
+      "expected_diagnosis": "african_swine_fever"
+    }
+  ]
+}
