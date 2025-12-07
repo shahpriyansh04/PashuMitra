@@ -14,7 +14,7 @@ import {
   Image // Added Image import
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Speech from 'expo-speech';
 import { 
@@ -121,6 +121,7 @@ export default function ARScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
   const scrollY = useSharedValue(0);
+  const router = useRouter();
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
@@ -612,23 +613,23 @@ export default function ARScreen() {
 
             <View style={styles.sideStats}>
               <BouncyCard delay={300} style={{ flex: 1 }}>
-                <View style={[styles.alertCard, !isHealthy && { backgroundColor: '#FEF2F2' }]}>
-                   <View style={[styles.miniIcon, { backgroundColor: isHealthy ? COLORS.successLight : '#FEE2E2' }]}>
-                    {isHealthy ? (
-                      <ShieldCheck size={24} color={COLORS.success} />
-                    ) : (
-                      <AlertTriangle size={24} color={COLORS.danger} />
-                    )}
+                <TouchableOpacity 
+                  activeOpacity={0.9}
+                  onPress={() => router.push('/disease-report')}
+                  style={[styles.reportDiseaseCard]}
+                >
+                  <View style={[styles.miniIcon, { backgroundColor: '#FEE2E2' }]}>
+                    <AlertTriangle size={24} color={COLORS.danger} />
                   </View>
                   <View style={styles.alertContent}>
-                    <Text style={[styles.alertValue, !isHealthy && { color: COLORS.danger }]}>
-                      {farmData.alertCount}
+                    <Text style={[styles.reportDiseaseTitle]}>
+                      Report Disease
                     </Text>
-                    <Text style={styles.alertLabel}>
-                      {farmData.alertText}
+                    <Text style={styles.reportDiseaseSubtitle}>
+                      Alert System
                     </Text>
                   </View>
-                </View>
+                </TouchableOpacity>
               </BouncyCard>
             </View>
             
@@ -866,6 +867,27 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: COLORS.textSub,
+  },
+  reportDiseaseCard: {
+    flex: 1,
+    padding: 20,
+    justifyContent: 'space-between',
+    borderRadius: 24,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FEE2E2',
+  },
+  reportDiseaseTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.danger,
+    marginBottom: 4,
+  },
+  reportDiseaseSubtitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#DC2626',
+    opacity: 0.8,
   },
   sectionHeader: {
     flexDirection: 'row',
