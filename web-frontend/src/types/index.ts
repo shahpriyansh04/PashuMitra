@@ -122,6 +122,7 @@ export interface MortalityFormData {
   date: string;
   count: number;
   disposal_method: string;
+  mortality_rate: number
 }
 
 export interface MorbidityFormData {
@@ -256,4 +257,46 @@ export interface QuizResult {
   total: number;
   areasForImprovement: string[];
   completedAt: string;
+}
+
+export interface BiosecurityFlashCard {
+  id: string;
+  question: string;
+  answer: string;
+  type: 'question' | 'image-question';
+}
+
+export interface AudioCapsule {
+  id: string;
+  title: string;
+  titleHindi: string;
+  content: string;
+  contentHindi: string;
+  duration: number;
+  audioUrl: string;
+}
+
+export interface Article {
+  id: string;
+  title: string;
+  category: string;
+  summary: string;
+  content: string;
+  readTime: number;
+  source: string;
+  articleUrl: string;
+  tags: string[];
+  date: string;
+}
+
+export interface VideoPlaylist {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  language: string;
+  thumbnailEmoji: string;
+  videoCount: number;
+  playlistUrl: string;
+  duration: string;
 }

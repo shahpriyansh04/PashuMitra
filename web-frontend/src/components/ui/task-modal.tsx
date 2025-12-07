@@ -108,6 +108,7 @@ function MortalityForm({ onSubmit, onClose }: { onSubmit: (data: MortalityFormDa
     date: new Date().toISOString().split('T')[0],
     count: 0,
     disposal_method: '',
+    mortality_rate: 0,
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -129,16 +130,32 @@ function MortalityForm({ onSubmit, onClose }: { onSubmit: (data: MortalityFormDa
         />
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-slate-700 mb-2">Mortality Count</label>
-        <input
-          type="number"
-          min="0"
-          value={formData.count}
-          onChange={(e) => setFormData({ ...formData, count: parseInt(e.target.value) || 0 })}
-          required
-          className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-        />
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-2">Mortality Count</label>
+          <input
+            type="number"
+            min="0"
+            value={formData.count}
+            onChange={(e) => setFormData({ ...formData, count: parseInt(e.target.value) || 0 })}
+            required
+            className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 mb-2">Mortality Rate (%)</label>
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="0.1"
+            value={formData.mortality_rate}
+            onChange={(e) => setFormData({ ...formData, mortality_rate: parseFloat(e.target.value) || 0 })}
+            required
+            className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+          />
+        </div>
       </div>
 
       <div>
