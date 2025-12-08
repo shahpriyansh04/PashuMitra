@@ -114,6 +114,10 @@ router.post('/compliance-analysis/regenerate', AuthHelper.verifyToken, new TryCa
 // farmer_id extracted from JWT token, no body needed
 router.get('/compliance-analysis/trend', AuthHelper.verifyToken, new TryCatch(complianceAnalysisController.getComplianceTrend).tryCatchGlobe());
 
+// Get latest saved analysis (protected) - returns most recent saved analysis
+// farmer_id extracted from JWT token, no body needed
+router.get('/saved-analysis', AuthHelper.verifyToken, new TryCatch(complianceAnalysisController.getSavedAnalysis).tryCatchGlobe());
+
 // ===== WEATHER ROUTES =====
 
 // Get weather based on farmer's pincode from profile (protected)

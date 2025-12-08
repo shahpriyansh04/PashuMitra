@@ -1,5 +1,6 @@
 const ActivityLog = require('../models/ActivityLog');
 const ComplianceAnalysis = require('../models/ComplianceAnalysis');
+const SavedAnalysis = require('../models/SavedAnalysis');
 const Farmer = require('../models/Farmer');
 const JsonResponse = require('../helper/JsonResponse');
 const { generateComplianceRecommendations } = require('../helper/geminiHelper');
@@ -220,6 +221,29 @@ async function getComplianceAnalysis(req, res) {
 
     console.log('[COMPLIANCE] Analysis generated successfully');
 
+    // AUTO-SAVE to SavedAnalysis collection
+    try {
+      const savedAnalysisData = new SavedAnalysis({
+        farmer_id,
+        overall_score: complianceScore,
+        grade,
+        achievements: achievementsForDB,
+        areas_requiring_attention: areasRequiringAttention,
+        key_achievements: keyAchievements,
+        risk_incidents: riskIncidentsForResponse,
+        recommendations: aiRecommendations,
+        compliance_analysis_data: complianceData,
+        created_at: Date.now(),
+        updated_at: Date.now()
+      });
+
+      await savedAnalysisData.save();
+      console.log('[COMPLIANCE] Analysis auto-saved to SavedAnalysis collection');
+    } catch (saveError) {
+      console.error('[COMPLIANCE] Error saving to SavedAnalysis:', saveError.message);
+      // Don't fail the request if save fails, just log it
+    }
+
     return res.status(200).json(new JsonResponse(true, 'Compliance analysis generated successfully', complianceData));
   } catch (error) {
     console.error('[COMPLIANCE] Error in getComplianceAnalysis:', error.message);
@@ -322,8 +346,41 @@ async function getComplianceTrend(req, res) {
   }
 }
 
+/**
+ * Get latest saved analysis for farmer
+ * farmer_id extracted from JWT token (req.apiUser._id)
+ */
+async function getSavedAnalysis(req, res) {
+  try {
+    if (!req.apiUser || !req.apiUser._id) {
+      return res.status(401).json(new JsonResponse(false, 'Unauthorized - invalid token', {}));
+    }
+
+    const farmer_id = req.apiUser._id;
+
+    console.log('[COMPLIANCE] Fetching latest saved analysis for farmer:', farmer_id);
+
+    // Get the latest saved analysis (sorted by created_at descending, limit 1)
+    const latestSavedAnalysis = await SavedAnalysis.findOne({ farmer_id })
+      .sort({ created_at: -1 })
+      .exec();
+
+    if (!latestSavedAnalysis) {
+      return res.status(404).json(new JsonResponse(false, 'No saved analysis found', {}));
+    }
+
+    console.log('[COMPLIANCE] Latest saved analysis found, created at:', new Date(latestSavedAnalysis.created_at));
+
+    return res.status(200).json(new JsonResponse(true, 'Latest saved analysis retrieved successfully', latestSavedAnalysis));
+  } catch (error) {
+    console.error('[COMPLIANCE] Error in getSavedAnalysis:', error.message);
+    return res.status(500).json(new JsonResponse(false, 'Error retrieving saved analysis', error.message));
+  }
+}
+
 module.exports = {
   getComplianceAnalysis,
   regenerateComplianceAnalysis,
-  getComplianceTrend
+  getComplianceTrend,
+  getSavedAnalysis
 };
