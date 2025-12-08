@@ -290,7 +290,11 @@ const Dashboard = () => {
   const fetchMovementData = async () => {
     try {
       setIsLoadingMovement(true);
-      const response = await fetch('http://localhost:8001/movement');
+      const response = await fetch('https://face5a956f11.ngrok-free.app/movement', {
+        headers: {
+          'ngrok-skip-browser-warning': 'true',
+        }
+      });
       const data = await response.json();
       if (data.status === 'success') {
         setMovementData(data);
@@ -306,18 +310,18 @@ const Dashboard = () => {
   // Get stationary animals at current timestamp
   const getStationaryAnimals = () => {
     if (!movementData || !movementData.movement_tracking) return [];
-    
+
     const stationaryAnimals: any[] = [];
-    
+
     Object.entries(movementData.movement_tracking).forEach(([trackId, movements]: [string, any]) => {
       // Find the closest frame to current video time (assuming 8 FPS)
       const currentFrame = Math.floor(currentVideoTime * 8);
-      
+
       // Find movement data for current frame or closest frame
       const closestMovement = movements.reduce((prev: any, curr: any) => {
         return Math.abs(curr.frame - currentFrame) < Math.abs(prev.frame - currentFrame) ? curr : prev;
       });
-      
+
       if (closestMovement && !closestMovement.is_moving) {
         stationaryAnimals.push({
           id: trackId,
@@ -326,7 +330,7 @@ const Dashboard = () => {
         });
       }
     });
-    
+
     return stationaryAnimals;
   };
 
@@ -582,7 +586,7 @@ const Dashboard = () => {
 
               <div className="relative rounded-xl overflow-hidden mb-4 group">
                 <video
-                ref={cctvVideoRef}
+                  ref={cctvVideoRef}
                   className="w-full h-64 object-cover rounded-xl"
                   autoPlay
                   muted
@@ -674,7 +678,7 @@ const Dashboard = () => {
                       Refresh
                     </button>
                   </div>
-                  
+
                   {getStationaryAnimals().length > 0 ? (
                     <div className="p-4 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200">
                       <div className="flex items-start gap-3">

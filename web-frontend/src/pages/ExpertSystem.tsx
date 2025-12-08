@@ -125,9 +125,12 @@ const ExpertSystem = () => {
       setIsLoading(true);
       toast.loading('Analyzing farm data...', { id: 'expert-analysis' });
 
+      // Use custom timeout of 30 seconds for expert-system endpoint
       const response = await api.post('/activity/expert-system', {
         start_date: startDate,
         end_date: endDate,
+      }, {
+        timeout: 45000, // 30 seconds timeout
       });
 
       console.log('Expert System Response:', response.data);
@@ -155,7 +158,13 @@ const ExpertSystem = () => {
       toast.success('Analysis complete!', { id: 'expert-analysis' });
     } catch (error: any) {
       console.error('Error fetching expert analysis:', error);
-      toast.error(error.response?.data?.message || 'Failed to fetch analysis', { id: 'expert-analysis' });
+
+      // Check if it's a timeout error
+      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        toast.error('Request timed out after 30 seconds. Please try again.', { id: 'expert-analysis', duration: 5000 });
+      } else {
+        toast.error(error.response?.data?.message || 'Failed to fetch analysis', { id: 'expert-analysis' });
+      }
       setData(null);
     } finally {
       setIsLoading(false);
