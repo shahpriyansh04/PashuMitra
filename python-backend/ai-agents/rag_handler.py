@@ -24,13 +24,14 @@ class Reference(BaseModel):
     filename: str = Field(description="The name of the source file")
     page_number: int = Field(description="The page number in the source")
     line_number: int = Field(description="The line number in the source")
+    keyword : str = Field(description="The keyword that we can use to highlight relevant passages of pdf in UI")
+
 
 
 class ResponseWithReferences(BaseModel):
-    """Response with citations"""
+    """Response with citations """
     response: str = Field(description="The answer to the user's question")
     references: List[Reference] = Field(description="List of source references used")
-
 
 class RAGHandler:
     """Handle RAG queries using your existing RAG implementation"""
@@ -158,14 +159,15 @@ class RAGHandler:
         
         return all_documents
     
-    def handle(self, query: str, metadata_filter: Dict = None, language:str="English",**kwargs) -> str:
+    def handle(self, query: str, metadata_filter: Dict = None,**kwargs) -> str:
         """Main handler for RAG queries"""
         if not self.vector_store:
             return ("❌ RAG system not initialized. No document database available.\n"
                    "Please provide PDF files to initialize the system.")
         
         try:
-            # Add query to conversation history
+            language = kwargs.get('language', 'english')
+            
             self.conversation_history.append({
                 "role": "user",
                 "content": query
@@ -175,7 +177,7 @@ class RAGHandler:
             relevant_docs = self._fetch_relevant_docs(query, metadata_filter)
             
             # Generate response
-            ai_response = self._generate_response(query, relevant_docs,language)
+            ai_response = self._generate_response(query, relevant_docs, language)
             
             # Convert to dict and add to history
             response_dict = {
@@ -240,10 +242,12 @@ Context:
 Conversation History:
 {history}
 
-The language in which you need to response {language}
+The language in which you need to respond {language}
+You need to always answer in this language
 
 Provide your response with the answer and list of references."""
-        
+        print("RESPONSE")
+        print(language)
         # Format history
         history_text = ""
         for msg in self.conversation_history[-10:]:
@@ -263,7 +267,7 @@ Provide your response with the answer and list of references."""
         formatted_prompt = system_prompt.format(
             context=context,
             history=history_text,
-            language = language
+            language = language,
         )
         
         messages = [
@@ -275,14 +279,14 @@ Provide your response with the answer and list of references."""
     
     def _format_response(self, response_dict: Dict) -> str:
         """Format response with references"""
-        response = f"📚 {response_dict['response']}\n"
+        # response = f"📚 {response_dict['response']}\n"
         
-        if response_dict['references']:
-            response += f"\n📖 References:\n"
-            for i, ref in enumerate(response_dict['references'], 1):
-                response += f"  [{i}] {ref['filename']} - Page {ref['page_number']}, Line {ref['line_number']}\n"
-        
-        return response
+        # if response_dict['references']:
+        #     response += f"\n📖 References:\n"
+        #     for i, ref in enumerate(response_dict['references'], 1):
+        #         response += f"  [{i}] {ref['filename']} - Page {ref['page_number']}, Line {ref['line_number']}\n"
+        response_dict['type']= 'RAG'
+        return response_dict
 
 
 if __name__ == "__main__":
