@@ -1650,20 +1650,21 @@ exports.getTodayActivityLogs = async (req, res) => {
     // Get start of today and end of today
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const startOfDay = today.getTime();
-    const endOfDay = startOfDay + 24 * 60 * 60 * 1000; // 24 hours later
+    const startOfDay = new Date(today);
+    const endOfDay = new Date(today);
+    endOfDay.setHours(23, 59, 59, 999);
 
     console.log("[TODAY_LOGS] Fetching logs for farmer:", farmer_id);
-    console.log("[TODAY_LOGS] Date range:", new Date(startOfDay), "to", new Date(endOfDay));
+    console.log("[TODAY_LOGS] Date range:", startOfDay.toISOString(), "to", endOfDay.toISOString());
 
-    // Query ActivityLog for today's entries
+    // Query ActivityLog for today's entries using entryDate field
     const todayLogs = await ActivityLog.find({
       farmer_id: farmer_id,
-      created_at: {
+      entryDate: {
         $gte: startOfDay,
-        $lt: endOfDay
+        $lte: endOfDay
       }
-    }).sort({ created_at: -1 });
+    }).sort({ entryDate: -1 });
 
     console.log("[TODAY_LOGS] Found", todayLogs.length, "logs for today");
 
@@ -1671,7 +1672,7 @@ exports.getTodayActivityLogs = async (req, res) => {
       success: true,
       data: todayLogs,
       count: todayLogs.length,
-      date: new Date(startOfDay).toDateString()
+      date: startOfDay.toDateString()
     });
   } catch (error) {
     console.log("[TODAY_LOGS] Error:", error.message);
