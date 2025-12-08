@@ -9,41 +9,202 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
-import { Send, Mic, Volume2 } from 'lucide-react-native';
+import { Send, Mic, Volume2, AlertTriangle, Cloud, Droplets, Wind, Eye } from 'lucide-react-native';
 import { ChatMessage } from '@/types';
 import { Language, useLanguage } from '@/context/LanguageContext';
 
-const systemMessages = [
-  "Hello! I'm your AI farm assistant. I can help you with weather alerts, animal health monitoring, biosecurity compliance, and farm management. How can I assist you today?",
-  "Based on current weather data, I recommend activating cooling systems as temperature is rising above 28°C.",
-  "Bird PT002 shows reduced activity. I suggest checking the feed distribution in that area.",
-  "Your farm compliance score is 87%. Would you like me to explain which areas need improvement?",
-  "According to the vaccination schedule, Batch B-104 is due for ND vaccine in 3 days.",
-];
+const API_BASE_URL = 'https://b01f14b7bcad.ngrok-free.app';
+
+interface WeatherData {
+  type: 'weather';
+  main: {
+    temp: number;
+    feels_like: number;
+    humidity: number;
+    pressure: number;
+  };
+  weather: Array<{ description: string; main: string }>;
+  wind: { speed: number };
+  visibility: number;
+  name: string;
+}
+
+interface WeatherWeeklyData {
+  type: 'weather_weekly';
+  [date: string]: Array<{
+    time: string;
+    temp: number;
+    description: string;
+    humidity: number;
+  }>;
+}
+
+interface RAGResponse {
+  type: 'RAG';
+  response: string;
+  references: Array<{
+    filename: string;
+    page_number: number;
+    line_number: number;
+    keyword: string;
+  }>;
+}
+
+interface AlertsResponse {
+  type: 'alerts';
+  count: number;
+  message: string;
+  alerts: Array<{
+    problem_reported: string;
+    reported_date: string;
+    severity: 'low' | 'medium' | 'high' | 'critical';
+    distance_km: number;
+    days_ago: number;
+    pincode: string;
+  }>;
+}
+
+type APIResponse = WeatherData | WeatherWeeklyData | RAGResponse | AlertsResponse;
+
+const WeatherCard: React.FC<{ data: WeatherData }> = ({ data }) => (
+  <View style={styles.weatherCard}>
+    <View style={styles.weatherHeader}>
+      <Cloud size={32} color="#3b82f6" />
+      <Text style={styles.weatherLocation}>{data.name}</Text>
+    </View>
+    <View style={styles.weatherMain}>
+      <Text style={styles.weatherTemp}>{Math.round(data.main.temp)}°C</Text>
+      <Text style={styles.weatherDescription}>{data.weather[0]?.description}</Text>
+    </View>
+    <View style={styles.weatherDetails}>
+      <View style={styles.weatherDetail}>
+        <Droplets size={16} color="#6b7280" />
+        <Text style={styles.weatherDetailText}>{data.main.humidity}%</Text>
+      </View>
+      <View style={styles.weatherDetail}>
+        <Wind size={16} color="#6b7280" />
+        <Text style={styles.weatherDetailText}>{data.wind.speed} m/s</Text>
+      </View>
+      <View style={styles.weatherDetail}>
+        <Eye size={16} color="#6b7280" />
+        <Text style={styles.weatherDetailText}>{data.visibility}m</Text>
+      </View>
+    </View>
+  </View>
+);
+
+const WeatherWeeklyCard: React.FC<{ data: WeatherWeeklyData }> = ({ data }) => {
+  const dates = Object.keys(data).filter(key => key !== 'type');
+  
+  return (
+    <ScrollView style={styles.weatherWeeklyCard} nestedScrollEnabled>
+      <Text style={styles.weatherWeeklyTitle}>Weekly Forecast</Text>
+      {dates.map(date => (
+        <View key={date} style={styles.weatherDaySection}>
+          <Text style={styles.weatherDate}>{new Date(date).toLocaleDateString('en-US', { 
+            weekday: 'short', 
+            month: 'short', 
+            day: 'numeric' 
+          })}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.weatherTimeSlots}>
+            {data[date].map((slot, idx) => (
+              <View key={idx} style={styles.weatherTimeSlot}>
+                <Text style={styles.weatherTime}>{slot.time}</Text>
+                <Text style={styles.weatherSlotTemp}>{Math.round(slot.temp)}°C</Text>
+                <Text style={styles.weatherSlotDesc}>{slot.description}</Text>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      ))}
+    </ScrollView>
+  );
+};
+
+const AlertsCard: React.FC<{ data: AlertsResponse }> = ({ data }) => {
+  const getSeverityColor = (severity: string) => {
+    switch (severity) {
+      case 'critical': return '#dc2626';
+      case 'high': return '#ea580c';
+      case 'medium': return '#f59e0b';
+      case 'low': return '#10b981';
+      default: return '#6b7280';
+    }
+  };
+
+  return (
+    <View style={styles.alertsCard}>
+      <View style={styles.alertsHeader}>
+        <AlertTriangle size={24} color="#f59e0b" />
+        <Text style={styles.alertsTitle}>{data.message}</Text>
+      </View>
+      <Text style={styles.alertsCount}>{data.count} alerts found</Text>
+      <ScrollView style={styles.alertsList} nestedScrollEnabled>
+        {data.alerts.slice(0, 10).map((alert, idx) => (
+          <View key={idx} style={styles.alertItem}>
+            <View style={styles.alertItemHeader}>
+              <View style={[styles.severityBadge, { backgroundColor: getSeverityColor(alert.severity) }]}>
+                <Text style={styles.severityText}>{alert.severity.toUpperCase()}</Text>
+              </View>
+              <Text style={styles.alertDistance}>{alert.distance_km}km away</Text>
+            </View>
+            <Text style={styles.alertProblem}>{alert.problem_reported}</Text>
+            <View style={styles.alertMeta}>
+              <Text style={styles.alertMetaText}>Pincode: {alert.pincode}</Text>
+              <Text style={styles.alertMetaText}>{alert.days_ago === 0 ? 'Today' : `${alert.days_ago} days ago`}</Text>
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+      {data.count > 10 && (
+        <Text style={styles.alertsMore}>+ {data.count - 10} more alerts</Text>
+      )}
+    </View>
+  );
+};
+
+const RAGResponseCard: React.FC<{ data: RAGResponse }> = ({ data }) => (
+  <View style={styles.ragCard}>
+    <Text style={styles.ragText}>{data.response}</Text>
+    {data.references.length > 0 && (
+      <View style={styles.ragReferences}>
+        <Text style={styles.ragRefTitle}>References:</Text>
+        {data.references.map((ref, idx) => (
+          <Text key={idx} style={styles.ragRefText}>
+            • {ref.filename} (Page {ref.page_number})
+          </Text>
+        ))}
+      </View>
+    )}
+  </View>
+);
 
 export default function AssistantScreen() {
-  const [messages, setMessages] = useState<ChatMessage[]>([
+  const [messages, setMessages] = useState<Array<ChatMessage & { data?: APIResponse }>>([
     {
       id: '1',
       role: 'assistant',
-      content: systemMessages[0],
+      content: "Hello! I'm your AI farm assistant. I can help you with weather alerts, animal health monitoring, biosecurity compliance, and farm management. How can I assist you today?",
       timestamp: new Date().toISOString(),
     },
   ]);
   const [inputText, setInputText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const { currentLanguage, setLanguage } = useLanguage();
   const scrollViewRef = useRef<ScrollView>(null);
 
   const languages = ['English', 'Hindi', 'Malayalam', 'Tamil', 'Telugu'];
+  const FARMER_ID = '6931e9d27dfdee2a44375e15'; // Replace with actual farmer ID from context/auth
 
   useEffect(() => {
     scrollViewRef.current?.scrollToEnd({ animated: true });
   }, [messages]);
 
-  const handleSend = () => {
-    if (!inputText.trim()) return;
+  const handleSend = async () => {
+    if (!inputText.trim() || isLoading) return;
 
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
@@ -52,19 +213,65 @@ export default function AssistantScreen() {
       timestamp: new Date().toISOString(),
     };
 
-    setMessages([...messages, userMessage]);
+    setMessages(prev => [...prev, userMessage]);
+    const query = inputText;
     setInputText('');
+    setIsLoading(true);
 
-    setTimeout(() => {
-      const responseIndex = Math.floor(Math.random() * systemMessages.length);
-      const assistantMessage: ChatMessage = {
+    try {
+      const response = await fetch(`${API_BASE_URL}/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          farmer_id: FARMER_ID,
+          language: currentLanguage,
+          query: query,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to get response from server');
+      }
+
+      const data: APIResponse = await response.json();
+      
+      let content = '';
+      if (data.type === 'RAG') {
+        // Don't set content - it will be shown in RAGResponseCard only
+        content = '';
+      } else if (data.type === 'weather') {
+        content = `Current weather in ${data.name}`;
+      } else if (data.type === 'weather_weekly') {
+        content = 'Here\'s your weekly weather forecast';
+      } else if (data.type === 'alerts') {
+        content = `Found ${data.count} disease alerts nearby`;
+      }
+
+      const assistantMessage: ChatMessage & { data?: APIResponse } = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: systemMessages[responseIndex],
+        content: content,
+        timestamp: new Date().toISOString(),
+        data: data,
+      };
+
+      setMessages(prev => [...prev, assistantMessage]);
+    } catch (error) {
+      console.error('Error:', error);
+      Alert.alert('Error', 'Failed to get response. Please try again.');
+      
+      const errorMessage: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: 'Sorry, I encountered an error. Please try again.',
         timestamp: new Date().toISOString(),
       };
-      setMessages((prev) => [...prev, assistantMessage]);
-    }, 1000);
+      setMessages(prev => [...prev, errorMessage]);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleVoiceInput = () => {
@@ -132,42 +339,69 @@ export default function AssistantScreen() {
         contentContainerStyle={styles.messagesContent}
       >
         {messages.map((message) => (
-          <View
-            key={message.id}
-            style={[
-              styles.messageBubble,
-              message.role === 'user' ? styles.userMessage : styles.assistantMessage,
-            ]}
-          >
-            <Text
+          <View key={message.id} style={styles.messageWrapper}>
+            <View
               style={[
-                styles.messageText,
-                message.role === 'user' && styles.userMessageText,
+                styles.messageBubble,
+                message.role === 'user' ? styles.userMessage : styles.assistantMessage,
               ]}
             >
-              {message.content}
-            </Text>
-            <View style={styles.messageFooter}>
-              <Text style={[
-                styles.messageTime,
-                message.role === 'user' && styles.userMessageTime,
-              ]}>
-                {new Date(message.timestamp).toLocaleTimeString('en-US', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </Text>
-              {message.role === 'assistant' && (
-                <TouchableOpacity
-                  style={styles.speakButton}
-                  onPress={() => handleTextToSpeech(message.content)}
-                >
-                  <Volume2 size={16} color="#6b7280" />
-                </TouchableOpacity>
+              {message.content ? (
+                <>
+                  <Text
+                    style={[
+                      styles.messageText,
+                      message.role === 'user' && styles.userMessageText,
+                    ]}
+                  >
+                    {message.content}
+                  </Text>
+                  <View style={styles.messageFooter}>
+                    <Text style={[
+                      styles.messageTime,
+                      message.role === 'user' && styles.userMessageTime,
+                    ]}>
+                      {new Date(message.timestamp).toLocaleTimeString('en-US', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </Text>
+                    {message.role === 'assistant' && (
+                      <TouchableOpacity
+                        style={styles.speakButton}
+                        onPress={() => handleTextToSpeech(message.content)}
+                      >
+                        <Volume2 size={16} color="#6b7280" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </>
+              ) : (
+                <Text style={styles.messageTime}>
+                  {new Date(message.timestamp).toLocaleTimeString('en-US', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </Text>
               )}
             </View>
+            
+            {message.role === 'assistant' && message.data && (
+              <View style={styles.dataCardWrapper}>
+                {message.data.type === 'weather' && <WeatherCard data={message.data} />}
+                {message.data.type === 'weather_weekly' && <WeatherWeeklyCard data={message.data} />}
+                {message.data.type === 'RAG' && <RAGResponseCard data={message.data} />}
+                {message.data.type === 'alerts' && <AlertsCard data={message.data} />}
+              </View>
+            )}
           </View>
         ))}
+        {isLoading && (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="small" color="#2563eb" />
+            <Text style={styles.loadingText}>Thinking...</Text>
+          </View>
+        )}
       </ScrollView>
 
       <View style={styles.inputContainer}>
@@ -186,12 +420,13 @@ export default function AssistantScreen() {
           placeholderTextColor="#9ca3af"
           multiline
           maxLength={500}
+          editable={!isLoading}
         />
 
         <TouchableOpacity
-          style={[styles.sendButton, !inputText.trim() && styles.sendButtonDisabled]}
+          style={[styles.sendButton, (!inputText.trim() || isLoading) && styles.sendButtonDisabled]}
           onPress={handleSend}
-          disabled={!inputText.trim()}
+          disabled={!inputText.trim() || isLoading}
         >
           <Send size={24} color="#ffffff" />
         </TouchableOpacity>
@@ -258,11 +493,13 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 24,
   },
+  messageWrapper: {
+    marginBottom: 12,
+  },
   messageBubble: {
     maxWidth: '80%',
     padding: 12,
     borderRadius: 16,
-    marginBottom: 12,
   },
   userMessage: {
     alignSelf: 'flex-end',
@@ -297,6 +534,231 @@ const styles = StyleSheet.create({
   },
   speakButton: {
     padding: 4,
+  },
+  dataCardWrapper: {
+    marginTop: 8,
+    alignSelf: 'flex-start',
+    maxWidth: '90%',
+  },
+  weatherCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    minWidth: 280,
+  },
+  weatherHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  weatherLocation: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginLeft: 8,
+  },
+  weatherMain: {
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  weatherTemp: {
+    fontSize: 48,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  weatherDescription: {
+    fontSize: 16,
+    color: '#6b7280',
+    textTransform: 'capitalize',
+  },
+  weatherDetails: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+  },
+  weatherDetail: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  weatherDetailText: {
+    fontSize: 14,
+    color: '#6b7280',
+  },
+  weatherWeeklyCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    minWidth: 320,
+    maxHeight: 300,
+  },
+  weatherWeeklyTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  weatherDaySection: {
+    marginBottom: 12,
+  },
+  weatherDate: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: 8,
+  },
+  weatherTimeSlots: {
+    flexDirection: 'row',
+    maxHeight: 100,
+  },
+  weatherTimeSlot: {
+    backgroundColor: '#f3f4f6',
+    borderRadius: 8,
+    padding: 12,
+    marginRight: 8,
+    alignItems: 'center',
+    minWidth: 80,
+  },
+  weatherTime: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginBottom: 4,
+  },
+  weatherSlotTemp: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 2,
+  },
+  weatherSlotDesc: {
+    fontSize: 11,
+    color: '#6b7280',
+    textAlign: 'center',
+  },
+  alertsCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    minWidth: 320,
+    maxHeight: 400,
+  },
+  alertsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  alertsTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+    marginLeft: 8,
+    flex: 1,
+  },
+  alertsCount: {
+    fontSize: 12,
+    color: '#6b7280',
+    marginBottom: 12,
+  },
+  alertsList: {
+    maxHeight: 300,
+  },
+  alertItem: {
+    backgroundColor: '#f9fafb',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 8,
+    borderLeftWidth: 3,
+    borderLeftColor: '#f59e0b',
+  },
+  alertItemHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  severityBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  severityText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  alertDistance: {
+    fontSize: 12,
+    color: '#6b7280',
+  },
+  alertProblem: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  alertMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  alertMetaText: {
+    fontSize: 12,
+    color: '#6b7280',
+  },
+  alertsMore: {
+    fontSize: 12,
+    color: '#2563eb',
+    textAlign: 'center',
+    marginTop: 8,
+    fontWeight: '600',
+  },
+  ragCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    minWidth: 280,
+  },
+  ragText: {
+    fontSize: 15,
+    color: '#111827',
+    lineHeight: 22,
+    marginBottom: 12,
+  },
+  ragReferences: {
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+  },
+  ragRefTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6b7280',
+    marginBottom: 6,
+  },
+  ragRefText: {
+    fontSize: 11,
+    color: '#6b7280',
+    marginBottom: 2,
+  },
+  loadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: '#6b7280',
+    marginLeft: 8,
   },
   inputContainer: {
     flexDirection: 'row',
