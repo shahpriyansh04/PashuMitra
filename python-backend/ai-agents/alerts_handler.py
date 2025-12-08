@@ -301,36 +301,34 @@ class AlertsHandler:
             print(f"⚠️ Could not save results: {str(e)}")
     
     def _format_response(self, alerts: List[Dict], pincode: str,
-                        farm_type: str, days_back: int) -> str:
-        # """Format alerts as user-friendly text"""
-        # if len(alerts) == 0:
-        #     return (f"✅ Good news! No disease alerts found within {self.distance_km}km of pincode {pincode} "
-        #            f"for {farm_type} farms in the last {days_back} days.")
+                        farm_type: str, days_back: int) -> Dict:
+        """Format alerts as JSON response"""
+        if len(alerts) == 0:
+            return {
+                "type": "alerts",
+                "count": 0,
+                "message": f"No disease alerts found within {self.distance_km}km of pincode {pincode} for {farm_type} farms in the last {days_back} days.",
+                "query": {
+                    "pincode": pincode,
+                    "farm_type": farm_type,
+                    "distance_km": self.distance_km,
+                    "days_back": days_back
+                },
+                "alerts": []
+            }
         
-        # response = (f"⚠️ Found {len(alerts)} disease alert(s) within {self.distance_km}km of pincode {pincode} "
-        #            f"for {farm_type} farms:\n\n")
-        
-        # for i, alert in enumerate(alerts, 1):
-        #     # Handle different severity values (including 'critical')
-        #     severity_emoji = {
-        #         "critical": "🔴",
-        #         "high": "🔴",
-        #         "medium": "🟡",
-        #         "low": "🟢"
-        #     }.get(alert['severity'].lower(), "⚪")
-            
-        #     response += f"{severity_emoji} Alert {i}:\n"
-        #     response += f"  📍 Location: Pincode {alert['pincode']} ({alert['distance_km']} km away)\n"
-        #     response += f"  📅 Date: {alert['reported_date']} ({alert['days_ago']} days ago)\n"
-        #     response += f"  ⚠️ Severity: {alert['severity'].upper()}\n"
-        #     response += f"  🦠 Problem: {alert['problem_reported']}\n"
-        #     response += f"  🏭 Farm Type: {alert['farm_type']}\n"
-        #     if alert.get('_id'):
-        #         response += f"  🔖 Alert ID: {alert['_id']}\n"
-        #     response += "\n"
-        
-        # response += f"💾 Detailed results saved to: {self.output_file}"
-        return response
+        return {
+            "type": "alerts",
+            "count": len(alerts),
+            "message": f"Found {len(alerts)} disease alert(s) within {self.distance_km}km of pincode {pincode} for {farm_type} farms",
+            "query": {
+                "pincode": pincode,
+                "farm_type": farm_type,
+                "distance_km": self.distance_km,
+                "days_back": days_back
+            },
+            "alerts": alerts
+        }
 
 
 if __name__ == "__main__":

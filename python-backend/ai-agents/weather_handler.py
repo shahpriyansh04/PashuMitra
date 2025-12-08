@@ -25,17 +25,17 @@ class WeatherHandler:
     def handle(self, query: str, location: str = None, **kwargs) -> str:
         """Main handler for weather queries"""
         # Extract location from kwargs or query
-        if not location:
-            location = self._extract_location_from_query(query)
+        # if not location:
+        #     location = self._extract_location_from_query(query)
 
-        if not location:
-            location = "Bhopal"
+        # if not location:
+        #     location = "Bhopal"
         if any(
             word in query.lower() for word in ["forecast", "tomorrow", "week", "next"]
         ):
-            return self.get_weather_forecast(location)
+            return self.get_weather_forecast(kwargs.get("pincode"))
         else:
-            return self.get_current_weather(location)
+            return self.get_current_weather(kwargs.get("pincode"))
 
     def _extract_location_from_query(self, query: str) -> Optional[str]:
         """Extract location from query"""
@@ -77,7 +77,7 @@ class WeatherHandler:
     def get_current_weather(self, location: str) -> str:
         """Get current weather for location"""
         try:
-            params = {"q": f"{location},IN", "appid": self.api_key, "units": "metric"}
+            params = {"zip": f"{location},IN", "appid": self.api_key, "units": "metric"}
 
             response = requests.get(self.base_url, params=params, timeout=10)
 
@@ -97,21 +97,31 @@ class WeatherHandler:
             return f"❌ Error fetching weather: {str(e)}"
 
     def get_weather_forecast(self, location: str) -> str:
-        """Get weather forecast for location"""
+        """Get weather forecast by city name OR pincode"""
         try:
-            params = {
-                "q": f"{location},IN",
-                "appid": self.api_key,
-                "units": "metric",
-                "cnt": 16,  # 2 days forecast (3-hour intervals)
-            }
+            # Detect if the user entered a PINCODE (all digits)
+            if location.isdigit():
+                params = {
+                    "zip": f"{location},IN",
+                    "appid": self.api_key,
+                    "units": "metric",
+                    "cnt": 16,
+                }
+            else:
+                params = {
+                    "q": f"{location},IN",
+                    "appid": self.api_key,
+                    "units": "metric",
+                    "cnt": 16,
+                }
 
             response = requests.get(self.forecast_url, params=params, timeout=10)
             print(response.json())
+
             if response.status_code == 200:
                 data = response.json()
-                print(data)
                 return self._format_forecast(data, location)
+
             elif response.status_code == 401:
                 return (
                     "⚠️ Weather API key not configured. Using mock data.\n\n"
@@ -122,6 +132,7 @@ class WeatherHandler:
 
         except Exception as e:
             return f"❌ Error fetching forecast: {str(e)}"
+
 
     def _format_current_weather(self, data: Dict, location: str) -> str:
         """Format current weather data"""
@@ -142,8 +153,8 @@ class WeatherHandler:
         #     response += "\n⚠️ High temperature alert: Ensure animals have adequate water and shade"
         # if humidity > 80:
         #     response += "\n⚠️ High humidity: Monitor for respiratory issues in livestock"
-
-        return response
+        data['type']="weather"
+        return data
 
     def _format_forecast(self, data: Dict, location: str) -> str:
         """Format weather forecast data"""
@@ -172,6 +183,7 @@ class WeatherHandler:
             )
 
 
+        daily_data["type"]="weather_weekly"
         return daily_data
 
     def _mock_weather_response(self, location: str) -> str:
