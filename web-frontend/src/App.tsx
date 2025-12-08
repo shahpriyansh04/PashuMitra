@@ -199,7 +199,7 @@ const AppContent = () => {
           </ProtectedRoute>
         }
       />
-      {/* <Route
+      <Route
         path="/expert-system"
         element={
           <ProtectedRoute>
@@ -208,7 +208,7 @@ const AppContent = () => {
             </Layout>
           </ProtectedRoute>
         }
-      /> */}
+      />
       <Route
         path="/video-conference"
         element={

@@ -72,6 +72,33 @@ const Dashboard = () => {
   const [isLoadingMovement, setIsLoadingMovement] = useState(false);
   const [currentVideoTime, setCurrentVideoTime] = useState(0);
   const [cctvVideoRef] = useState(useRef<HTMLVideoElement>(null));
+  const [apiWeatherData, setApiWeatherData] = useState<{
+    farmer_profile?: {
+      pincode?: string;
+      district?: string;
+      state?: string;
+      village?: string;
+    };
+    weather?: {
+      location: string;
+      region: string;
+      country: string;
+      temperature_c: number;
+      temperature_f: number;
+      condition: string;
+      humidity: number;
+      wind_kph: number;
+      wind_mph: number;
+      pressure_mb: number;
+      precip_mm: number;
+      uv_index: number;
+      visibility_km: number;
+      icon: string;
+      is_day: number;
+    };
+    last_updated?: string;
+  } | null>(null);
+  const [isLoadingWeather, setIsLoadingWeather] = useState(false);
   // Fetch daily checklist from API
   const fetchDailyChecklist = async () => {
     try {
@@ -108,7 +135,21 @@ const Dashboard = () => {
     fetchDailyChecklist();
   }, []);
 
-  const currentWeather = mockWeatherData[mockWeatherData.length - 1];
+  // Use API weather data if available, otherwise fallback to mock data
+  const currentWeather = apiWeatherData?.weather
+    ? {
+      temperature: apiWeatherData.weather.temperature_c,
+      humidity: apiWeatherData.weather.humidity,
+      rainfall: apiWeatherData.weather.precip_mm || 0,
+      condition: apiWeatherData.weather.condition,
+      wind_kph: apiWeatherData.weather.wind_kph,
+      pressure_mb: apiWeatherData.weather.pressure_mb,
+      uv_index: apiWeatherData.weather.uv_index,
+      visibility_km: apiWeatherData.weather.visibility_km,
+      icon: apiWeatherData.weather.icon,
+      location: apiWeatherData.weather.location,
+    }
+    : mockWeatherData[mockWeatherData.length - 1];
   const healthySheds = mockSheds.filter((s) => s.status === 'healthy').length;
   const totalSheds = mockSheds.length;
 
@@ -346,9 +387,26 @@ const Dashboard = () => {
     return () => video.removeEventListener('timeupdate', handleTimeUpdate);
   }, []);
 
+  // Fetch weather data from API
+  const fetchWeatherData = async () => {
+    try {
+      setIsLoadingWeather(true);
+      const response = await api.get('/activity/weather/');
+      if (response.data?.success && response.data?.data?.weather) {
+        setApiWeatherData(response.data.data);
+      }
+    } catch (error: any) {
+      console.error('Error fetching weather data:', error);
+      // Don't show error toast - fallback to mock data
+    } finally {
+      setIsLoadingWeather(false);
+    }
+  };
+
   useEffect(() => {
     fetchSensorTemps();
     fetchMovementData();
+    fetchWeatherData();
   }, []);
 
 
@@ -380,7 +438,9 @@ const Dashboard = () => {
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 shadow-sm">
               <MapPin className="w-4 h-4 text-emerald-500" />
-              <span className="text-sm font-medium text-slate-600">{farmer?.pincode || '682001'}</span>
+              <span className="text-sm font-medium text-slate-600">
+                {apiWeatherData?.farmer_profile?.pincode || farmer?.pincode || '682001'}
+              </span>
             </div>
             <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 shadow-sm">
               <Clock className="w-4 h-4 text-blue-500" />
@@ -422,6 +482,73 @@ const Dashboard = () => {
             color="purple"
           />
         </div>
+
+        {/* Weather Details Card */}
+        {apiWeatherData?.weather && (
+          <GlowCard glowColor="blue">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                  <CloudRain className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-slate-800">Current Weather</h3>
+                  <p className="text-sm text-slate-500">
+                    {apiWeatherData.weather.location}, {apiWeatherData.weather.region}, {apiWeatherData.weather.country}
+                  </p>
+                </div>
+              </div>
+              {apiWeatherData.weather.icon && (
+                <img
+                  src={`https:${apiWeatherData.weather.icon}`}
+                  alt={apiWeatherData.weather.condition}
+                  className="w-16 h-16"
+                />
+              )}
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p className="text-xs text-slate-500 mb-1">Condition</p>
+                <p className="text-sm font-semibold text-slate-800">{apiWeatherData.weather.condition}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p className="text-xs text-slate-500 mb-1">Wind Speed</p>
+                <p className="text-sm font-semibold text-slate-800">{apiWeatherData.weather.wind_kph} km/h</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p className="text-xs text-slate-500 mb-1">Pressure</p>
+                <p className="text-sm font-semibold text-slate-800">{apiWeatherData.weather.pressure_mb} mb</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p className="text-xs text-slate-500 mb-1">UV Index</p>
+                <p className="text-sm font-semibold text-slate-800">{apiWeatherData.weather.uv_index}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p className="text-xs text-slate-500 mb-1">Visibility</p>
+                <p className="text-sm font-semibold text-slate-800">{apiWeatherData.weather.visibility_km} km</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p className="text-xs text-slate-500 mb-1">Precipitation</p>
+                <p className="text-sm font-semibold text-slate-800">{apiWeatherData.weather.precip_mm || 0} mm</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p className="text-xs text-slate-500 mb-1">Temperature</p>
+                <p className="text-sm font-semibold text-slate-800">
+                  {apiWeatherData.weather.temperature_c}°C / {apiWeatherData.weather.temperature_f}°F
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p className="text-xs text-slate-500 mb-1">Last Updated</p>
+                <p className="text-sm font-semibold text-slate-800">
+                  {apiWeatherData.last_updated ? new Date(apiWeatherData.last_updated).toLocaleTimeString('en-US', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  }) : 'N/A'}
+                </p>
+              </div>
+            </div>
+          </GlowCard>
+        )}
 
         {/* Disease Risk Section */}
         <DiseaseRiskCard diseaseRisk={mockDiseaseRisk} />
