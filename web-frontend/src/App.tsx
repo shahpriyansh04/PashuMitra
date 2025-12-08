@@ -13,6 +13,7 @@ import Gamification from './pages/Gamification';
 import GovernmentSchemes from './pages/GovernmentSchemes';
 import VideoConference from './pages/VideoConference';
 import QRScan from './pages/QRScan';
+import ExpertSystem from './pages/ExpertSystem';
 import { useEffect } from 'react';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -198,6 +199,16 @@ const AppContent = () => {
           </ProtectedRoute>
         }
       />
+      {/* <Route
+        path="/expert-system"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <ExpertSystem />
+            </Layout>
+          </ProtectedRoute>
+        }
+      /> */}
       <Route
         path="/video-conference"
         element={

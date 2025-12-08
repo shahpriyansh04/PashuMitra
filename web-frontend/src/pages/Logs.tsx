@@ -3,11 +3,9 @@ import {
   FileText,
   Mic,
   List,
-  Calendar,
   Download,
   TrendingUp,
   AlertTriangle,
-  CheckCircle,
   BarChart3,
   ChevronLeft,
   ChevronRight,
@@ -15,9 +13,7 @@ import {
   FileImage,
   Loader2,
   X,
-  Users,
   Shield,
-  Heart,
   Search,
   Filter,
   CheckCircle2,
@@ -32,12 +28,9 @@ import {
   StickyNote,
   Utensils,
   ChevronDown,
-  Clock,
-  MapPin,
   User,
   RefreshCw,
 } from 'lucide-react';
-import { mockActivityLogs } from '../data/mockData';
 import pdfGenerationService from '../services/pdfGenerationService';
 import api from '../services/api';
 import toast, { Toaster } from 'react-hot-toast';
@@ -171,45 +164,66 @@ const Logs = () => {
     date: new Date().toISOString().slice(0, 10), time: ''
   });
 
-  // Compliance data
-  const complianceScore = 92;
-  const complianceGrade = 'A- (Excellent)';
-  const kpiData = {
-    access: { totalEntries: 62, complianceRate: 98.4, breaches: 1 },
-    sanitation: { protocols: 15, completedOnTime: 15, disinfectionRate: 100 },
-    health: { mortalityRate: 2.1, treatmentSuccess: 95, vaccinationCoverage: 98 }
+  // Compliance analysis data from API
+  type ComplianceAchievement = {
+    count: number;
+    days_active: string[];
+    last_activity: string;
   };
 
-  const missedTasks = [
-    'Perimeter fence inspection delayed by 1 day (Sep 15)',
-    'One visitor entry without proper disinfection protocol (Sep 16)',
-    'Daily mortality log submission delayed by 4 hours (Sep 22)'
-  ];
+  type ComplianceFinding = {
+    activity_type: string;
+    severity: string;
+    count: number;
+    examples: string[];
+    description: string;
+  };
 
-  const keyAchievements = [
-    '100% sanitation protocol compliance',
-    '98.4% access control compliance',
-    'Successful containment of health incident',
-    'Zero cross-shed contamination',
-    'Enhanced emergency response procedures',
-    'Staff training completion: 100%'
-  ];
+  type ComplianceKeyAchievement = {
+    activity_type: string;
+    streak_days: number;
+    consistency_percentage: number;
+    description: string;
+  };
 
-  const riskAlerts = [
-    { title: 'Mortality Spike', description: 'Mortality spike detected in Poultry Shed 1 (Sep 20-22) - Successfully contained', severity: 'high' },
-    { title: 'Unauthorized Access', description: 'Unauthorized access attempt detected at west gate (Sep 16)', severity: 'medium' },
-    { title: 'Disinfection Bypass', description: 'Feed delivery vehicle bypassed disinfection station (Sep 18)', severity: 'high' },
-    { title: 'Temperature Alert', description: 'Shed 2 temperature exceeded optimal range for 4 hours (Sep 19)', severity: 'medium' },
-  ];
+  type ComplianceIncident = {
+    incident_type: string;
+    count: number;
+    last_incident: string;
+    description: string;
+  };
 
-  const improvements = [
-    { priority: 1, title: 'Automated Disinfection Monitoring', description: 'Install automated disinfection monitoring systems at all entry points to ensure 100% compliance' },
-    { priority: 2, title: 'Real-time Mortality Tracking', description: 'Implement real-time mortality tracking with instant alerts to enable faster response times' },
-    { priority: 3, title: 'Enhanced Perimeter Security', description: 'Enhance perimeter security with motion sensors and cameras to prevent unauthorized access' },
-    { priority: 4, title: 'Preventive Maintenance Schedule', description: 'Schedule preventive maintenance during low-activity periods to minimize operational disruption' },
-    { priority: 5, title: 'Emergency Protocols', description: 'Create backup protocols for emergency veterinary situations to ensure continuity of care' },
-    { priority: 6, title: 'Climate Control Systems', description: 'Develop weather-adaptive ventilation control systems to maintain optimal shed conditions' },
-  ];
+  type ComplianceRecommendation = {
+    priority: string;
+    title: string;
+    description: string;
+    action_items: string[];
+    estimated_impact: string;
+  };
+
+  type ComplianceAnalysis = {
+    farmer_id: string;
+    overall_score: number;
+    grade: string;
+    calculated_at: string;
+    achievements: {
+      access_control?: ComplianceAchievement;
+      health_management?: ComplianceAchievement;
+      sanitation?: ComplianceAchievement;
+      feed_management?: ComplianceAchievement;
+      bio_security?: ComplianceAchievement;
+      [key: string]: ComplianceAchievement | undefined;
+    };
+    areas_requiring_attention: ComplianceFinding[];
+    key_achievements: ComplianceKeyAchievement[];
+    risk_incidents: ComplianceIncident[];
+    recommendations: ComplianceRecommendation[];
+    total_activities: number;
+    compliance_rate: number;
+  };
+
+  const [complianceData, setComplianceData] = useState<ComplianceAnalysis | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   const buildActivityJson = (): any => {
     switch (selectedLogType) {
@@ -648,13 +662,49 @@ const Logs = () => {
 
   const handleAnalyzeLogs = async () => {
     setIsAnalyzing(true);
+    setAnalysisError(null);
     toast.loading('Analyzing compliance logs...', { id: 'analysis-loading', duration: Infinity });
+
     try {
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      toast.success('Compliance analysis completed!', { id: 'analysis-loading', duration: 3000 });
+      const farmerId =
+        user?.farmer?.id ||
+        (() => {
+          const storedFarmer = localStorage.getItem('farmer');
+          if (storedFarmer) {
+            const farmerData = JSON.parse(storedFarmer);
+            return farmerData.id;
+          }
+          return null;
+        })();
+
+      if (!farmerId) {
+        toast.error('Please login to run compliance analysis', { id: 'analysis-loading', duration: 4000 });
+        setIsAnalyzing(false);
+        return;
+      }
+
+      const response = await api.get('/activity/compliance-analysis/', {
+        params: { farmer_id: farmerId },
+        timeout: 30000,
+      });
+
+      const payload =
+        response.data?.method_name ||
+        response.data?.data ||
+        response.data;
+
+      if (!payload || typeof payload.overall_score === 'undefined') {
+        throw new Error('Unexpected response from compliance analysis');
+      }
+
+      setComplianceData(payload);
       setAnalysisComplete(true);
-    } catch (error) {
-      toast.error('Analysis failed.', { id: 'analysis-loading', duration: 3000 });
+      toast.success('Compliance analysis completed!', { id: 'analysis-loading', duration: 3000 });
+    } catch (error: any) {
+      console.error('Compliance analysis failed:', error);
+      const message = error?.response?.data?.message || error?.message || 'Analysis failed.';
+      setAnalysisError(message);
+      toast.error(message, { id: 'analysis-loading', duration: 4000 });
     } finally {
       setIsAnalyzing(false);
     }
@@ -1139,7 +1189,7 @@ const Logs = () => {
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen pt-5">
       <Toaster position="top-right" />
 
       {/* Header */}
@@ -1702,6 +1752,12 @@ const Logs = () => {
             )}
           </div>
 
+          {analysisError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {analysisError}
+            </div>
+          )}
+
           {analysisComplete ? (
             <div className="space-y-6">
               {/* Score Card */}
@@ -1710,8 +1766,13 @@ const Logs = () => {
                 <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8">
                   <div className="text-center lg:text-left">
                     <p className="text-emerald-100 font-medium mb-2">Overall Compliance Score</p>
-                    <div className="text-6xl font-bold mb-2">{complianceScore}%</div>
-                    <p className="text-xl font-semibold text-emerald-50">{complianceGrade}</p>
+                    <div className="text-6xl font-bold mb-2">
+                      {typeof complianceData?.overall_score === 'number' ? `${complianceData.overall_score}%` : '—'}
+                    </div>
+                    <p className="text-xl font-semibold text-emerald-50">{complianceData?.grade || 'Grade not available'}</p>
+                    <p className="text-xs text-emerald-100 mt-2">
+                      Updated {complianceData?.calculated_at ? new Date(complianceData.calculated_at).toLocaleString() : '—'}
+                    </p>
                   </div>
                   <div className="flex-1 max-w-xl bg-white/10 backdrop-blur-sm p-6 rounded-2xl border border-white/20">
                     <div className="flex items-start gap-4">
@@ -1729,9 +1790,28 @@ const Logs = () => {
 
               {/* KPI Cards */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <StatCard title="Access Control" value={kpiData.access.complianceRate} suffix="%" icon={Users} color="blue" trend={{ value: 1.2, label: 'vs last month', positive: true }} />
-                <StatCard title="Sanitation" value={kpiData.sanitation.disinfectionRate} suffix="%" icon={Shield} color="green" trend={{ value: 0, label: 'Maintained', positive: true }} />
-                <StatCard title="Health Management" value={kpiData.health.vaccinationCoverage} suffix="%" icon={Heart} color="red" trend={{ value: 2.5, label: 'Improved', positive: true }} />
+                <StatCard
+                  title="Compliance Rate"
+                  value={complianceData?.compliance_rate || 0}
+                  suffix="%"
+                  icon={Shield}
+                  color="green"
+                  trend={{ value: 0, label: 'Latest run', positive: true }}
+                />
+                <StatCard
+                  title="Total Activities"
+                  value={complianceData?.total_activities || 0}
+                  icon={List}
+                  color="blue"
+                  trend={{ value: 0, label: 'logged events', positive: true }}
+                />
+                <StatCard
+                  title="Feed Management Logs"
+                  value={complianceData?.achievements?.feed_management?.count || 0}
+                  icon={Utensils}
+                  color="green"
+                  trend={{ value: 0, label: 'recent activity', positive: true }}
+                />
               </div>
 
               {/* Details */}
@@ -1743,14 +1823,31 @@ const Logs = () => {
                     </div>
                     <h3 className="font-bold text-slate-800">Areas Requiring Attention</h3>
                   </div>
-                  <div className="space-y-3">
-                    {missedTasks.map((task, i) => (
-                      <div key={i} className="flex gap-3 p-4 bg-amber-50 rounded-xl border border-amber-100 text-sm text-amber-900">
-                        <span className="text-amber-500 font-bold mt-0.5">•</span>
-                        <span>{task}</span>
-                      </div>
-                    ))}
-                  </div>
+                  {complianceData?.areas_requiring_attention?.length ? (
+                    <div className="space-y-3">
+                      {complianceData.areas_requiring_attention.map((item, i) => (
+                        <div key={i} className="p-4 bg-amber-50 rounded-xl border border-amber-100 text-sm text-amber-900">
+                          <div className="flex items-center gap-2 mb-2">
+                            <span className="font-semibold uppercase text-xs text-amber-700">{item.severity}</span>
+                            <span className="px-2 py-1 rounded-md bg-white/70 text-amber-800 text-[11px] font-semibold">
+                              {item.activity_type}
+                            </span>
+                            <span className="text-amber-600 text-xs">{item.count} instances</span>
+                          </div>
+                          <p className="text-amber-900 mb-2">{item.description}</p>
+                          {item.examples?.length > 0 && (
+                            <ul className="list-disc list-inside text-amber-800 space-y-1">
+                              {item.examples.slice(0, 3).map((ex, idx) => (
+                                <li key={idx} className="text-[13px]">{ex}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-amber-800">No attention items reported.</p>
+                  )}
                 </GlowCard>
 
                 <GlowCard glowColor="green">
@@ -1760,14 +1857,24 @@ const Logs = () => {
                     </div>
                     <h3 className="font-bold text-slate-800">Key Achievements</h3>
                   </div>
-                  <div className="space-y-3">
-                    {keyAchievements.map((achievement, i) => (
-                      <div key={i} className="flex gap-3 p-4 bg-emerald-50 rounded-xl border border-emerald-100 text-sm text-emerald-900">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
-                        <span>{achievement}</span>
-                      </div>
-                    ))}
-                  </div>
+                  {complianceData?.key_achievements?.length ? (
+                    <div className="space-y-3">
+                      {complianceData.key_achievements.map((achievement, i) => (
+                        <div key={i} className="flex gap-3 p-4 bg-emerald-50 rounded-xl border border-emerald-100 text-sm text-emerald-900">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+                          <div>
+                            <p className="font-semibold text-emerald-800">{achievement.activity_type}</p>
+                            <p className="text-sm text-emerald-700">{achievement.description}</p>
+                            <p className="text-xs text-emerald-600 mt-1">
+                              Streak: {achievement.streak_days} days • Consistency {achievement.consistency_percentage}%
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-emerald-700">No achievements available.</p>
+                  )}
                 </GlowCard>
               </div>
 
@@ -1782,46 +1889,35 @@ const Logs = () => {
                     <p className="text-sm text-slate-500">Recent incidents requiring immediate attention</p>
                   </div>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {riskAlerts.map((alert, i) => (
-                    <div key={i} className={cn(
-                      'p-4 rounded-xl border-l-4 transition-all hover:shadow-md',
-                      alert.severity === 'high'
-                        ? 'bg-red-50 border-red-500'
-                        : 'bg-amber-50 border-amber-500'
-                    )}>
-                      <div className="flex items-start gap-3">
-                        <div className={cn(
-                          'w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0',
-                          alert.severity === 'high' ? 'bg-red-100' : 'bg-amber-100'
-                        )}>
-                          <AlertTriangle className={cn(
-                            'w-4 h-4',
-                            alert.severity === 'high' ? 'text-red-600' : 'text-amber-600'
-                          )} />
-                        </div>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <h4 className={cn(
-                              'font-semibold text-sm',
-                              alert.severity === 'high' ? 'text-red-900' : 'text-amber-900'
-                            )}>{alert.title}</h4>
-                            <span className={cn(
-                              'px-2 py-0.5 rounded text-xs font-medium uppercase',
-                              alert.severity === 'high'
-                                ? 'bg-red-200 text-red-800'
-                                : 'bg-amber-200 text-amber-800'
-                            )}>{alert.severity}</span>
+                {complianceData?.risk_incidents?.length ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {complianceData.risk_incidents.map((alert, i) => (
+                      <div key={i} className="p-4 rounded-xl border-l-4 transition-all hover:shadow-md bg-red-50 border-red-500">
+                        <div className="flex items-start gap-3">
+                          <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-red-100">
+                            <AlertTriangle className="w-4 h-4 text-red-600" />
                           </div>
-                          <p className={cn(
-                            'text-sm',
-                            alert.severity === 'high' ? 'text-red-700' : 'text-amber-700'
-                          )}>{alert.description}</p>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <h4 className="font-semibold text-sm text-red-900 capitalize">{alert.incident_type.replace('_', ' ')}</h4>
+                              <span className="px-2 py-0.5 rounded text-xs font-medium uppercase bg-red-200 text-red-800">
+                                {alert.count} incidents
+                              </span>
+                            </div>
+                            <p className="text-sm text-red-700">{alert.description}</p>
+                            {alert.last_incident && (
+                              <p className="text-xs text-red-600 mt-1">
+                                Last incident: {new Date(alert.last_incident).toLocaleString()}
+                              </p>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-red-700">No incidents detected.</p>
+                )}
               </GlowCard>
 
               {/* Actionable Improvement Recommendations */}
@@ -1835,21 +1931,35 @@ const Logs = () => {
                     <p className="text-sm text-slate-500">AI-generated suggestions to enhance biosecurity</p>
                   </div>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {improvements.map((item) => (
-                    <div key={item.priority} className="p-5 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-100 hover:shadow-md transition-all">
-                      <div className="flex items-start gap-4">
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center flex-shrink-0 shadow-md">
-                          <span className="text-white font-bold text-sm">{item.priority}</span>
-                        </div>
-                        <div className="flex-1">
-                          <h4 className="font-semibold text-blue-900 mb-1">{item.title}</h4>
-                          <p className="text-sm text-blue-700">{item.description}</p>
+                {complianceData?.recommendations?.length ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {complianceData.recommendations.map((item, idx) => (
+                      <div key={`${item.title}-${idx}`} className="p-5 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-100 hover:shadow-md transition-all">
+                        <div className="flex items-start gap-4">
+                          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center flex-shrink-0 shadow-md">
+                            <span className="text-white font-bold text-sm">{item.priority}</span>
+                          </div>
+                          <div className="flex-1">
+                            <h4 className="font-semibold text-blue-900 mb-1">{item.title}</h4>
+                            <p className="text-sm text-blue-700 mb-2">{item.description}</p>
+                            {item.action_items?.length > 0 && (
+                              <ul className="list-disc list-inside text-sm text-blue-800 space-y-1">
+                                {item.action_items.map((action, actionIdx) => (
+                                  <li key={actionIdx}>{action}</li>
+                                ))}
+                              </ul>
+                            )}
+                            {item.estimated_impact && (
+                              <p className="text-xs text-blue-600 mt-2">Impact: {item.estimated_impact}</p>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-blue-700">No recommendations available.</p>
+                )}
               </GlowCard>
 
               <button onClick={() => setAnalysisComplete(false)} className="px-6 py-3 bg-slate-800 text-white rounded-xl font-semibold hover:bg-slate-700 transition-colors flex items-center gap-2">

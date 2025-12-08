@@ -148,9 +148,19 @@ if __name__ == "__main__":
     # router.interactive_mode()
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI()
 router = QueryRouter(api_base_url="http://localhost:3000")
+
+# Allow browser calls (preflight + cross-origin)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/")
 async def health_check():

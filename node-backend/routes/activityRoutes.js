@@ -3,6 +3,7 @@ const router = express.Router();
 const AuthHelper = require('../helper/JWTAuthHelper');
 const TryCatch = require('../helper/TryCatch');
 const activityController = require('../controllers/activityController');
+const complianceAnalysisController = require('../controllers/complianceAnalysisController');
 const upload = require('../helper/multerConfig');
 
 // Create activity log (protected) - supports both JSON and form-data
@@ -63,11 +64,57 @@ router.get('/daily-checklist-summary/:year/:month', AuthHelper.verifyToken, new 
 
 // Get expert system report (protected)
 router.post('/expert-system', (req, res, next) => {
+  // Set timeout to 30 seconds for this endpoint
+  req.setTimeout(45000);
+  res.setTimeout(45000);
+
   // If Content-Type is application/json, skip multer
   if (req.is('application/json')) {
     return next();
   }
   upload.any()(req, res, next);
 }, AuthHelper.verifyToken, new TryCatch(activityController.getComplianceReport).tryCatchGlobe());
+
+// Create inventory log (protected) - supports both JSON and form-data
+router.post('/create-inventory-log', (req, res, next) => {
+  // If Content-Type is application/json, skip multer
+  if (req.is('application/json')) {
+    return next();
+  }
+  // Otherwise use multer for form-data/file uploads
+  upload.any()(req, res, next);
+}, AuthHelper.verifyToken, new TryCatch(activityController.createInventoryLog).tryCatchGlobe());
+
+// Create trusted supplier (protected)
+router.post('/create-trusted-supplier', (req, res, next) => {
+  // If Content-Type is application/json, skip multer
+  if (req.is('application/json')) {
+    return next();
+  }
+  upload.any()(req, res, next);
+}, AuthHelper.verifyToken, new TryCatch(activityController.createTrustedSupplier).tryCatchGlobe());
+
+// Check inventory for a specific product (protected)
+router.get('/check-inventory-product/:type/:product_name', AuthHelper.verifyToken, new TryCatch(activityController.checkInventoryProduct).tryCatchGlobe());
+
+// ===== COMPLIANCE ANALYSIS ROUTES =====
+
+// Get compliance analysis for farmer (protected) - all-time historical data
+// farmer_id extracted from JWT token, no body needed
+router.get('/compliance-analysis', AuthHelper.verifyToken, new TryCatch(complianceAnalysisController.getComplianceAnalysis).tryCatchGlobe());
+
+// Regenerate compliance analysis (bypass cache) (protected)
+// farmer_id extracted from JWT token, no body needed
+router.post('/compliance-analysis/regenerate', AuthHelper.verifyToken, new TryCatch(complianceAnalysisController.regenerateComplianceAnalysis).tryCatchGlobe());
+
+// Get compliance trend data (protected) - historical progression by month
+// farmer_id extracted from JWT token, no body needed
+router.get('/compliance-analysis/trend', AuthHelper.verifyToken, new TryCatch(complianceAnalysisController.getComplianceTrend).tryCatchGlobe());
+
+// ===== WEATHER ROUTES =====
+
+// Get weather based on farmer's pincode from profile (protected)
+// farmer_id extracted from JWT token, pincode fetched from profile
+router.get('/weather', AuthHelper.verifyToken, new TryCatch(activityController.getWeatherByPincode).tryCatchGlobe());
 
 module.exports = router;

@@ -7,10 +7,15 @@ import {
   TouchableOpacity,
   TextInput,
   StatusBar,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { AlertTriangle, Droplets, Scale, Activity, Feather, Zap } from 'lucide-react-native';
+import { useAuth } from '@/context/AuthContext';
+import { API_BASE_URL } from '@/lib/config';
+import { router } from 'expo-router';
 
 const COLORS = {
   bg: '#ffffff',
@@ -71,12 +76,14 @@ const SYMPTOM_CHIPS = [
 const SEVERITIES = ['Low', 'Medium', 'High', 'Critical'] as const;
 
 export default function ReportScreen() {
+  const { user } = useAuth();
   const [selectedCategory, setSelectedCategory] = useState(CATEGORY_TEMPLATES[0]);
   const [severity, setSeverity] = useState<typeof SEVERITIES[number]>('Medium');
   const [notes, setNotes] = useState('');
   const [shed, setShed] = useState('');
   const [count, setCount] = useState('');
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const composedTitle = useMemo(() => {
     if (selectedCategory.id === 'mortality' && count) {
@@ -96,6 +103,65 @@ export default function ReportScreen() {
       if (prev.includes(chip)) return prev.filter((c) => c !== chip);
       return [...prev, chip];
     });
+  };
+
+  const handleSubmitReport = async () => {
+    if (!user?.token) {
+      Alert.alert('Error', 'You must be logged in to submit a report.');
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const payload = {
+        category: selectedCategory.id,
+        severity: severity,
+        notes: notes,
+        shed: shed,
+        count: count,
+        symptoms: selectedSymptoms,
+      };
+
+      const response = await fetch(`${API_BASE_URL}/diseaseConcern/create`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${user.token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ message: 'Failed to submit report' }));
+        throw new Error(errorData.message || 'Failed to submit report');
+      }
+
+      const data = await response.json();
+      
+      // Reset form
+      setNotes('');
+      setShed('');
+      setCount('');
+      setSelectedSymptoms([]);
+      setSeverity('Medium');
+      setSelectedCategory(CATEGORY_TEMPLATES[0]);
+      
+      Alert.alert('Success', 'Report submitted successfully!', [
+        {
+          text: 'OK',
+          onPress: () => {
+            // Redirect to dashboard
+            router.replace('/(tabs)');
+          },
+        },
+      ]);
+    } catch (error: any) {
+      console.error('Error submitting report:', error);
+      Alert.alert('Error', error.message || 'Failed to submit report. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -283,13 +349,15 @@ export default function ReportScreen() {
 
         <TouchableOpacity
           activeOpacity={0.9}
-          style={styles.submitBtn}
-          onPress={() => {
-            // Placeholder submit action
-            alert('Report drafted (UI only). Hook to backend when ready.');
-          }}
+          style={[styles.submitBtn, isSubmitting && styles.submitBtnDisabled]}
+          onPress={handleSubmitReport}
+          disabled={isSubmitting}
         >
-          <Text style={styles.submitText}>Submit Report</Text>
+          {isSubmitting ? (
+            <ActivityIndicator color="#ffffff" />
+          ) : (
+            <Text style={styles.submitText}>Submit Report</Text>
+          )}
         </TouchableOpacity>
       </Animated.ScrollView>
     </View>
@@ -537,6 +605,9 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
+  },
+  submitBtnDisabled: {
+    opacity: 0.6,
   },
   submitText: {
     color: '#fff',

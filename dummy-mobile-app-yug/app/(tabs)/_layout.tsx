@@ -251,13 +251,13 @@ export default function TabLayout() {
         }}
       />
 
-      {/* Report - visible for all except cleaner */}
+      {/* Report - visible for vet and cleaner */}
       <Tabs.Screen
         name="report"
         options={{
           title: 'Report',
-          tabBarIcon: ({ size, color }) => <AlertCircle size={size} color={color} />,
-          href: user && !isCleaner ? undefined : null,
+          tabBarIcon: ({ size, color }) => <FileText size={size} color={color} />,
+          href: (user?.role === 'vet' || user?.role === 'cleaner') ? undefined : null,
         }}
       />
 

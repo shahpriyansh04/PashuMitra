@@ -16,7 +16,8 @@ import {
   CheckCircle,
   XCircle,
   X,
-  PawPrint
+  PawPrint,
+  Brain
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { mockAlerts } from '../data/mockData';
@@ -116,16 +117,17 @@ const Layout = ({ children }: LayoutProps) => {
       link: '/education',
       icon: <GraduationCap className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
-    {
-      name: 'AR/VR',
-      link: '/gamification',
-      icon: <Gamepad2 className="h-4 w-4 text-neutral-500 dark:text-white" />
-    },
+
     {
       name: 'Gov Schemes',
       link: '/schemes',
       icon: <Landmark className="h-4 w-4 text-neutral-500 dark:text-white" />
-    }
+    },
+    // {
+    //   name: 'Expert System',
+    //   link: '/expert-system',
+    //   icon: <Brain className="h-4 w-4 text-neutral-500 dark:text-white" />
+    // }
   ];
 
   const handleLogout = () => {
@@ -136,11 +138,11 @@ const Layout = ({ children }: LayoutProps) => {
   const unreadAlerts = mockAlerts.filter(alert => !alert.read);
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 ">
       {/* Floating Navigation */}
       <div
         className={cn(
-          "flex max-w-5xl fixed top-10 inset-x-0 mx-auto border border-transparent rounded-full bg-white shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.1),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.08)] z-[5000] px-4 py-3 items-center justify-between space-x-2"
+          "flex max-w-6xl fixed top-10 inset-x-0 mx-auto border border-transparent rounded-full bg-white shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.1),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.08)] z-[5000] px-4 py-3 items-center justify-between space-x-2"
         )}
       >
         {/* Logo */}
@@ -214,10 +216,10 @@ const Layout = ({ children }: LayoutProps) => {
                       <div key={alert.id} className="px-4 py-3 text-sm text-gray-700 hover:bg-blue-50 border-b border-gray-100 last:border-b-0 cursor-pointer transition-colors">
                         <div className="flex items-start space-x-2">
                           <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${alert.severity === 'critical'
-                              ? 'bg-red-500'
-                              : alert.severity === 'warning'
-                                ? 'bg-yellow-500'
-                                : 'bg-blue-500'
+                            ? 'bg-red-500'
+                            : alert.severity === 'warning'
+                              ? 'bg-yellow-500'
+                              : 'bg-blue-500'
                             }`}></div>
                           <div className="flex-1">
                             <p className="leading-relaxed">{alert.message}</p>
@@ -288,8 +290,8 @@ const Layout = ({ children }: LayoutProps) => {
           <div
             key={toast.id}
             className={`flex items-center p-4 rounded-lg shadow-xl border transform transition-all duration-300 ease-in-out animate-in slide-in-from-right-5 ${toast.type === 'success'
-                ? 'bg-green-50 text-green-800 border-green-200'
-                : 'bg-red-50 text-red-800 border-red-200'
+              ? 'bg-green-50 text-green-800 border-green-200'
+              : 'bg-red-50 text-red-800 border-red-200'
               }`}
           >
             <div className="flex items-center space-x-3">

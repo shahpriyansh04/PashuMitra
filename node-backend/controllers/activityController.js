@@ -1,9 +1,11 @@
 const JsonResponse = require('../helper/JsonResponse');
 const ActivityLog = require('../models/ActivityLog');
 const DailyChecklist = require('../models/DailyChecklist');
+const TrustedSupplier = require('../models/TrustedSupplier');
+const Farmer = require('../models/Farmer');
 const Messages = require('../constants/Message');
 const mongoose = require('mongoose');
-const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData } = require('../helper/geminiHelper');
+const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData, analyzeComplianceWithGemini } = require('../helper/geminiHelper');
 
 // Helper function to get current time in HH:MM:SS format
 function getCurrentTimeString() {
@@ -37,7 +39,7 @@ async function updateDailyChecklist(farmer_id, activity_type, activity_id, anima
 
   // Check if this activity type is required for daily checklist
   const requiredForType = REQUIRED_ACTIVITIES[animal_type] || REQUIRED_ACTIVITIES.poultry;
-  
+
   if (!requiredForType.includes(activity_type)) {
     return null; // Not a required activity
   }
@@ -210,7 +212,7 @@ function calculateMetricsFromActivityJson(activity_type, activity_json) {
 exports.createLog = async function (req, res) {
   try {
     let { activity_type, value, activity_json, entryDate, entryTime, exitDate, exitTime } = req.body || {};
-    
+
     // Parse activity_json if it's a string (from form-data)
     if (typeof activity_json === 'string') {
       try {
@@ -338,8 +340,8 @@ exports.createFromNote = async function (req, res) {
 
     // Try to detect if this is tabular data (contains multiple rows with dates/times)
     // Heuristic: if text contains multiple date/time patterns or line breaks with structure
-    const isTabular = /(\d{1,2}[\/\-]\d{1,2}|\d{1,2}:\d{2}|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|may|june|july|august|september|october|november|december)\b)/gi.test(extractedText) && 
-                      extractedText.split('\n').length > 3;
+    const isTabular = /(\d{1,2}[\/\-]\d{1,2}|\d{1,2}:\d{2}|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|may|june|july|august|september|october|november|december)\b)/gi.test(extractedText) &&
+      extractedText.split('\n').length > 3;
 
     let createdActivities = [];
 
@@ -419,20 +421,20 @@ exports.createFromNote = async function (req, res) {
     const extractedTimes = await extractEntryExitTimes(extractedText);
 
     // Priority: AI-extracted times from note > user-provided times > defaults
-    const entryDate = req.body?.entryDate 
-      ? new Date(req.body.entryDate) 
+    const entryDate = req.body?.entryDate
+      ? new Date(req.body.entryDate)
       : (extractedTimes.entryDate ? new Date(extractedTimes.entryDate) : new Date());
-    
-    const entryTime = req.body?.entryTime 
-      ? req.body.entryTime 
+
+    const entryTime = req.body?.entryTime
+      ? req.body.entryTime
       : (extractedTimes.entryTime || getCurrentTimeString());
-    
-    const exitDate = req.body?.exitDate 
-      ? new Date(req.body.exitDate) 
+
+    const exitDate = req.body?.exitDate
+      ? new Date(req.body.exitDate)
       : (extractedTimes.exitDate ? new Date(extractedTimes.exitDate) : null);
-    
-    const exitTime = req.body?.exitTime 
-      ? req.body.exitTime 
+
+    const exitTime = req.body?.exitTime
+      ? req.body.exitTime
       : (extractedTimes.exitTime || '');
 
     const doc = {
@@ -504,15 +506,15 @@ exports.updateById = async function (req, res) {
     const updateData = { ...req.body };
     if (updateData.activity_json) {
       try {
-        updateData.activity_json = typeof updateData.activity_json === 'string' 
-          ? JSON.parse(updateData.activity_json) 
+        updateData.activity_json = typeof updateData.activity_json === 'string'
+          ? JSON.parse(updateData.activity_json)
           : updateData.activity_json;
       } catch (parseError) {
         console.warn('Failed to parse activity_json in update:', parseError);
         // Keep original value if parsing fails
       }
     }
-    
+
     const updated = await ActivityLog.findByIdAndUpdate(req.params.id, { $set: updateData }, { new: true }).exec();
     new JsonResponse(req, res).jsonSuccess(updated, new Messages().SUCCESSFULLY_UPDATED);
   } catch (error) {
@@ -645,7 +647,7 @@ exports.getComplianceReport = async function (req, res) {
     // Calculate days
     const days = Math.floor((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
 
-    // Build response
+    // Build compliance report data
     const report = {
       animal_type,
       data_period: {
@@ -662,7 +664,16 @@ exports.getComplianceReport = async function (req, res) {
       microphone_audio
     };
 
-    new JsonResponse(req, res).jsonSuccess(report, 'Compliance report generated');
+    // Send report to Gemini for disease risk analysis
+    const diseaseAnalysis = await analyzeComplianceWithGemini(report);
+
+    // Build final response with both data and analysis
+    const finalResponse = {
+      compliance_data: report,
+      disease_risk_analysis: diseaseAnalysis
+    };
+
+    new JsonResponse(req, res).jsonSuccess(finalResponse, 'Compliance report generated with disease risk analysis');
   } catch (error) {
     res.locals.data = { isValid: false };
     res.locals.message = error.message || error;
@@ -915,7 +926,7 @@ exports.getTodayChecklist = async function (req, res) {
         total_completed: 0,
         completion_percentage: 0,
         checklist_completed: false,
-        pending_activities: animal_type === 'pig' 
+        pending_activities: animal_type === 'pig'
           ? ['mortality', 'morbidity', 'footbath_disinfection', 'feed_check']
           : ['mortality', 'morbidity', 'footbath_disinfection', 'feed_check', 'egg_production'],
         completed_activities: [],
@@ -1147,6 +1158,480 @@ exports.getActivitiesByTypeAndPhone = async function (req, res) {
   } catch (error) {
     res.locals.data = { isValid: false };
     res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Create an inventory log for tracking product purchases
+ * Checks if source of purchase is new (within last 21 days for same type)
+ * Supports both AI parsing (value) and structured data (activity_json)
+ */
+exports.createInventoryLog = async function (req, res) {
+  try {
+    console.log('=== [INVENTORY] createInventoryLog START ===');
+    console.log('Request body:', JSON.stringify(req.body, null, 2));
+
+    // Get farmer_id from authenticated user
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'authentication required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    let { activity_type, value, activity_json } = req.body || {};
+
+    // Validate activity_type
+    if (!activity_type) {
+      console.log('❌ Validation failed: activity_type is required');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'activity_type is required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Ensure activity_type is inventory_log
+    if (activity_type !== 'inventory_log') {
+      console.log('❌ Validation failed: activity_type must be inventory_log');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'activity_type must be inventory_log';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    let normalized;
+    let generatedValue;
+
+    // FLOW 1: If value is provided, use AI parsing
+    if (value) {
+      console.log('📝 Using AI parsing for value:', value);
+      normalized = await normalizeActivityData(activity_type, value);
+      generatedValue = value;
+    }
+    // FLOW 2: If activity_json is provided, use structured data
+    else if (activity_json) {
+      console.log('📋 Using structured data mode');
+
+      // Validate required fields in activity_json
+      const requiredFields = ['type', 'source_of_purchase', 'date_of_purchase', 'name_of_product', 'quantity_of_purchase'];
+      const missingFields = requiredFields.filter(field => !activity_json[field]);
+
+      if (missingFields.length > 0) {
+        console.log('❌ Validation failed: Missing fields:', missingFields);
+        res.locals.data = { isValid: false };
+        res.locals.message = `Missing required fields: ${missingFields.join(', ')}`;
+        return new JsonResponse(req, res).jsonError();
+      }
+
+      // Validate type is either 'food' or 'tool'
+      if (!['food', 'tool'].includes(activity_json.type)) {
+        console.log('❌ Validation failed: type must be food or tool');
+        res.locals.data = { isValid: false };
+        res.locals.message = 'type must be either "food" or "tool"';
+        return new JsonResponse(req, res).jsonError();
+      }
+
+      // Generate description from activity_json
+      const description = `Purchased ${activity_json.quantity_of_purchase} of ${activity_json.name_of_product} from ${activity_json.source_of_purchase} on ${activity_json.date_of_purchase}`;
+
+      normalized = {
+        activity_json,
+        description,
+        impact_score: 1,
+        weight: 1,
+        confidence: 0.95
+      };
+      generatedValue = description;
+    }
+    // Neither value nor activity_json provided
+    else {
+      console.log('❌ Validation failed: Either value or activity_json must be provided');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Either value (for AI parsing) or activity_json (for structured data) must be provided';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    console.log('✅ Normalized data:', JSON.stringify(normalized, null, 2));
+
+    // Check if supplier is in trusted list
+    console.log('🔍 Checking if supplier is trusted...');
+    const inventoryType = normalized.activity_json?.type;
+    const sourceOfPurchase = normalized.activity_json?.source_of_purchase;
+
+    let isTrustedSource = false;
+
+    if (!inventoryType || !sourceOfPurchase) {
+      console.log('⚠️ Missing type or source for trusted check');
+    } else {
+      console.log('� Looking up supplier:', { type: inventoryType, source: sourceOfPurchase });
+
+      // Check if this supplier is in trusted list and active
+      const trustedEntry = await TrustedSupplier.findOne({
+        farmer_id: req.apiUser._id,
+        type: inventoryType,
+        source_of_purchase: sourceOfPurchase.toLowerCase(),
+        status: 'active'
+      }).exec();
+
+      if (trustedEntry) {
+        console.log('✅ Found in trusted suppliers list');
+        isTrustedSource = true;
+      } else {
+        console.log('❌ Not in trusted suppliers list - this is a NEW source');
+        isTrustedSource = false;
+      }
+    }
+
+    // Create the activity log document
+    const doc = {
+      farmer_id: req.apiUser._id,
+      activity_type: 'inventory_log',
+      value: generatedValue,
+      activity_json: normalized.activity_json,
+      description: normalized.description,
+      impact_score: normalized.impact_score,
+      weight: normalized.weight,
+      confidence: normalized.confidence,
+      entryDate: new Date(),
+      entryTime: getCurrentTimeString(),
+      meta: { source: 'inventory-log' }
+    };
+
+    console.log('💾 Saving document:', JSON.stringify(doc, null, 2));
+    const created = await ActivityLog.create(doc);
+    console.log('✅ Inventory log created with ID:', created._id);
+
+    // If new source, add to trusted suppliers automatically
+    if (!isTrustedSource && inventoryType && sourceOfPurchase) {
+      console.log('📝 Adding new supplier to trusted list automatically...');
+      try {
+        const trusted = await TrustedSupplier.create({
+          farmer_id: req.apiUser._id,
+          type: inventoryType,
+          source_of_purchase: sourceOfPurchase.toLowerCase(),
+          status: 'active'
+        });
+        console.log('✅ Supplier added to trusted list:', trusted._id);
+      } catch (err) {
+        console.log('⚠️ Could not add to trusted list (may already exist):', err.message);
+      }
+    }
+
+    const response = {
+      activity: created,
+      isNewSource: !isTrustedSource
+    };
+
+    if (isTrustedSource) {
+      // Same source as before - return 200
+      console.log('✅ Source is trusted - returning 200');
+      console.log('=== [INVENTORY] createInventoryLog SUCCESS (TRUSTED SOURCE) ===');
+      res.status(200).json({
+        status: 'success',
+        data: response,
+        message: 'Inventory log created successfully'
+      });
+    } else {
+      // New source - return 409 Conflict
+      console.log('⚠️ New source detected - returning 409');
+      console.log('=== [INVENTORY] createInventoryLog NEW SOURCE (409) ===');
+      res.status(409).json({
+        status: 'conflict',
+        data: response,
+        message: 'Inventory log created. New source detected - please verify product safety'
+      });
+    }
+  } catch (error) {
+    console.log('❌ [INVENTORY] createInventoryLog ERROR:', error.message);
+    console.log('Stack trace:', error.stack);
+
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Create a trusted supplier entry manually
+ * Farmer can add suppliers they trust
+ */
+exports.createTrustedSupplier = async function (req, res) {
+  try {
+    console.log('=== [TRUSTED-SUPPLIER] createTrustedSupplier START ===');
+    console.log('Request body:', JSON.stringify(req.body, null, 2));
+
+    // Get farmer_id from authenticated user
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'authentication required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const { type, source_of_purchase, notes } = req.body || {};
+
+    // Validate inputs
+    if (!type || !source_of_purchase) {
+      console.log('❌ Validation failed: type and source_of_purchase are required');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'type and source_of_purchase are required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Validate type is either 'food' or 'tool'
+    if (!['food', 'tool'].includes(type)) {
+      console.log('❌ Validation failed: type must be food or tool');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'type must be either "food" or "tool"';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    console.log('📋 Creating trusted supplier:', { type, source_of_purchase });
+
+    // Check if this supplier already exists for this farmer
+    const existing = await TrustedSupplier.findOne({
+      farmer_id: req.apiUser._id,
+      type,
+      source_of_purchase: source_of_purchase.toLowerCase()
+    }).exec();
+
+    if (existing) {
+      console.log('⚠️ Supplier already exists in trusted list');
+
+      // If blocked, reactivate it
+      if (existing.status === 'blocked') {
+        console.log('🔄 Reactivating previously blocked supplier');
+        existing.status = 'active';
+        existing.updated_at = new Date();
+        await existing.save();
+
+        console.log('✅ Supplier reactivated');
+        console.log('=== [TRUSTED-SUPPLIER] createTrustedSupplier REACTIVATED ===');
+        return new JsonResponse(req, res).jsonSuccess(existing, 'Supplier reactivated successfully');
+      } else {
+        console.log('ℹ️ Supplier already active');
+        console.log('=== [TRUSTED-SUPPLIER] createTrustedSupplier ALREADY EXISTS ===');
+        res.locals.data = { isValid: false };
+        res.locals.message = 'Supplier already in trusted list';
+        return new JsonResponse(req, res).jsonError();
+      }
+    }
+
+    // Create new trusted supplier
+    const trustedSupplier = await TrustedSupplier.create({
+      farmer_id: req.apiUser._id,
+      type,
+      source_of_purchase: source_of_purchase.toLowerCase(),
+      notes: notes || '',
+      status: 'active'
+    });
+
+    console.log('✅ Trusted supplier created with ID:', trustedSupplier._id);
+    console.log('=== [TRUSTED-SUPPLIER] createTrustedSupplier SUCCESS ===');
+
+    new JsonResponse(req, res).jsonSuccess(trustedSupplier, 'Supplier added to trusted list');
+  } catch (error) {
+    console.log('❌ [TRUSTED-SUPPLIER] createTrustedSupplier ERROR:', error.message);
+    console.log('Stack trace:', error.stack);
+
+    // Handle duplicate key error
+    if (error.code === 11000) {
+      console.log('⚠️ Duplicate key error - supplier already exists');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Supplier already in trusted list';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Check inventory for a specific product (by type and name)
+ * Returns total quantity from last 30 days
+ * Returns 0 if product not found
+ */
+exports.checkInventoryProduct = async function (req, res) {
+  try {
+    console.log('=== [INVENTORY-CHECK] checkInventoryProduct START ===');
+    console.log('Request params:', req.params);
+
+    // Get farmer_id from authenticated user
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'authentication required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const { type, product_name } = req.params;
+
+    // Validate inputs
+    if (!type || !product_name) {
+      console.log('❌ Validation failed: type and product_name are required');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'type and product_name are required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Validate type is either 'food' or 'tool'
+    if (!['food', 'tool'].includes(type)) {
+      console.log('❌ Validation failed: type must be food or tool');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'type must be either "food" or "tool"';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    console.log('🔍 Searching for product:', { type, product_name });
+
+    // Calculate date 30 days ago
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    console.log('📅 Searching in last 30 days from:', thirtyDaysAgo);
+
+    // Query for inventory logs matching type and product name in last 30 days
+    const inventoryLogs = await ActivityLog.find({
+      farmer_id: req.apiUser._id,
+      activity_type: 'inventory_log',
+      entryDate: { $gte: thirtyDaysAgo },
+      'activity_json.type': type,
+      'activity_json.name_of_product': { $regex: product_name, $options: 'i' } // case-insensitive search
+    }).exec();
+
+    console.log('📊 Found', inventoryLogs.length, 'matching inventory logs');
+
+    let totalQuantity = 0;
+    let quantityFound = false;
+
+    // Sum up quantities from all matching logs
+    inventoryLogs.forEach(log => {
+      const quantityStr = log.activity_json?.quantity_of_purchase || '0';
+      console.log('📦 Log quantity string:', quantityStr);
+
+      // Extract numeric value from quantity string (e.g., "50 kg" -> 50)
+      const quantityMatch = quantityStr.match(/\d+\.?\d*/);
+      if (quantityMatch) {
+        const quantity = parseFloat(quantityMatch[0]);
+        totalQuantity += quantity;
+        quantityFound = true;
+        console.log('✅ Extracted quantity:', quantity, '| Running total:', totalQuantity);
+      }
+    });
+
+    console.log('✅ Total quantity calculated:', totalQuantity);
+    console.log('=== [INVENTORY-CHECK] checkInventoryProduct SUCCESS ===');
+
+    const response = {
+      found: quantityFound,
+      type: type,
+      product_name: product_name,
+      quantity: totalQuantity,
+      period_days: 30,
+      logs_count: inventoryLogs.length
+    };
+
+    new JsonResponse(req, res).jsonSuccess(response, 'Inventory check completed');
+  } catch (error) {
+    console.log('❌ [INVENTORY-CHECK] checkInventoryProduct ERROR:', error.message);
+    console.log('Stack trace:', error.stack);
+
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Get weather data based on farmer's pincode from profile
+ * Uses farmer_id from JWT token to fetch pincode, then fetches weather
+ */
+exports.getWeatherByPincode = async (req, res) => {
+  try {
+    console.log('[WEATHER] Fetching weather for farmer:', req.apiUser._id);
+
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Unauthorized - invalid token';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const farmer_id = req.apiUser._id;
+
+    // 1. Fetch farmer profile to get pincode
+    const FarmerModel = mongoose.model('Farmer');
+    const farmer = await FarmerModel.findById(farmer_id).select('location').exec();
+
+    if (!farmer || !farmer.location) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Farmer profile not found';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const { pincode, district, state, village } = farmer.location;
+
+    if (!district && !pincode) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'No location data found in farmer profile';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    console.log('[WEATHER] Farmer location - Pincode:', pincode, 'District:', district, 'State:', state);
+
+    // 2. Fetch weather using district (more reliable than pincode)
+    const axios = require('axios');
+    const locationQuery = district || pincode; // Use district if available, else pincode
+    const weatherUrl = `https://api.weatherapi.com/v1/current.json?key=${process.env.WEATHER_API_KEY}&q=${locationQuery}`;
+
+    console.log('[WEATHER] Fetching from API with location:', locationQuery);
+    
+    let weatherRes;
+    try {
+      weatherRes = await axios.get(weatherUrl);
+    } catch (axiosError) {
+      console.log('[WEATHER] API Error:', axiosError.response?.status, axiosError.response?.data);
+      res.locals.data = { isValid: false };
+      res.locals.message = `Weather API error: ${axiosError.response?.data?.error?.message || 'Location not found'}`;
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const weatherData = {
+      location: weatherRes.data.location.name,
+      region: weatherRes.data.location.region,
+      country: weatherRes.data.location.country,
+      temperature_c: weatherRes.data.current.temp_c,
+      temperature_f: weatherRes.data.current.temp_f,
+      condition: weatherRes.data.current.condition.text,
+      humidity: weatherRes.data.current.humidity,
+      wind_kph: weatherRes.data.current.wind_kph,
+      wind_mph: weatherRes.data.current.wind_mph,
+      pressure_mb: weatherRes.data.current.pressure_mb,
+      precip_mm: weatherRes.data.current.precip_mm,
+      feels_like_c: weatherRes.data.current.feels_like_c,
+      uv_index: weatherRes.data.current.uv,
+      visibility_km: weatherRes.data.current.vis_km,
+      icon: weatherRes.data.current.condition.icon,
+      is_day: weatherRes.data.current.is_day
+    };
+
+    console.log('[WEATHER] Weather fetched successfully:', weatherData.condition);
+
+    const response = {
+      farmer_profile: {
+        pincode,
+        district,
+        state,
+        village
+      },
+      weather: weatherData,
+      last_updated: weatherRes.data.current.last_updated
+    };
+
+    new JsonResponse(req, res).jsonSuccess(response, 'Weather data fetched successfully');
+  } catch (error) {
+    console.log('[WEATHER] Error fetching weather:', error.message);
+    console.log('[WEATHER] Stack trace:', error.stack);
+
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || 'Error fetching weather data';
     new JsonResponse(req, res).jsonError();
   }
 };

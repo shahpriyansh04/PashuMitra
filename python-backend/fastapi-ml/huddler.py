@@ -6,20 +6,30 @@ from scipy.spatial.distance import cdist
 import time
 import torch
 import torch.nn as nn
+import json
+from collections import defaultdict
 
 # -----------------------
 # Config
 # -----------------------
-YOLO_MODEL = "best.pt"  # Your trained chicken model
-INPUT_VIDEO = "videoplayback.mp4"
-OUTPUT_VIDEO = "output_chicken_huddling.mp4"
-DETECT_CONF = 0.25  # Lowered from 0.3 for better detection
+YOLO_MODEL = "best.pt"
+INPUT_VIDEO = "input.mp4"
+OUTPUT_VIDEO = "output_simple.mp4"
+OUTPUT_JSON = "analysis_results.json"
+DETECT_CONF = 0.25
 NMS_IOU = 0.45
-MIN_CHICKENS_FOR_HUDDLE = 4  # Renamed from MIN_PIGS
-HUDDLE_DISTANCE_PX = 80  # Adjust if chickens are smaller/larger
+MIN_CHICKENS_FOR_HUDDLE = 4
+HUDDLE_DISTANCE_PX = 80
 HUDDLE_PERSIST_FRAMES = 15
-CLASS_FILTER = [0]  # Detect only chickens (class 0)
-DEVICE = 'cuda'  # Use GPU (change to 'cpu' if no GPU available)
+CLASS_FILTER = [0]
+DEVICE = 'cuda'
+
+# Movement detection config
+MOVEMENT_CHECK_FRAMES = 10  # Check position over last N frames
+MOVEMENT_THRESHOLD_PX = 15  # Minimum distance to consider "moving"
+
+# Performance optimization
+SKIP_FRAMES = 1  # Process every Nth frame (1 = all frames, 2 = every other frame)
 
 # -----------------------
 # Safe loading for PyTorch >=2.6
@@ -44,11 +54,10 @@ torch.serialization.add_safe_globals([
 ])
 
 # -----------------------
-# Load YOLOv8 model on GPU
+# Load YOLOv8 model
 # -----------------------
 print("Loading YOLOv8 chicken model:", YOLO_MODEL)
 
-# Check GPU availability
 if DEVICE != 'cpu':
     if torch.cuda.is_available():
         print(f"✓ GPU Available: {torch.cuda.get_device_name(0)}")
@@ -60,25 +69,48 @@ else:
     print("Using CPU")
 
 model = YOLO(YOLO_MODEL)
-model.to(DEVICE)  # Move model to GPU
+model.to(DEVICE)
 
 # -----------------------
 # Init Deep SORT tracker
 # -----------------------
 tracker = DeepSort(
     max_age=30,
-    n_init=3,  # Increased from 1 for more stable tracking
+    n_init=3,
     nms_max_overlap=1.0,
     max_iou_distance=0.7,
-    embedder="mobilenet",  # Lightweight embedder
-    embedder_gpu=True  # Use GPU for embedder (faster)
+    embedder="mobilenet",
+    embedder_gpu=True if DEVICE == 'cuda' else False
 )
+
+# -----------------------
+# Movement tracking
+# -----------------------
+track_history = defaultdict(list)  # {track_id: [(frame, cx, cy), ...]}
+
+def is_moving(track_id, current_frame, cx, cy):
+    """Determine if a chicken is moving based on centroid history"""
+    history = track_history[track_id]
+    history.append((current_frame, cx, cy))
+    
+    # Keep only recent history
+    history = [h for h in history if current_frame - h[0] <= MOVEMENT_CHECK_FRAMES]
+    track_history[track_id] = history
+    
+    if len(history) < 2:
+        return False
+    
+    # Calculate total distance moved
+    positions = np.array([(h[1], h[2]) for h in history])
+    distances = np.sqrt(np.sum(np.diff(positions, axis=0)**2, axis=1))
+    total_distance = np.sum(distances)
+    
+    return total_distance > MOVEMENT_THRESHOLD_PX
 
 # -----------------------
 # Utility functions
 # -----------------------
 def yolo_to_detections(yolo_results, conf_thresh=DETECT_CONF, class_filter=None):
-    """Convert YOLO results to detection format"""
     detections = []
     r = yolo_results[0]
     boxes = r.boxes
@@ -96,7 +128,6 @@ def yolo_to_detections(yolo_results, conf_thresh=DETECT_CONF, class_filter=None)
     return detections
 
 def extract_centroids_from_tracks(tracks):
-    """Extract center points from confirmed tracks"""
     centroids = []
     for t in tracks:
         if not t.is_confirmed():
@@ -106,24 +137,18 @@ def extract_centroids_from_tracks(tracks):
     return np.array(centroids) if centroids else np.array([])
 
 def detect_huddling(centroids, dist_thresh=HUDDLE_DISTANCE_PX, min_group_size=MIN_CHICKENS_FOR_HUDDLE):
-    """Detect if chickens are huddling together"""
     if centroids is None or len(centroids) < min_group_size:
         return False, []
     
-    # Calculate distance matrix
     dmat = cdist(centroids, centroids)
-    
-    # Find chickens that are close to each other
     close = dmat < dist_thresh
     cluster_sizes = close.sum(axis=1)
-    
-    # Find which chickens are part of a huddle
     huddling_indices = np.where(cluster_sizes >= min_group_size)[0]
     
     return len(huddling_indices) >= min_group_size, huddling_indices
 
 # -----------------------
-# Video I/O
+# Video Processing
 # -----------------------
 cap = cv2.VideoCapture(INPUT_VIDEO)
 if not cap.isOpened():
@@ -141,30 +166,35 @@ print(f"Video: {w}x{h} @ {fps} fps")
 print(f"Total frames: {total_frames}")
 print(f"Output: {OUTPUT_VIDEO}")
 print(f"Device: {DEVICE}")
-print(f"Detecting class: {CLASS_FILTER} (chickens)")
-print("\nProcessing on GPU - This should be fast!")
+print("\nProcessing...")
 print("-" * 60)
 
-# Huddle tracking
+# Analysis data
 huddle_counter = 0
 frame_idx = 0
 start_time = time.time()
-huddle_events = []  # Track huddle events
+huddle_events = []
+movement_log = defaultdict(list)  # {track_id: [(frame, is_moving), ...]}
 
 while True:
     ret, frame = cap.read()
     if not ret:
         break
     frame_idx += 1
+    
+    # Skip frames for faster processing (optional)
+    if SKIP_FRAMES > 1 and frame_idx % SKIP_FRAMES != 0:
+        out.write(frame)  # Write unprocessed frame to maintain video length
+        continue
 
-    # YOLO inference on CPU
+    # YOLO inference
     results = model.predict(
         frame,
         imgsz=640,
         conf=DETECT_CONF,
         iou=NMS_IOU,
         verbose=False,
-        device=DEVICE  # Explicitly use CPU
+        device=DEVICE
     )
     detections_xyxy = yolo_to_detections(results, class_filter=CLASS_FILTER)
 
@@ -185,53 +215,48 @@ while True:
     final_huddle = huddle_counter >= HUDDLE_PERSIST_FRAMES
 
     # Record huddle event
-    if final_huddle and (not huddle_events or huddle_events[-1]['end'] < frame_idx - 30):
-        huddle_events.append({'start': frame_idx, 'end': frame_idx})
+    if final_huddle and (not huddle_events or huddle_events[-1]['end_frame'] < frame_idx - 30):
+        huddle_events.append({
+            'start_frame': frame_idx,
+            'end_frame': frame_idx,
+            'start_time': frame_idx / fps,
+            'end_time': frame_idx / fps
+        })
     elif final_huddle and huddle_events:
-        huddle_events[-1]['end'] = frame_idx
+        huddle_events[-1]['end_frame'] = frame_idx
+        huddle_events[-1]['end_time'] = frame_idx / fps
 
-    # Draw annotations
+    # Draw simple annotations (only boxes and IDs)
     for idx, t in enumerate(confirmed_tracks):
         x1, y1, x2, y2 = map(int, t.to_tlbr())
-        
-        # Color code: red if huddling, green if not
-        is_in_huddle = idx in huddling_indices if len(huddling_indices) > 0 else False
-        color = (0, 0, 255) if is_in_huddle else (10, 200, 255)
-        
-        cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
-        cv2.putText(frame, f"ID:{t.track_id}", (x1, y1-6),
-                   cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1)
-        
-        # Draw centroid
         cx = int((x1 + x2) / 2)
         cy = int((y1 + y2) / 2)
-        cv2.circle(frame, (cx, cy), 3, (0, 255, 0), -1)
-
-    # Huddle warning banner
-    if final_huddle:
-        # Red banner
-        cv2.rectangle(frame, (0, 0), (w, 100), (0, 0, 200), -1)
-        cv2.putText(frame, "HUDDLING DETECTED!", (30, 60),
-                   cv2.FONT_HERSHEY_SIMPLEX, 1.5, (255, 255, 255), 4)
-        cv2.putText(frame, f"Chickens in huddle: {len(huddling_indices)}", (30, 90),
-                   cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-
-    # Status info
-    cv2.putText(frame, f"Frame: {frame_idx}/{total_frames}", (30, h-40),
-               cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-    cv2.putText(frame, f"Chickens tracked: {len(confirmed_tracks)}", (30, h-16),
-               cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+        
+        # Check if moving
+        moving = is_moving(t.track_id, frame_idx, cx, cy)
+        movement_log[t.track_id].append({
+            'frame': frame_idx,
+            'timestamp': frame_idx / fps,
+            'is_moving': bool(moving)  # Convert to native Python bool
+        })
+        
+        # Draw bounding box (simple green)
+        cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+        
+        # Draw ID
+        cv2.putText(frame, f"ID:{t.track_id}", (x1, y1-6),
+                   cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
 
     # Write frame
     out.write(frame)
     
-    # Display (optional, comment out for faster processing)
-    cv2.imshow("chicken-huddle-detection", frame)
-    if cv2.waitKey(1) & 0xFF == 27:  # ESC to quit
-        print("\nStopped by user")
-        break
+    # Optional: Display (COMMENT OUT FOR 3-5x SPEED BOOST)
+    # cv2.imshow("Processing", frame)
+    # if cv2.waitKey(1) & 0xFF == 27:
+    #     print("\nStopped by user")
+    #     break
 
-    # Progress update every 30 frames
+    # Progress update
     if frame_idx % 30 == 0:
         elapsed = time.time() - start_time
         fps_processing = frame_idx / elapsed
@@ -243,6 +268,36 @@ while True:
 end_time = time.time()
 total_time = end_time - start_time
 
+# -----------------------
+# Save analysis results
+# -----------------------
+analysis_results = {
+    'video_info': {
+        'input_video': INPUT_VIDEO,
+        'output_video': OUTPUT_VIDEO,
+        'fps': fps,
+        'total_frames': frame_idx,
+        'duration_seconds': frame_idx / fps,
+        'resolution': {'width': w, 'height': h}
+    },
+    'processing_info': {
+        'processing_time_seconds': total_time,
+        'processing_fps': frame_idx / total_time,
+        'device': DEVICE
+    },
+    'huddle_events': huddle_events,
+    'movement_tracking': {str(k): v for k, v in movement_log.items()},
+    'config': {
+        'min_chickens_for_huddle': MIN_CHICKENS_FOR_HUDDLE,
+        'huddle_distance_px': HUDDLE_DISTANCE_PX,
+        'movement_threshold_px': MOVEMENT_THRESHOLD_PX,
+        'movement_check_frames': MOVEMENT_CHECK_FRAMES
+    }
+}
+
+with open(OUTPUT_JSON, 'w') as f:
+    json.dump(analysis_results, f, indent=2)
+
 # Summary
 print("\n" + "="*60)
 print("PROCESSING COMPLETE")
@@ -252,9 +307,10 @@ print(f"Processing time: {total_time:.1f}s ({total_time/60:.1f} minutes)")
 print(f"Average speed: {frame_idx/total_time:.1f} fps")
 print(f"\nHuddle events detected: {len(huddle_events)}")
 for i, event in enumerate(huddle_events, 1):
-    duration = (event['end'] - event['start']) / fps
-    print(f"  Event {i}: Frames {event['start']}-{event['end']} ({duration:.1f}s)")
-print(f"\nOutput saved: {OUTPUT_VIDEO}")
+    print(f"  Event {i}: {event['start_time']:.1f}s - {event['end_time']:.1f}s")
+print(f"\nChickens tracked: {len(movement_log)}")
+print(f"\nOutput video saved: {OUTPUT_VIDEO}")
+print(f"Analysis results saved: {OUTPUT_JSON}")
 print("="*60)
 
 cap.release()
