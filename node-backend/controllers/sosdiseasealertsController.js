@@ -74,3 +74,13 @@ exports.getAlerts30d = async function (req, res) {
   })
   new JsonResponse(req, res).jsonSuccess(response.data, new Messages().SUCCESSFULLY_RECEIVED)
 }
+
+exports.getAlertsRealTime = async function (req, res) {
+  let sosdiseasealerts = new SosDiseaseAlerts()
+  let allAlerts = await sosdiseasealerts.getAllSosDiseaseAlerts();
+
+  //fetch all alerts that were posted within 1 minute ago
+  let oneMinuteAgo = new Date(Date.now() - 1 * 60 * 1000);
+  allAlerts = allAlerts.filter((alert) => new Date(alert.reported_date) > oneMinuteAgo && alert.user_id !== req.apiUser._id);
+  new JsonResponse(req, res).jsonSuccess(allAlerts, new Messages().SUCCESSFULLY_RECEIVED)
+}

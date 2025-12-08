@@ -17,7 +17,7 @@ router.get('/get-by-id/:id', AuthHelper.verifyToken, new TryCatch(sosdiseasealer
 router.get('/get-all', new TryCatch(sosdiseasealertsController.getAllSosDiseaseAlerts).tryCatchGlobe());
 router.delete('/delete-by-id/:id', AuthHelper.verifyToken, new TryCatch(sosdiseasealertsController.deleteById).tryCatchGlobe());
 router.post("/update-by-id/:id", AuthHelper.verifyToken, new TryCatch(sosdiseasealertsController.updateById).tryCatchGlobe());
-router.get("/get-alerts-30d", AuthHelper.verifyToken, new TryCatch(sosdiseasealertsController.getAlerts30d).tryCatchGlobe());
+router.get("/get-alerts-real-time", AuthHelper.verifyToken, new TryCatch(sosdiseasealertsController.getAlertsRealTime).tryCatchGlobe());
 
 //Entity - SosDiseaseAlerts - End
 
