@@ -251,11 +251,13 @@ export default function TabLayout() {
         }}
       />
 
-      {/* Report tab hidden for now */}
+      {/* Report - visible for vet and cleaner */}
       <Tabs.Screen
         name="report"
         options={{
-          href: null,
+          title: 'Report',
+          tabBarIcon: ({ size, color }) => <FileText size={size} color={color} />,
+          href: (user?.role === 'vet' || user?.role === 'cleaner') ? undefined : null,
         }}
       />
 
