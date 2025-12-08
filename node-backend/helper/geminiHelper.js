@@ -652,4 +652,70 @@ function getDefaultSchema(activity_type) {
   return defaults[activity_type] || {};
 }
 
-module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData };
+/**
+ * Generate AI-powered compliance recommendations based on identified problems
+ * @param {Object} problems - Object containing identified issues with counts and details
+ * @returns {Promise<Array>} Array of AI-generated recommendations
+ */
+async function generateComplianceRecommendations(problems) {
+  try {
+    const prompt = `You are an expert agricultural compliance advisor for livestock farms. Based on the following compliance issues found in farm logs, generate actionable, priority-based recommendations.
+
+Issues Found:
+${JSON.stringify(problems, null, 2)}
+
+Generate exactly 3-5 recommendations in JSON format. Each recommendation should have:
+1. priority: 'URGENT', 'HIGH', 'MEDIUM', or 'LOW' based on severity
+2. title: concise recommendation title (5-10 words)
+3. description: detailed explanation of why this matters (2-3 sentences)
+4. action_items: array of 2-3 specific actions to take
+5. estimated_impact: expected outcome if implemented (e.g., "Reduce mortality by 20%")
+
+Return ONLY valid JSON array, no markdown, no explanation. Example structure:
+[
+  {
+    "priority": "URGENT",
+    "title": "Implement Daily Mortality Monitoring",
+    "description": "...",
+    "action_items": ["...", "..."],
+    "estimated_impact": "..."
+  }
+]`;
+
+    const result = await models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: [
+        {
+          parts: [{ text: prompt }],
+        },
+      ],
+    });
+
+    const text = result.text || result.output_text;
+
+    // Clean JSON response
+    const cleaned = text
+      .replace(/```json\n?/gi, "")
+      .replace(/```\n?/g, "")
+      .trim();
+
+    const jsonStart = cleaned.indexOf("[");
+    const jsonEnd = cleaned.lastIndexOf("]");
+
+    if (jsonStart === -1 || jsonEnd === -1) {
+      console.error("[COMPLIANCE] No valid JSON found in recommendations");
+      return [];
+    }
+
+    const jsonString = cleaned.substring(jsonStart, jsonEnd + 1);
+    const recommendations = JSON.parse(jsonString);
+
+    console.log("[COMPLIANCE] Generated recommendations:", recommendations.length);
+    return recommendations;
+  } catch (error) {
+    console.error("[COMPLIANCE] Error generating recommendations:", error.message);
+    return [];
+  }
+}
+
+module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData, generateComplianceRecommendations };

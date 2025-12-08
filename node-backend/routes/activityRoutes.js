@@ -3,6 +3,7 @@ const router = express.Router();
 const AuthHelper = require('../helper/JWTAuthHelper');
 const TryCatch = require('../helper/TryCatch');
 const activityController = require('../controllers/activityController');
+const complianceAnalysisController = require('../controllers/complianceAnalysisController');
 const upload = require('../helper/multerConfig');
 
 // Create activity log (protected) - supports both JSON and form-data
@@ -91,5 +92,19 @@ router.post('/create-trusted-supplier', (req, res, next) => {
 
 // Check inventory for a specific product (protected)
 router.get('/check-inventory-product/:type/:product_name', AuthHelper.verifyToken, new TryCatch(activityController.checkInventoryProduct).tryCatchGlobe());
+
+// ===== COMPLIANCE ANALYSIS ROUTES =====
+
+// Get compliance analysis for farmer (protected) - all-time historical data
+// farmer_id extracted from JWT token, no body needed
+router.get('/compliance-analysis', AuthHelper.verifyToken, new TryCatch(complianceAnalysisController.getComplianceAnalysis).tryCatchGlobe());
+
+// Regenerate compliance analysis (bypass cache) (protected)
+// farmer_id extracted from JWT token, no body needed
+router.post('/compliance-analysis/regenerate', AuthHelper.verifyToken, new TryCatch(complianceAnalysisController.regenerateComplianceAnalysis).tryCatchGlobe());
+
+// Get compliance trend data (protected) - historical progression by month
+// farmer_id extracted from JWT token, no body needed
+router.get('/compliance-analysis/trend', AuthHelper.verifyToken, new TryCatch(complianceAnalysisController.getComplianceTrend).tryCatchGlobe());
 
 module.exports = router;
