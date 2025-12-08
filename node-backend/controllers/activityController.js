@@ -1651,3 +1651,49 @@ exports.getAnalysisResults = async (req, res) => {
     });
   }
 };
+
+exports.getTodayActivityLogs = async (req, res) => {
+  try {
+    if (!req.apiUser || !req.apiUser._id) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized"
+      });
+    }
+
+    const farmer_id = req.apiUser._id;
+
+    // Get start of today and end of today
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const startOfDay = today.getTime();
+    const endOfDay = startOfDay + 24 * 60 * 60 * 1000; // 24 hours later
+
+    console.log("[TODAY_LOGS] Fetching logs for farmer:", farmer_id);
+    console.log("[TODAY_LOGS] Date range:", new Date(startOfDay), "to", new Date(endOfDay));
+
+    // Query ActivityLog for today's entries
+    const todayLogs = await ActivityLog.find({
+      farmer_id: farmer_id,
+      created_at: {
+        $gte: startOfDay,
+        $lt: endOfDay
+      }
+    }).sort({ created_at: -1 });
+
+    console.log("[TODAY_LOGS] Found", todayLogs.length, "logs for today");
+
+    return res.status(200).json({
+      success: true,
+      data: todayLogs,
+      count: todayLogs.length,
+      date: new Date(startOfDay).toDateString()
+    });
+  } catch (error) {
+    console.log("[TODAY_LOGS] Error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to fetch today's activity logs"
+    });
+  }
+};

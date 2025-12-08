@@ -97,6 +97,9 @@ router.post('/create-trusted-supplier', (req, res, next) => {
 // Check inventory for a specific product (protected)
 router.get('/check-inventory-product/:type/:product_name', AuthHelper.verifyToken, new TryCatch(activityController.checkInventoryProduct).tryCatchGlobe());
 
+// Get all activity logs for today (protected)
+router.get('/today', AuthHelper.verifyToken, new TryCatch(activityController.getTodayActivityLogs).tryCatchGlobe());
+
 // ===== COMPLIANCE ANALYSIS ROUTES =====
 
 // Get compliance analysis for farmer (protected) - all-time historical data
