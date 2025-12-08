@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Thermometer,
   Droplets,
@@ -46,6 +46,7 @@ import {
 import { Task } from '../types';
 import api from '../services/api';
 import toast, { Toaster } from 'react-hot-toast';
+import analysisResults from '../../analysis_results.json';
 
 // UI Components
 import { StatCard } from '../components/ui/stat-card';
@@ -327,32 +328,40 @@ const Dashboard = () => {
       setIsLoadingTemps(false);
     }
   };
-  // Fetch movement tracking data
+  // Load movement tracking data from JSON file
   const fetchMovementData = async () => {
     try {
       setIsLoadingMovement(true);
-      const response = await fetch('https://face5a956f11.ngrok-free.app/movement', {
-        headers: {
-          'ngrok-skip-browser-warning': 'true',
-        }
-      });
-      const data = await response.json();
-      if (data.status === 'success') {
-        setMovementData(data);
-      }
+      // Import directly from JSON file
+      // Wrap in success format to match expected structure
+      const data = {
+        status: 'success',
+        ...analysisResults
+      };
+      setMovementData(data);
     } catch (error: any) {
-      console.error('Error fetching movement data:', error);
+      console.error('Error loading movement data:', error);
       toast.error('Failed to load movement tracking data');
     } finally {
       setIsLoadingMovement(false);
     }
   };
 
-  // Get stationary animals at current timestamp
-  const getStationaryAnimals = () => {
-    if (!movementData || !movementData.movement_tracking) return [];
+  // Get stationary animals statistics - memoized for performance
+  const stationaryStats = useMemo(() => {
+    if (!movementData || !movementData.movement_tracking) {
+      return {
+        total: 0,
+        totalAnimals: 0,
+        percentage: 0,
+        idRanges: [] as Array<{ range: string; count: number }>,
+        sampleIds: [] as string[],
+      };
+    }
 
-    const stationaryAnimals: any[] = [];
+    const stationaryAnimals: Array<{ id: string; numericId: number }> = [];
+    const allTrackIds = Object.keys(movementData.movement_tracking);
+    const totalAnimals = allTrackIds.length;
 
     Object.entries(movementData.movement_tracking).forEach(([trackId, movements]: [string, any]) => {
       // Find the closest frame to current video time (assuming 8 FPS)
@@ -364,16 +373,62 @@ const Dashboard = () => {
       });
 
       if (closestMovement && !closestMovement.is_moving) {
+        const numericId = parseInt(trackId) || 0;
         stationaryAnimals.push({
           id: trackId,
-          frame: closestMovement.frame,
-          timestamp: closestMovement.timestamp,
+          numericId,
         });
       }
     });
 
-    return stationaryAnimals;
-  };
+    // Sort by ID for range calculation
+    stationaryAnimals.sort((a, b) => a.numericId - b.numericId);
+
+    // Calculate ID ranges (group by 50s)
+    const idRanges: Array<{ range: string; count: number }> = [];
+    const rangeMap = new Map<string, number>();
+
+    stationaryAnimals.forEach((animal) => {
+      const rangeStart = Math.floor(animal.numericId / 50) * 50;
+      const rangeEnd = rangeStart + 49;
+      const rangeKey = `${rangeStart}-${rangeEnd}`;
+      rangeMap.set(rangeKey, (rangeMap.get(rangeKey) || 0) + 1);
+    });
+
+    rangeMap.forEach((count, range) => {
+      idRanges.push({ range: `#${range}`, count });
+    });
+
+    idRanges.sort((a, b) => {
+      const aStart = parseInt(a.range.split('-')[0].replace('#', ''));
+      const bStart = parseInt(b.range.split('-')[0].replace('#', ''));
+      return aStart - bStart;
+    });
+
+    // Get sample IDs (first 5, middle 2, last 5)
+    const sampleIds: string[] = [];
+    if (stationaryAnimals.length > 0) {
+      const first = stationaryAnimals.slice(0, 5).map(a => a.id);
+      const middle = stationaryAnimals.length > 10
+        ? stationaryAnimals.slice(Math.floor(stationaryAnimals.length / 2), Math.floor(stationaryAnimals.length / 2) + 2).map(a => a.id)
+        : [];
+      const last = stationaryAnimals.length > 5
+        ? stationaryAnimals.slice(-5).map(a => a.id)
+        : [];
+      sampleIds.push(...first, ...middle, ...last);
+    }
+
+    const total = stationaryAnimals.length;
+    const percentage = totalAnimals > 0 ? (total / totalAnimals) * 100 : 0;
+
+    return {
+      total,
+      totalAnimals,
+      percentage,
+      idRanges,
+      sampleIds: [...new Set(sampleIds)], // Remove duplicates
+    };
+  }, [movementData, currentVideoTime]);
 
   useEffect(() => {
     const video = cctvVideoRef.current;
@@ -386,6 +441,7 @@ const Dashboard = () => {
     video.addEventListener('timeupdate', handleTimeUpdate);
     return () => video.removeEventListener('timeupdate', handleTimeUpdate);
   }, []);
+
 
   // Fetch weather data from API
   const fetchWeatherData = async () => {
@@ -806,31 +862,102 @@ const Dashboard = () => {
                     </button>
                   </div>
 
-                  {getStationaryAnimals().length > 0 ? (
-                    <div className="p-4 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200">
-                      <div className="flex items-start gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
-                          <AlertTriangle className="w-4 h-4 text-amber-600" />
+                  {stationaryStats.total > 0 ? (
+                    <div className="p-5 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200">
+                      {/* Header */}
+                      <div className="flex items-start gap-3 mb-4">
+                        <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
+                          <AlertTriangle className="w-5 h-5 text-amber-600" />
                         </div>
                         <div className="flex-1">
-                          <p className="font-medium text-amber-800 text-sm">Stationary Animals Detected</p>
+                          <p className="font-semibold text-amber-900 text-base">Stationary Animals Detected</p>
                           <p className="text-xs text-amber-700 mt-1">
-                            {getStationaryAnimals().length} animal(s) not moving at current timestamp
+                            {stationaryStats.total} of {stationaryStats.totalAnimals} animals not moving at current timestamp
                           </p>
-                          <div className="flex flex-wrap gap-2 mt-3">
-                            {getStationaryAnimals().map((animal) => (
-                              <div
-                                key={animal.id}
-                                className="px-3 py-1.5 rounded-lg bg-white/60 border border-amber-200"
-                              >
-                                <span className="text-xs font-medium text-amber-800">
-                                  Animal #{animal.id}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
                         </div>
                       </div>
+
+                      {/* Key Statistics */}
+                      <div className="grid grid-cols-2 gap-4 mb-4">
+                        <div className="p-3 rounded-lg bg-white/60 border border-amber-200">
+                          <p className="text-xs text-amber-600 mb-1">Stationary Rate</p>
+                          <p className="text-2xl font-bold text-amber-800">{stationaryStats.percentage.toFixed(1)}%</p>
+                        </div>
+                        <div className="p-3 rounded-lg bg-white/60 border border-amber-200">
+                          <p className="text-xs text-amber-600 mb-1">Total Stationary</p>
+                          <p className="text-2xl font-bold text-amber-800">{stationaryStats.total}</p>
+                        </div>
+                      </div>
+
+                      {/* Progress Bar */}
+                      <div className="mb-4">
+                        <div className="flex items-center justify-between text-xs text-amber-700 mb-2">
+                          <span>Activity Status</span>
+                          <span>{stationaryStats.totalAnimals - stationaryStats.total} active</span>
+                        </div>
+                        <div className="w-full h-3 bg-white/60 rounded-full overflow-hidden border border-amber-200">
+                          <div
+                            className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
+                            style={{ width: `${100 - stationaryStats.percentage}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-amber-600 mt-1">
+                          <span>Active: {stationaryStats.totalAnimals - stationaryStats.total}</span>
+                          <span>Stationary: {stationaryStats.total}</span>
+                        </div>
+                      </div>
+
+                      {/* ID Range Distribution */}
+                      {stationaryStats.idRanges.length > 0 && (
+                        <div className="mb-4">
+                          <p className="text-xs font-semibold text-amber-800 mb-2">Distribution by ID Range</p>
+                          <div className="space-y-2">
+                            {stationaryStats.idRanges.slice(0, 5).map((range, idx) => (
+                              <div key={idx} className="flex items-center gap-2">
+                                <div className="flex-1">
+                                  <div className="flex items-center justify-between text-xs mb-1">
+                                    <span className="text-amber-700 font-medium">{range.range}</span>
+                                    <span className="text-amber-600">{range.count} animals</span>
+                                  </div>
+                                  <div className="w-full h-2 bg-white/60 rounded-full overflow-hidden">
+                                    <div
+                                      className="h-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-300"
+                                      style={{ width: `${(range.count / stationaryStats.total) * 100}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                            {stationaryStats.idRanges.length > 5 && (
+                              <p className="text-xs text-amber-600 text-center">
+                                +{stationaryStats.idRanges.length - 5} more range(s)
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Sample IDs */}
+                      {stationaryStats.sampleIds.length > 0 && (
+                        <div className="pt-3 border-t border-amber-200">
+                          <p className="text-xs font-semibold text-amber-800 mb-2">Sample IDs (showing representative selection)</p>
+                          <div className="flex flex-wrap gap-2">
+                            {stationaryStats.sampleIds.slice(0, 12).map((id) => (
+                              <span
+                                key={id}
+                                className="px-2 py-1 rounded-md bg-white/80 border border-amber-200 text-xs font-medium text-amber-700"
+                              >
+                                #{id}
+                              </span>
+                            ))}
+                            {stationaryStats.total > 12 && (
+                              <span className="px-2 py-1 rounded-md bg-white/80 border border-amber-200 text-xs font-medium text-amber-600">
+                                +{stationaryStats.total - 12} more
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200">

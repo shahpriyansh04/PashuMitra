@@ -30,6 +30,7 @@ import {
   ChevronDown,
   User,
   RefreshCw,
+  Package,
 } from 'lucide-react';
 import pdfGenerationService from '../services/pdfGenerationService';
 import api from '../services/api';
@@ -55,7 +56,8 @@ type LogFormType =
   | 'morbidity'
   | 'egg_production'
   | 'feed_check'
-  | 'general_note';
+  | 'general_note'
+  | 'inventory_log';
 
 const logTypeConfig: Record<LogFormType, { label: string; icon: any; color: string }> = {
   visitor_entry: { label: 'Visitor Entry', icon: User, color: 'blue' },
@@ -71,6 +73,7 @@ const logTypeConfig: Record<LogFormType, { label: string; icon: any; color: stri
   egg_production: { label: 'Egg Production', icon: Egg, color: 'yellow' },
   feed_check: { label: 'Feed Check', icon: Utensils, color: 'emerald' },
   general_note: { label: 'General Note', icon: StickyNote, color: 'slate' },
+  inventory_log: { label: 'Inventory Log', icon: Package, color: 'indigo' },
 };
 
 const locationOptions = ['poultry_shed_1', 'poultry_shed_2', 'pig_pen_1', 'pig_pen_2'];
@@ -203,6 +206,13 @@ const Logs = () => {
   const [generalNoteForm, setGeneralNoteForm] = useState({
     location: 'poultry_shed_1', note: '',
     date: new Date().toISOString().slice(0, 10), time: ''
+  });
+  const [inventoryForm, setInventoryForm] = useState({
+    type: 'food', // 'food' or 'tool'
+    source_of_purchase: '',
+    date_of_purchase: new Date().toISOString().slice(0, 10),
+    name_of_product: '',
+    quantity_of_purchase: ''
   });
 
   // Compliance analysis data from API
@@ -361,6 +371,14 @@ const Logs = () => {
           date: generalNoteForm.date,
           time: generalNoteForm.time,
         };
+      case 'inventory_log':
+        return {
+          type: inventoryForm.type,
+          source_of_purchase: inventoryForm.source_of_purchase,
+          date_of_purchase: inventoryForm.date_of_purchase,
+          name_of_product: inventoryForm.name_of_product,
+          quantity_of_purchase: inventoryForm.quantity_of_purchase,
+        };
       default:
         return {};
     }
@@ -394,6 +412,7 @@ const Logs = () => {
           disease_report: diseaseReportForm,
           feed_check: feedCheckForm,
           general_note: generalNoteForm,
+          inventory_log: { date: inventoryForm.date_of_purchase },
         };
         const form = formMap[selectedLogType];
         return {
@@ -423,13 +442,99 @@ const Logs = () => {
       // Show loading toast
       toast.loading('Saving voice log...', { id: 'save-voice-log' });
 
-      // Call API with value field (AI will parse it)
-      await api.post('/activity/create', {
-        activity_type: selectedLogType,
-        value: transcribedText.trim(),
-      });
+      // Special handling for inventory_log
+      if (selectedLogType === 'inventory_log') {
+        try {
+          await api.post('/activity/create-inventory-log', {
+            activity_type: selectedLogType,
+            value: transcribedText.trim(),
+          });
 
-      toast.success('Voice log saved successfully!', { id: 'save-voice-log' });
+          toast.success('Voice log saved successfully!', { id: 'save-voice-log' });
+
+          // Clear transcribed text and reset accumulated text ref
+          setTranscribedText('');
+          accumulatedTextRef.current = '';
+
+          // Refresh logs if View Logs tab is active
+          if (activeTab === 'view') {
+            fetchActivityLogs();
+          }
+          return; // Exit early on success
+        } catch (error: any) {
+          // Handle 409 as success case (pending verification)
+          if (error.response?.status === 409) {
+            console.log('409 Response received (voice):', error.response?.data);
+
+            // Store pending verification ID in localStorage
+            // Backend returns: { status: 'conflict', data: { activity: created, isNewSource: true }, message: '...' }
+            // where created is the ActivityLog with _id
+            const responseData = error.response?.data;
+            const pendingId =
+              responseData?.data?.activity?._id ||  // Most likely location
+              responseData?.data?.activity?.id ||
+              responseData?.data?._id ||
+              responseData?.data?.id ||
+              responseData?._id ||
+              responseData?.id ||
+              responseData?.message?.match(/id[:\s]+([a-f0-9]{24})/i)?.[1] ||
+              responseData?.data?.message?.match(/id[:\s]+([a-f0-9]{24})/i)?.[1];
+
+            console.log('409 Response data (voice):', responseData);
+            console.log('Extracted pending ID (voice):', pendingId);
+
+            if (pendingId) {
+              const pendingItems = JSON.parse(localStorage.getItem('pendingInventoryVerifications') || '[]');
+
+              // Check if this ID already exists to avoid duplicates
+              if (!pendingItems.some((item: any) => item.id === pendingId)) {
+                const newPendingItem = {
+                  id: pendingId,
+                  transcribed_text: transcribedText.trim(),
+                  date_of_purchase: new Date().toISOString().slice(0, 10),
+                  timestamp: new Date().toISOString(),
+                };
+
+                pendingItems.push(newPendingItem);
+                localStorage.setItem('pendingInventoryVerifications', JSON.stringify(pendingItems));
+
+                console.log('Saved to localStorage (voice):', newPendingItem);
+                console.log('All pending items:', pendingItems);
+
+                // Trigger custom event to update navbar
+                window.dispatchEvent(new CustomEvent('inventoryVerificationPending'));
+              } else {
+                console.log('ID already exists in pending verifications');
+              }
+            } else {
+              console.warn('Could not extract ID from 409 response');
+            }
+
+            toast.success('Voice log submitted. Pending to be added to Verified Purchases.', { id: 'save-voice-log', duration: 5000 });
+
+            // Clear transcribed text and reset accumulated text ref
+            setTranscribedText('');
+            accumulatedTextRef.current = '';
+
+            // Refresh logs if View Logs tab is active
+            if (activeTab === 'view') {
+              fetchActivityLogs();
+            }
+            return; // Exit early - don't treat as error
+          } else {
+            // Only throw if it's not a 409
+            throw error;
+          }
+        }
+      } else {
+        // Call API with value field (AI will parse it)
+        await api.post('/activity/create', {
+          activity_type: selectedLogType,
+          value: transcribedText.trim(),
+        });
+
+        toast.success('Voice log saved successfully!', { id: 'save-voice-log' });
+      }
 
       // Clear transcribed text and reset accumulated text ref
       setTranscribedText('');
@@ -490,6 +595,18 @@ const Logs = () => {
         toast.error('Please enter a note');
         return;
       }
+      if (selectedLogType === 'inventory_log' && !inventoryForm.name_of_product.trim()) {
+        toast.error('Please enter product name');
+        return;
+      }
+      if (selectedLogType === 'inventory_log' && !inventoryForm.source_of_purchase.trim()) {
+        toast.error('Please enter source of purchase');
+        return;
+      }
+      if (selectedLogType === 'inventory_log' && !inventoryForm.quantity_of_purchase.trim()) {
+        toast.error('Please enter quantity');
+        return;
+      }
 
       // Get entry/exit dates and times
       const { entryDate, entryTime, exitDate, exitTime } = getEntryExitDates();
@@ -497,17 +614,118 @@ const Logs = () => {
       // Show loading toast
       toast.loading('Saving log entry...', { id: 'save-log' });
 
-      // Call API (token is automatically included via api interceptor)
-      await api.post('/activity/create', {
-        activity_type: selectedLogType,
-        activity_json,
-        entryDate,
-        entryTime,
-        exitDate,
-        exitTime,
-      });
+      // Special handling for inventory_log
+      if (selectedLogType === 'inventory_log') {
+        try {
+          await api.post('/activity/create-inventory-log', {
+            activity_type: selectedLogType,
+            activity_json,
+            entryDate: inventoryForm.date_of_purchase,
+            entryTime: '',
+          });
 
-      toast.success('Log saved successfully!', { id: 'save-log' });
+          toast.success('Inventory log saved successfully!', { id: 'save-log' });
+
+          // Refresh logs if View Logs tab is active
+          if (activeTab === 'view') {
+            fetchActivityLogs();
+          }
+
+          // Reset form
+          setInventoryForm({
+            type: 'food',
+            source_of_purchase: '',
+            date_of_purchase: new Date().toISOString().slice(0, 10),
+            name_of_product: '',
+            quantity_of_purchase: ''
+          });
+          return; // Exit early on success
+        } catch (error: any) {
+          // Handle 409 as success case (pending verification)
+          if (error.response?.status === 409) {
+            console.log('409 Response received:', error.response?.data);
+
+            // Store pending verification ID in localStorage
+            // Backend returns: { status: 'conflict', data: { activity: created, isNewSource: true }, message: '...' }
+            // where created is the ActivityLog with _id
+            const responseData = error.response?.data;
+            const pendingId =
+              responseData?.data?.activity?._id ||  // Most likely location
+              responseData?.data?.activity?.id ||
+              responseData?.data?._id ||
+              responseData?.data?.id ||
+              responseData?._id ||
+              responseData?.id ||
+              responseData?.message?.match(/id[:\s]+([a-f0-9]{24})/i)?.[1] ||
+              responseData?.data?.message?.match(/id[:\s]+([a-f0-9]{24})/i)?.[1];
+
+            console.log('409 Response data:', responseData);
+            console.log('Extracted pending ID:', pendingId);
+
+            if (pendingId) {
+              const pendingItems = JSON.parse(localStorage.getItem('pendingInventoryVerifications') || '[]');
+
+              // Check if this ID already exists to avoid duplicates
+              if (!pendingItems.some((item: any) => item.id === pendingId)) {
+                const newPendingItem = {
+                  id: pendingId,
+                  name_of_product: inventoryForm.name_of_product,
+                  quantity_of_purchase: inventoryForm.quantity_of_purchase,
+                  source_of_purchase: inventoryForm.source_of_purchase,
+                  type: inventoryForm.type,
+                  date_of_purchase: inventoryForm.date_of_purchase,
+                  timestamp: new Date().toISOString(),
+                };
+
+                pendingItems.push(newPendingItem);
+                localStorage.setItem('pendingInventoryVerifications', JSON.stringify(pendingItems));
+
+                console.log('Saved to localStorage:', newPendingItem);
+                console.log('All pending items:', pendingItems);
+
+                // Trigger custom event to update navbar
+                window.dispatchEvent(new CustomEvent('inventoryVerificationPending'));
+              } else {
+                console.log('ID already exists in pending verifications');
+              }
+            } else {
+              console.warn('Could not extract ID from 409 response');
+            }
+
+            toast.success('Inventory log submitted. Pending to be added to Verified Purchases.', { id: 'save-log', duration: 5000 });
+
+            // Refresh logs if View Logs tab is active
+            if (activeTab === 'view') {
+              fetchActivityLogs();
+            }
+
+            // Reset form
+            setInventoryForm({
+              type: 'food',
+              source_of_purchase: '',
+              date_of_purchase: new Date().toISOString().slice(0, 10),
+              name_of_product: '',
+              quantity_of_purchase: ''
+            });
+            return; // Exit early - don't treat as error
+          } else {
+            // Only throw if it's not a 409
+            throw error;
+          }
+        }
+      } else {
+        // Call API (token is automatically included via api interceptor)
+        await api.post('/activity/create', {
+          activity_type: selectedLogType,
+          activity_json,
+          entryDate,
+          entryTime,
+          exitDate,
+          exitTime,
+        });
+
+        toast.success('Log saved successfully!', { id: 'save-log' });
+      }
 
       // Refresh logs if View Logs tab is active
       if (activeTab === 'view') {
@@ -515,7 +733,7 @@ const Logs = () => {
       }
 
       // Reset form based on type
-      switch (selectedLogType) {
+      switch (selectedLogType as LogFormType) {
         case 'visitor_entry':
           setVisitorForm({
             visitor_name: '', purpose: '', ppe_used: 'yes', footbath_used: 'yes',
@@ -589,6 +807,18 @@ const Logs = () => {
             location: 'poultry_shed_1', note: '',
             date: new Date().toISOString().slice(0, 10), time: ''
           });
+          break;
+        case 'inventory_log' as LogFormType:
+          setInventoryForm({
+            type: 'food',
+            source_of_purchase: '',
+            date_of_purchase: new Date().toISOString().slice(0, 10),
+            name_of_product: '',
+            quantity_of_purchase: ''
+          });
+          break;
+        default:
+          // Handle any other types
           break;
       }
     } catch (error: any) {
@@ -902,18 +1132,30 @@ const Logs = () => {
       setIsLoadingLogs(true);
       const response = await api.get(`/activity/get-by-farmer/${farmerId}`);
 
+      // Get pending verifications from localStorage
+      const pendingVerifications = JSON.parse(localStorage.getItem('pendingInventoryVerifications') || '[]');
+      const pendingIds = new Set(pendingVerifications.map((item: any) => item.id));
+
       // Transform API response to match UI format
-      const transformedLogs = (response.data?.data || response.data || []).map((log: any) => ({
-        id: log._id || log.id,
-        timestamp: log.entryDate || log.createdAt || new Date().toISOString(),
-        type: log.activity_type || 'other',
-        description: log.description || log.value || 'No description',
-        metadata: {
-          status: log.activity_json?.status || log.meta?.status || '',
-          ...log.activity_json,
-          ...log.meta,
-        },
-      }));
+      const transformedLogs = (response.data?.data || response.data || []).map((log: any) => {
+        const logId = log._id || log.id;
+        const isInventoryLog = (log.activity_type || 'other') === 'inventory_log';
+        const isPending = isInventoryLog && pendingIds.has(logId);
+
+        return {
+          id: logId,
+          timestamp: log.entryDate || log.createdAt || new Date().toISOString(),
+          type: log.activity_type || 'other',
+          description: log.description || log.value || 'No description',
+          metadata: {
+            status: log.activity_json?.status || log.meta?.status || '',
+            ...log.activity_json,
+            ...log.meta,
+          },
+          // Check if this log is pending verification
+          isPendingVerification: isPending,
+        };
+      });
 
       setActivityLogs(transformedLogs);
       setCurrentPage(1); // Reset to first page when logs are fetched
@@ -930,6 +1172,32 @@ const Logs = () => {
   useEffect(() => {
     if (activeTab === 'view') {
       fetchActivityLogs();
+    }
+  }, [activeTab]);
+
+  // Refresh logs when localStorage changes (for pending verifications)
+  useEffect(() => {
+    if (activeTab === 'view') {
+      const handleStorageChange = () => {
+        // Re-check pending verifications and update logs
+        setActivityLogs(prevLogs => prevLogs.map(log => ({
+          ...log,
+          isPendingVerification: (() => {
+            const pendingItems = JSON.parse(localStorage.getItem('pendingInventoryVerifications') || '[]');
+            return pendingItems.some((item: any) => item.id === log.id);
+          })(),
+        })));
+      };
+
+      window.addEventListener('inventoryVerificationPending', handleStorageChange);
+      window.addEventListener('inventoryVerificationCompleted', handleStorageChange);
+      window.addEventListener('storage', handleStorageChange);
+
+      return () => {
+        window.removeEventListener('inventoryVerificationPending', handleStorageChange);
+        window.removeEventListener('inventoryVerificationCompleted', handleStorageChange);
+        window.removeEventListener('storage', handleStorageChange);
+      };
     }
   }, [activeTab]);
 
@@ -1117,37 +1385,37 @@ const Logs = () => {
       case 'mortality':
         const selectedMethod = mortalityForm.disposal_method as keyof typeof mortalityDisposalMethods;
         const allStepsCompleted = mortalityForm.checklist.length > 0 && mortalityForm.checklist.every(step => step === true);
-        
+
         return (
           <div className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div><label className={labelClass}>Date</label><input type="date" value={mortalityForm.date} onChange={(e) => setMortalityForm({ ...mortalityForm, date: e.target.value })} className={inputClass} /></div>
               <div><label className={labelClass}>Count</label><input type="number" min="0" value={mortalityForm.count} onChange={(e) => setMortalityForm({ ...mortalityForm, count: parseInt(e.target.value) || 0 })} className={inputClass} /></div>
               <div><label className={labelClass}>Mortality Percentage</label><input type="number" min="0" max="100" step="0.1" value={mortalityForm.mortality_percent} onChange={(e) => setMortalityForm({ ...mortalityForm, mortality_percent: parseFloat(e.target.value) || 0 })} className={inputClass} /></div>
-              
+
               {/* Disposal Method Dropdown */}
               <div>
                 <label className={labelClass}>Disposal Method *</label>
-                <select 
-                  value={mortalityForm.disposal_method} 
+                <select
+                  value={mortalityForm.disposal_method}
                   onChange={(e) => {
                     const newMethod = e.target.value;
                     if (newMethod) {
                       const steps = mortalityDisposalMethods[newMethod as keyof typeof mortalityDisposalMethods]?.steps || [];
-                      setMortalityForm({ 
-                        ...mortalityForm, 
+                      setMortalityForm({
+                        ...mortalityForm,
                         disposal_method: newMethod,
                         checklist: new Array(steps.length).fill(false)
                       });
                       setIsDisposalModalOpen(true);
                     } else {
-                      setMortalityForm({ 
-                        ...mortalityForm, 
+                      setMortalityForm({
+                        ...mortalityForm,
                         disposal_method: '',
                         checklist: []
                       });
                     }
-                  }} 
+                  }}
                   className={selectClass}
                 >
                   <option value="">Select a disposal method</option>
@@ -1298,6 +1566,16 @@ const Logs = () => {
             <div><label className={labelClass}>Date</label><input type="date" value={generalNoteForm.date} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, date: e.target.value })} className={inputClass} /></div>
             <div><label className={labelClass}>Time</label><input type="time" value={generalNoteForm.time} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, time: e.target.value })} className={inputClass} /></div>
             <div className="md:col-span-2"><label className={labelClass}>Note</label><textarea value={generalNoteForm.note} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, note: e.target.value })} rows={4} className={cn(inputClass, 'resize-none')} placeholder="Enter your notes here..." /></div>
+          </div>
+        );
+      case 'inventory_log':
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label className={labelClass}>Type</label><select value={inventoryForm.type} onChange={(e) => setInventoryForm({ ...inventoryForm, type: e.target.value as 'food' | 'tool' })} className={selectClass}><option value="food">Food</option><option value="tool">Tool</option></select></div>
+            <div><label className={labelClass}>Date of Purchase</label><input type="date" value={inventoryForm.date_of_purchase} onChange={(e) => setInventoryForm({ ...inventoryForm, date_of_purchase: e.target.value })} className={inputClass} /></div>
+            <div className="md:col-span-2"><label className={labelClass}>Name of Product</label><input type="text" value={inventoryForm.name_of_product} onChange={(e) => setInventoryForm({ ...inventoryForm, name_of_product: e.target.value })} className={inputClass} placeholder="e.g., Feed, Medicine, etc." /></div>
+            <div className="md:col-span-2"><label className={labelClass}>Source of Purchase</label><input type="text" value={inventoryForm.source_of_purchase} onChange={(e) => setInventoryForm({ ...inventoryForm, source_of_purchase: e.target.value })} className={inputClass} placeholder="e.g., XYZ Suppliers" /></div>
+            <div className="md:col-span-2"><label className={labelClass}>Quantity of Purchase</label><input type="text" value={inventoryForm.quantity_of_purchase} onChange={(e) => setInventoryForm({ ...inventoryForm, quantity_of_purchase: e.target.value })} className={inputClass} placeholder="e.g., 50 kg, 10 units, etc." /></div>
           </div>
         );
       default:
@@ -1819,15 +2097,23 @@ const Logs = () => {
                           </td>
                           <td className="px-6 py-4 text-sm text-slate-600 max-w-xs truncate">{log.description}</td>
                           <td className="px-6 py-4 whitespace-nowrap">
-                            {log.metadata?.status && (
-                              <span className={cn("inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold",
-                                log.metadata.status.toLowerCase() === 'completed' || log.metadata.status.toLowerCase() === 'disinfected'
-                                  ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
-                              )}>
-                                {(log.metadata.status.toLowerCase() === 'completed' || log.metadata.status.toLowerCase() === 'disinfected') && <CheckCircle2 className="w-3 h-3" />}
-                                {log.metadata.status}
-                              </span>
-                            )}
+                            <div className="flex flex-col gap-2">
+                              {log.metadata?.status && (
+                                <span className={cn("inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold w-fit",
+                                  log.metadata.status.toLowerCase() === 'completed' || log.metadata.status.toLowerCase() === 'disinfected'
+                                    ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+                                )}>
+                                  {(log.metadata.status.toLowerCase() === 'completed' || log.metadata.status.toLowerCase() === 'disinfected') && <CheckCircle2 className="w-3 h-3" />}
+                                  {log.metadata.status}
+                                </span>
+                              )}
+                              {(log as any).isPendingVerification && log.type === 'inventory_log' && (
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-700 w-fit">
+                                  <AlertTriangle className="w-3 h-3" />
+                                  Verification Pending
+                                </span>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -2127,17 +2413,17 @@ const Logs = () => {
                   const isCurrentStep = index === 0 || mortalityForm.checklist[index - 1] === true;
                   const isCompleted = mortalityForm.checklist[index] === true;
                   const isDisabled = !isCurrentStep && !isCompleted;
-                  
+
                   return (
-                    <label 
-                      key={index} 
+                    <label
+                      key={index}
                       className={cn(
                         "flex items-start gap-3 p-4 rounded-xl border-2 transition-all",
-                        isDisabled 
-                          ? "bg-slate-50 border-slate-100 opacity-50 cursor-not-allowed" 
+                        isDisabled
+                          ? "bg-slate-50 border-slate-100 opacity-50 cursor-not-allowed"
                           : isCompleted
-                          ? "bg-emerald-50 border-emerald-500 cursor-pointer"
-                          : "bg-white border-slate-200 hover:border-emerald-300 cursor-pointer group"
+                            ? "bg-emerald-50 border-emerald-500 cursor-pointer"
+                            : "bg-white border-slate-200 hover:border-emerald-300 cursor-pointer group"
                       )}
                     >
                       <div className="flex items-center gap-2 min-w-[24px] mt-0.5">
@@ -2189,10 +2475,10 @@ const Logs = () => {
                     </span>
                   </div>
                   <div className="bg-slate-200 rounded-full h-3 overflow-hidden">
-                    <div 
+                    <div
                       className="bg-gradient-to-r from-emerald-500 to-teal-500 h-full transition-all duration-300"
-                      style={{ 
-                        width: `${(mortalityForm.checklist.filter(Boolean).length / mortalityForm.checklist.length) * 100}%` 
+                      style={{
+                        width: `${(mortalityForm.checklist.filter(Boolean).length / mortalityForm.checklist.length) * 100}%`
                       }}
                     />
                   </div>
