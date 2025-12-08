@@ -152,3 +152,59 @@
 .rotate-y-180 {
   transform: rotateY(180deg);
 }
+
+/* PDF highlight */
+.pdf-highlight {
+  background: rgba(251, 191, 36, 0.35) !important; /* amber-400 @ ~35% opacity */
+  color: inherit;
+}
+
+/* Ensure react-pdf text layer overlays the canvas */
+.react-pdf__Page {
+  position: relative;
+}
+
+.react-pdf__Page__canvas {
+  position: relative;
+  z-index: 1;
+}
+
+.react-pdf__Page__textContent {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.react-pdf__Page__textContent span {
+  pointer-events: none;
+}
+
+/* Google Translate Widget Styling - Hide all default UI */
+.goog-te-banner-frame,
+.goog-te-gadget,
+.goog-te-gadget-simple,
+.skiptranslate,
+.goog-te-gadget-icon,
+#google_translate_element {
+  display: none !important;
+}
+
+body {
+  top: 0 !important;
+  position: static !important;
+}
+
+.goog-te-banner-frame.skiptranslate {
+  display: none !important;
+}
+
+/* Hide the language selector dropdown that Google Translate creates, but keep it functional */
+.goog-te-combo {
+  position: absolute !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+}

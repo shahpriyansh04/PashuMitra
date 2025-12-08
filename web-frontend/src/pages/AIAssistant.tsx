@@ -1,9 +1,14 @@
-import { useState, useEffect, useRef } from 'react';
-import { Send, Mic, MessageSquare, Cloud, Activity, Newspaper, Shield, Lightbulb, Bot, CheckCircle2, Circle } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { Send, Mic, MessageSquare, Cloud, Activity, Newspaper, Shield, Lightbulb, Bot, CheckCircle2, Circle, FileText } from 'lucide-react';
+import { Document, Page, pdfjs } from 'react-pdf';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { ChatMessage } from '../types';
 import { GlowCard } from '../components/ui/glow-card';
 import { GradientText } from '../components/ui/sparkles-text';
 import { cn } from '../lib/utils';
+import 'react-pdf/dist/Page/AnnotationLayer.css';
+import 'react-pdf/dist/Page/TextLayer.css';
+pdfjs.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 const AIAssistant = () => {
   type AnalysisStatus = 'pending' | 'in_progress' | 'done';
@@ -30,14 +35,11 @@ const AIAssistant = () => {
   const [currentAnalyzingAgent, setCurrentAnalyzingAgent] = useState<string>('');
   const [analysisSteps, setAnalysisSteps] = useState<AnalysisStep[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const pdfUrl = new URL('../../test.pdf', import.meta.url).href;
+  const highlightTerms = ['Head of the Information Technology Department', 'Leading a team'];
+  const highlightPage = 1; // 1-based page number
+  const highlightFollowingItems = 2; // approximate additional text items to highlight after the phrase
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages, isLoading]);
 
   const agentInfo = [
     { type: 'weather', label: 'Weather Agent', icon: Cloud, color: 'blue', description: 'Real-time weather monitoring' },
@@ -475,6 +477,73 @@ const AIAssistant = () => {
 
 
           </div>
+        </div>
+
+        {/* PDF Viewer - Full Width Below */}
+        <div className="mt-8">
+          <GlowCard glowColor="blue">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                <FileText className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-800">Reference Document</h3>
+                <p className="text-xs text-slate-500">test.pdf</p>
+              </div>
+            </div>
+            <div className="relative border border-slate-200 rounded-xl bg-white overflow-hidden">
+              <Document file={pdfUrl} loading={<div className="p-6 text-slate-500">Loading PDF...</div>}>
+                <div className="relative w-full flex justify-center bg-slate-50 py-4">
+                  <div className="relative shadow-md">
+                    {(() => {
+                      // Track text item indices so we can highlight a span after the trigger phrase.
+                      let textItemCounter = -1;
+                      let highlightStartIndex: number | null = null;
+                      return (
+                        <Page
+                          pageNumber={highlightPage}
+                          renderTextLayer
+                          renderAnnotationLayer={false}
+                          customTextRenderer={(textItem) => {
+                            textItemCounter += 1;
+                            const text = textItem.str;
+                            const lowerText = text.toLowerCase();
+
+                            // If we've already started highlighting, continue for the configured span.
+                            let shouldHighlight =
+                              highlightStartIndex !== null &&
+                              textItemCounter <= highlightStartIndex + highlightFollowingItems;
+
+                            // If the current text contains any trigger term, start highlighting from here.
+                            const hitsTerm = highlightTerms.some(term => {
+                              const lowerTerm = term.toLowerCase();
+                              if (lowerText.includes(lowerTerm)) return true;
+                              // Also match if this text item is exactly one of the words in the term (in case the PDF splits words).
+                              return lowerTerm.split(' ').some(word => word && lowerText === word);
+                            });
+
+                            if (hitsTerm) {
+                              highlightStartIndex = textItemCounter;
+                              shouldHighlight = true;
+                            }
+
+                            return shouldHighlight
+                              ? `<span class="pdf-highlight">${text}</span>`
+                              : text;
+                          }}
+                          width={1200}
+                        />
+                      );
+                    })()}
+                  </div>
+                </div>
+              </Document>
+              <div className="p-3 text-xs text-slate-500 border-t border-slate-200 flex items-center justify-between">
+                <span>Highlighting snippet: "{highlightTerms[0]}" on page {highlightPage}</span>
+                <span className="text-amber-600">Highlight uses text matching; exact positioning depends on PDF text spans.</span>
+              </div>
+            </div>
+          </GlowCard>
         </div>
       </div>
     </div>

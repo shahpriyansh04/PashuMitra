@@ -66,6 +66,8 @@ const Dashboard = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoadingChecklist, setIsLoadingChecklist] = useState(false);
   const [isSubmittingTask, setIsSubmittingTask] = useState(false);
+  const [sensorTemps, setSensorTemps] = useState<{ time: string; temperature: number }[]>([]);
+  const [isLoadingTemps, setIsLoadingTemps] = useState(false);
 
   // Fetch daily checklist from API
   const fetchDailyChecklist = async () => {
@@ -254,6 +256,37 @@ const Dashboard = () => {
     if (waterIntake < 70 || waterIntake > 160) return 'warning';
     return 'healthy';
   };
+
+  // Fetch temperature time series from sensors
+  const fetchSensorTemps = async () => {
+    try {
+      setIsLoadingTemps(true);
+      const res = await api.get('/sensor/get-all');
+      const raw = res.data?.data || [];
+      const mapped = raw
+        .map((item: any) => {
+          const tempVal = item?.sensorData?.distance_cm;
+          const parsed = Number(tempVal);
+          const temperature = Number.isFinite(parsed) ? parsed : 50; // default to 50 when absent/invalid
+          return {
+            time: new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            temperature,
+            createdAt: item.createdAt,
+          };
+        })
+        .sort((a: any, b: any) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+      setSensorTemps(mapped);
+    } catch (error: any) {
+      console.error('Error fetching sensor temps:', error);
+      toast.error(error.response?.data?.message || 'Failed to load sensor data');
+    } finally {
+      setIsLoadingTemps(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchSensorTemps();
+  }, []);
 
   return (
     <div className="min-h-screen">
@@ -786,6 +819,79 @@ const Dashboard = () => {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Temperature Time Series (below IoT Sensors & Critical Alerts) */}
+      <div className="relative z-10 space-y-6 pb-8 px-0 md:px-0 max-w-7xl mx-auto">
+        <GlowCard glowColor="blue">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/25">
+                <Thermometer className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-slate-800">Temperature Trend</h3>
+                <p className="text-xs text-slate-500">Live readings from sensors (°C)</p>
+              </div>
+            </div>
+            <button
+              onClick={fetchSensorTemps}
+              disabled={isLoadingTemps}
+              className={cn(
+                'px-3 py-2 text-sm font-semibold rounded-xl border transition-all',
+                isLoadingTemps
+                  ? 'border-slate-200 text-slate-400 bg-slate-50 cursor-not-allowed'
+                  : 'border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-700'
+              )}
+            >
+              {isLoadingTemps ? 'Refreshing...' : 'Refresh'}
+            </button>
+          </div>
+
+          <div className="h-[360px] bg-gradient-to-b from-white via-slate-50 to-white rounded-xl border border-slate-100 px-4 py-3">
+            {isLoadingTemps ? (
+              <div className="h-full flex flex-col items-center justify-center gap-3 text-slate-500">
+                <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
+                <span className="text-sm font-medium">Loading temperature data...</span>
+              </div>
+            ) : sensorTemps.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center gap-2 text-slate-500">
+                <Thermometer className="w-7 h-7 text-slate-300" />
+                <span className="text-sm font-medium">No sensor data available</span>
+                <span className="text-xs text-slate-400">Check your sensors or refresh</span>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={sensorTemps} margin={{ top: 20, right: 20, left: 0, bottom: 10 }}>
+                  <defs>
+                    <linearGradient id="tempGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="time" tick={{ fill: '#94a3b8', fontSize: 12 }} />
+                  <YAxis tick={{ fill: '#94a3b8', fontSize: 12 }} domain={['auto', 'auto']} />
+                  <Tooltip
+                    contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0' }}
+                    labelStyle={{ color: '#475569', fontWeight: 600 }}
+                    formatter={(value: any) => [`${value} °C`, 'Temperature']}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="temperature"
+                    stroke="#0ea5e9"
+                    strokeWidth={2.2}
+                    fillOpacity={1}
+                    fill="url(#tempGradient)"
+                    dot={{ r: 3, fill: '#0ea5e9', strokeWidth: 0 }}
+                    activeDot={{ r: 5, stroke: '#0ea5e9', strokeWidth: 2 }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </GlowCard>
       </div>
 
       {/* Task Modal */}

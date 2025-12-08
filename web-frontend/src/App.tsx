@@ -13,6 +13,7 @@ import Gamification from './pages/Gamification';
 import GovernmentSchemes from './pages/GovernmentSchemes';
 import VideoConference from './pages/VideoConference';
 import QRScan from './pages/QRScan';
+import { useEffect } from 'react';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, isInitializing } = useAuth();
@@ -31,6 +32,86 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 
 const AppContent = () => {
   const { isAuthenticated } = useAuth();
+
+  useEffect(() => {
+    // Prevent multiple initializations
+    if ((window as any).googleTranslateInitialized) {
+      return;
+    }
+
+    // Create hidden container once
+    let hiddenContainer = document.getElementById('google_translate_element');
+    if (!hiddenContainer) {
+      hiddenContainer = document.createElement('div');
+      hiddenContainer.id = 'google_translate_element';
+      hiddenContainer.style.display = 'none';
+      document.body.appendChild(hiddenContainer);
+    }
+
+    // Add styles once (check if already added)
+    if (!document.getElementById('google-translate-hide-styles')) {
+      const style = document.createElement('style');
+      style.id = 'google-translate-hide-styles';
+      style.textContent = `
+        .goog-te-banner-frame,
+        .goog-te-gadget,
+        .goog-te-gadget-simple,
+        .skiptranslate {
+          display: none !important;
+        }
+        body {
+          top: 0 !important;
+        }
+        .goog-te-banner-frame.skiptranslate {
+          display: none !important;
+        }
+        .goog-te-gadget-icon {
+          display: none !important;
+        }
+        #google_translate_element {
+          display: none !important;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    // Define the callback function for Google Translate (only once)
+    if (!(window as any).googleTranslateElementInit) {
+      (window as any).googleTranslateElementInit = () => {
+        // Only initialize if not already initialized
+        if (!(window as any).googleTranslateInstance) {
+          try {
+            (window as any).googleTranslateInstance = new (window as any).google.translate.TranslateElement(
+              {
+                pageLanguage: 'en',
+                includedLanguages: 'en,hi,te,ta,kn,ml,gu,pa,bn,mr,or,as',
+                layout: (window as any).google.translate.TranslateElement.InlineLayout.SIMPLE,
+                autoDisplay: false,
+              },
+              'google_translate_element'
+            );
+          } catch (error) {
+            console.error('Error initializing Google Translate:', error);
+          }
+        }
+      };
+    }
+
+    // Check if script is already loaded
+    if (!document.querySelector('script[src*="translate.google.com"]')) {
+      const script = document.createElement('script');
+      script.src = "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+      script.async = true;
+      document.body.appendChild(script);
+      (window as any).googleTranslateInitialized = true;
+    }
+
+    // Cleanup function
+    return () => {
+      // Don't remove script or container on unmount to prevent re-initialization issues
+      // The script and container can persist across route changes
+    };
+  }, [])
 
   return (
     <Routes>
