@@ -8,7 +8,6 @@ import {
   Thermometer,
   Droplets,
   Loader2,
-  ChevronRight,
   CheckCircle2,
   XCircle,
   TrendingUp,
@@ -19,7 +18,6 @@ import {
   Egg,
   Video,
   FileText,
-  Target,
   Clock,
   Clipboard,
   Zap,
@@ -77,36 +75,36 @@ interface DiseaseAtRisk {
 }
 
 interface DiseaseRiskAnalysis {
-  diseases_at_risk: DiseaseAtRisk[];
-  detailed_reasons: string[];
-  implications_for_farmer: string;
-  immediate_action_plan: string[];
-  next_steps_1_to_7_days: string[];
+  diseases_at_risk?: DiseaseAtRisk[];
+  detailed_reasons?: string[];
+  implications_for_farmer?: string;
+  immediate_action_plan?: string[];
+  next_steps_1_to_7_days?: string[];
 }
 
 interface ComplianceData {
-  animal_type: string;
-  data_period: {
-    start_date: string;
-    end_date: string;
-    days: number;
+  animal_type?: string;
+  data_period?: {
+    start_date?: string;
+    end_date?: string;
+    days?: number;
   };
-  sensor_data: SensorData[];
-  mortality: MortalityData[];
-  disease_report: any[];
-  morbidity: MorbidityData[];
-  egg_production: EggProductionData[];
-  cctv_activity: CCTVActivityData[];
-  microphone_audio: AudioPatternData[];
+  sensor_data?: SensorData[];
+  mortality?: MortalityData[];
+  disease_report?: any[];
+  morbidity?: MorbidityData[];
+  egg_production?: EggProductionData[];
+  cctv_activity?: CCTVActivityData[];
+  microphone_audio?: AudioPatternData[];
 }
 
 interface ExpertSystemResponse {
-  success: boolean;
-  data: {
-    compliance_data: ComplianceData;
-    disease_risk_analysis: DiseaseRiskAnalysis;
+  success?: boolean;
+  data?: {
+    compliance_data?: ComplianceData;
+    disease_risk_analysis?: DiseaseRiskAnalysis | null;
   };
-  message: string;
+  message?: string;
 }
 
 const ExpertSystem = () => {
@@ -132,11 +130,33 @@ const ExpertSystem = () => {
         end_date: endDate,
       });
 
-      setData(response.data);
+      console.log('Expert System Response:', response.data);
+
+      // Normalize response shape (API sometimes returns data directly, sometimes nested)
+      const payload = response.data || {};
+      const compliance =
+        payload?.data?.compliance_data ||
+        payload?.data ||
+        null;
+      const riskAnalysis = payload?.data?.disease_risk_analysis || null;
+
+      if (!compliance) {
+        throw new Error('Invalid response structure');
+      }
+
+      setData({
+        success: payload?.success,
+        message: payload?.message,
+        data: {
+          compliance_data: compliance,
+          disease_risk_analysis: riskAnalysis,
+        },
+      });
       toast.success('Analysis complete!', { id: 'expert-analysis' });
     } catch (error: any) {
       console.error('Error fetching expert analysis:', error);
       toast.error(error.response?.data?.message || 'Failed to fetch analysis', { id: 'expert-analysis' });
+      setData(null);
     } finally {
       setIsLoading(false);
     }
@@ -188,8 +208,18 @@ const ExpertSystem = () => {
     }
   };
 
+  // Derived, safe-access helpers
+  const compliance = data?.data?.compliance_data;
+  const riskAnalysis = data?.data?.disease_risk_analysis;
+  const sensorData = compliance?.sensor_data || [];
+  const mortalityData = compliance?.mortality || [];
+  const morbidityData = compliance?.morbidity || [];
+  const eggData = compliance?.egg_production || [];
+  const cctvData = compliance?.cctv_activity || [];
+  const audioData = compliance?.microphone_audio || [];
+
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen pt-5">
       <Toaster position="top-right" />
 
       <div className="space-y-8 pb-8">
@@ -322,7 +352,7 @@ const ExpertSystem = () => {
             </div>
 
             {/* Overview Section */}
-            {activeSection === 'overview' && (
+            {activeSection === 'overview' && compliance && (
               <div className="space-y-6">
                 {/* Data Period Summary */}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -332,7 +362,7 @@ const ExpertSystem = () => {
                       <span className="text-sm text-slate-600">Animal Type</span>
                     </div>
                     <p className="text-xl font-bold text-slate-800 capitalize">
-                      {data.data.compliance_data.animal_type}
+                      {compliance?.animal_type || 'N/A'}
                     </p>
                   </div>
                   <div className="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-100">
@@ -341,7 +371,7 @@ const ExpertSystem = () => {
                       <span className="text-sm text-slate-600">Analysis Period</span>
                     </div>
                     <p className="text-xl font-bold text-slate-800">
-                      {data.data.compliance_data.data_period.days} Days
+                      {compliance?.data_period?.days || 0} Days
                     </p>
                   </div>
                   <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100">
@@ -350,7 +380,7 @@ const ExpertSystem = () => {
                       <span className="text-sm text-slate-600">Sensor Readings</span>
                     </div>
                     <p className="text-xl font-bold text-slate-800">
-                      {data.data.compliance_data.sensor_data.length}
+                      {sensorData.length}
                     </p>
                   </div>
                   <div className="p-4 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-100">
@@ -359,7 +389,7 @@ const ExpertSystem = () => {
                       <span className="text-sm text-slate-600">Observations</span>
                     </div>
                     <p className="text-xl font-bold text-slate-800">
-                      {data.data.compliance_data.morbidity.reduce((acc, m) => acc + m.observations.length, 0)}
+                      {morbidityData.reduce((acc, m) => acc + (m?.observations?.length || 0), 0)}
                     </p>
                   </div>
                 </div>
@@ -377,38 +407,38 @@ const ExpertSystem = () => {
                       </div>
                     </div>
                     <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                      {data.data.compliance_data.sensor_data.map((sensor, idx) => (
+                      {sensorData.map((sensor, idx) => (
                         <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                           <div className="flex items-center justify-between mb-2">
                             <span className="text-xs font-medium text-slate-500">
-                              {sensor.date} • {sensor.time}
+                              {sensor?.date || 'N/A'} • {sensor?.time || 'N/A'}
                             </span>
                           </div>
                           <div className="grid grid-cols-3 gap-2">
                             <div className="text-center">
                               <div className="flex items-center justify-center gap-1 text-orange-600">
                                 <Thermometer className="w-3 h-3" />
-                                <span className="font-bold">{sensor.temperature.toFixed(1)}°C</span>
+                                <span className="font-bold">{sensor?.temperature?.toFixed(1) || '0.0'}°C</span>
                               </div>
                               <p className="text-[10px] text-slate-500">Temperature</p>
                             </div>
                             <div className="text-center">
                               <div className="flex items-center justify-center gap-1 text-blue-600">
                                 <Droplets className="w-3 h-3" />
-                                <span className="font-bold">{sensor.humidity.toFixed(1)}%</span>
+                                <span className="font-bold">{sensor?.humidity?.toFixed(1) || '0.0'}%</span>
                               </div>
                               <p className="text-[10px] text-slate-500">Humidity</p>
                             </div>
                             <div className="text-center">
                               <div className="flex items-center justify-center gap-1 text-cyan-600">
                                 <Droplets className="w-3 h-3" />
-                                <span className="font-bold">{sensor.water_level.toFixed(1)}%</span>
+                                <span className="font-bold">{sensor?.water_level?.toFixed(1) || '0.0'}%</span>
                               </div>
                               <p className="text-[10px] text-slate-500">Water Level</p>
                             </div>
                           </div>
                         </div>
-                      ))}
+                      )) || <p className="text-sm text-slate-500 text-center py-4">No sensor data available</p>}
                     </div>
                   </GlowCard>
 
@@ -424,7 +454,7 @@ const ExpertSystem = () => {
                       </div>
                     </div>
                     <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                      {data.data.compliance_data.mortality.map((mortality, idx) => (
+                      {mortalityData.map((mortality, idx) => (
                         <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-medium text-slate-500">{mortality.date}</span>
@@ -458,7 +488,7 @@ const ExpertSystem = () => {
                       </div>
                     </div>
                     <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                      {data.data.compliance_data.morbidity.map((morbidity, idx) => (
+                      {morbidityData.map((morbidity, idx) => (
                         <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                           <div className="flex items-center justify-between mb-2">
                             <span className="text-xs font-medium text-slate-500">{morbidity.date}</span>
@@ -497,7 +527,7 @@ const ExpertSystem = () => {
                       </div>
                     </div>
                     <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                      {data.data.compliance_data.egg_production.map((egg, idx) => (
+                      {eggData.map((egg, idx) => (
                         <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-medium text-slate-500">{egg.date}</span>
@@ -540,7 +570,7 @@ const ExpertSystem = () => {
                       </div>
                     </div>
                     <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                      {data.data.compliance_data.cctv_activity.map((cctv, idx) => (
+                      {cctvData.map((cctv, idx) => (
                         <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
                           <div>
                             <span className="text-xs font-medium text-slate-500">{cctv.date} • {cctv.time}</span>
@@ -568,7 +598,7 @@ const ExpertSystem = () => {
                       </div>
                     </div>
                     <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                      {data.data.compliance_data.microphone_audio.map((audio, idx) => (
+                      {audioData.map((audio, idx) => (
                         <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
                           <div className="flex items-center gap-3">
                             <span className="text-2xl">{getAudioPatternIcon(audio.audio_pattern)}</span>
@@ -597,9 +627,9 @@ const ExpertSystem = () => {
             {activeSection === 'analysis' && (
               <div className="space-y-6">
                 {/* Disease Risk Cards */}
-                {data.data.disease_risk_analysis.diseases_at_risk.length > 0 && (
+                {riskAnalysis?.diseases_at_risk?.length ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {data.data.disease_risk_analysis.diseases_at_risk.map((disease, idx) => (
+                    {riskAnalysis.diseases_at_risk.map((disease, idx) => (
                       <GlowCard key={idx} glowColor="red">
                         <div className="flex items-start justify-between mb-4">
                           <div className="flex items-center gap-3">
@@ -623,6 +653,13 @@ const ExpertSystem = () => {
                       </GlowCard>
                     ))}
                   </div>
+                ) : (
+                  <GlowCard glowColor="orange">
+                    <div className="flex items-center gap-3">
+                      <AlertTriangle className="w-4 h-4 text-amber-600" />
+                      <p className="text-sm text-slate-700">No disease risk detected for this period or analysis not available.</p>
+                    </div>
+                  </GlowCard>
                 )}
 
                 {/* Detailed Reasons */}
@@ -637,7 +674,7 @@ const ExpertSystem = () => {
                     </div>
                   </div>
                   <div className="space-y-3">
-                    {data.data.disease_risk_analysis.detailed_reasons.map((reason, idx) => (
+                    {riskAnalysis?.detailed_reasons?.map((reason, idx) => (
                       <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-amber-50 border border-amber-100">
                         <div className="w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
                           {idx + 1}
@@ -661,7 +698,7 @@ const ExpertSystem = () => {
                   </div>
                   <div className="p-4 rounded-xl bg-gradient-to-br from-red-50 to-rose-50 border border-red-200">
                     <p className="text-sm text-slate-700 leading-relaxed">
-                      {data.data.disease_risk_analysis.implications_for_farmer}
+                      {riskAnalysis?.implications_for_farmer || 'No implications provided.'}
                     </p>
                   </div>
                 </GlowCard>
@@ -678,7 +715,7 @@ const ExpertSystem = () => {
                     </div>
                   </div>
                   <div className="space-y-3">
-                    {data.data.disease_risk_analysis.immediate_action_plan.map((action, idx) => (
+                    {riskAnalysis?.immediate_action_plan?.map((action, idx) => (
                       <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-emerald-50 border border-emerald-100 group hover:bg-emerald-100 transition-colors">
                         <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center text-sm font-bold flex-shrink-0">
                           {idx + 1}
@@ -701,7 +738,7 @@ const ExpertSystem = () => {
                     </div>
                   </div>
                   <div className="space-y-3">
-                    {data.data.disease_risk_analysis.next_steps_1_to_7_days.map((step, idx) => (
+                    {riskAnalysis?.next_steps_1_to_7_days?.map((step, idx) => (
                       <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-blue-50 border border-blue-100 group hover:bg-blue-100 transition-colors">
                         <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-500 text-white flex items-center justify-center flex-shrink-0">
                           <Clipboard className="w-4 h-4" />

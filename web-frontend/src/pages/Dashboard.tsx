@@ -349,7 +349,7 @@ const Dashboard = () => {
 
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen pt-5">
       <Toaster position="top-right" />
       {/* Subtle background pattern */}
       <div className="fixed inset-0 bg-dot-pattern pointer-events-none opacity-50" />
