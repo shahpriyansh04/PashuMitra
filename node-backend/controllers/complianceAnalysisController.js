@@ -36,6 +36,7 @@ function getSeverityFromImpactScore(score) {
  * Get compliance analysis for a farmer
  * Generates comprehensive dashboard with all-time historical data
  * farmer_id extracted from JWT token (req.apiUser._id)
+ * No caching - always generates fresh data
  */
 async function getComplianceAnalysis(req, res) {
   try {
@@ -51,18 +52,8 @@ async function getComplianceAnalysis(req, res) {
       return res.status(400).json(new JsonResponse(false, 'Invalid farmer ID', {}));
     }
 
-    // Check if cached analysis exists and is fresh (within 7 days)
-    const cachedAnalysis = await ComplianceAnalysis.findOne({ farmer_id });
-    const now = new Date();
-    const cacheExpiry = cachedAnalysis ? new Date(cachedAnalysis.calculated_at.getTime() + cachedAnalysis.cached_for_days * 24 * 60 * 60 * 1000) : null;
-
-    if (cachedAnalysis && cacheExpiry > now) {
-      console.log('[COMPLIANCE] Returning cached analysis');
-      return res.status(200).json(new JsonResponse(true, 'Compliance analysis retrieved (cached)', cachedAnalysis));
-    }
-
-    // ===== REGENERATE ANALYSIS =====
-    console.log('[COMPLIANCE] Regenerating analysis from scratch');
+    // ===== GENERATE ANALYSIS (NO CACHING) =====
+    console.log('[COMPLIANCE] Generating analysis from scratch');
 
     // 1. Fetch all activities for farmer (all-time, entire history)
     const allActivities = await ActivityLog.find({ farmer_id }).sort({ entryDate: -1 });
@@ -248,24 +239,13 @@ async function getComplianceAnalysis(req, res) {
 }
 
 /**
- * Force regeneration of compliance analysis (bypass cache)
+ * Regenerate compliance analysis (same as getComplianceAnalysis now - no caching)
  * farmer_id extracted from JWT token (req.apiUser._id)
  */
 async function regenerateComplianceAnalysis(req, res) {
   try {
-    if (!req.apiUser || !req.apiUser._id) {
-      return res.status(401).json(new JsonResponse(false, 'Unauthorized - invalid token', {}));
-    }
-
-    const farmer_id = req.apiUser._id;
-
-    console.log('[COMPLIANCE] Force regenerating analysis for farmer:', farmer_id);
-
-    // Clear cached version
-    await ComplianceAnalysis.deleteOne({ farmer_id });
-    console.log('[COMPLIANCE] Cleared cache, regenerating...');
-
-    // Call getComplianceAnalysis to regenerate
+    console.log('[COMPLIANCE] Regenerating analysis...');
+    // Just call getComplianceAnalysis since caching is removed
     return getComplianceAnalysis(req, res);
   } catch (error) {
     console.error('[COMPLIANCE] Error regenerating:', error.message);
