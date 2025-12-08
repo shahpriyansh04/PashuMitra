@@ -44,3 +44,4 @@ __pycache__/
 *.pt
 *.pth
 *.mp4
+chroma_db/
