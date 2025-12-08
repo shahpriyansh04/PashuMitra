@@ -54,7 +54,7 @@ import { API_ENDPOINTS } from '@/lib/config';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 // --- Configuration ---
-const API_URL = 'https://57d899b05a8b.ngrok-free.app'; 
+const API_URL = 'http://172.16.211.2:8000'; 
 
 // --- Color Palette ---
 const COLORS = {
