@@ -193,8 +193,8 @@ def save_to_json(data, state_name=None, month=None, filename=None):
 def main():
     """Main function"""
     # Configure these variables
-    state_name = "punjab"
-    month = "dec"
+    state_name = "maharashtra"
+    month = "jan"
     
     # Scrape data
     data = scrape_disease_data(state_name, month)
