@@ -1,5 +1,6 @@
 # from urllib.request import Request
 from fastapi import FastAPI, HTTPException, Body, Request
+from fastapi.middleware.cors import CORSMiddleware
 import requests
 from pydantic import BaseModel
 from typing import Optional
@@ -14,6 +15,15 @@ from vaccine_prediction import (
 from main_router import QueryRouter
 
 app = FastAPI(title="Vaccine Roadmap & Disease Forecast API")
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://localhost:3000"],  # React dev server and Node backend
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 class ForecastRequest(BaseModel):
     farmer_id: Optional[str] = "692ad38336ce3cb17f5ff7c1"

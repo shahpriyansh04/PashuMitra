@@ -124,7 +124,7 @@ const Layout = ({ children }: LayoutProps) => {
       icon: <Landmark className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
     {
-      name: 'Expert System',
+      name: 'Disease',
       link: '/expert-system',
       icon: <Brain className="h-4 w-4 text-neutral-500 dark:text-white" />
     }
