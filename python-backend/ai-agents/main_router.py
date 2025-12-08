@@ -11,7 +11,7 @@ from langchain_core.output_parsers import StrOutputParser
 from alerts_handler import AlertsHandler
 from weather_handler import WeatherHandler
 from rag_handler import RAGHandler
-
+import requests
 load_dotenv()
 
 class QueryRouter:
@@ -62,6 +62,9 @@ Respond with ONLY one word: ALERTS, WEATHER, or RAG"""),
         # Get routing decision
         route = self.routing_chain.invoke({"query": user_query}).strip().upper()
         print(f"\n📍 ROUTING TO: {route}")
+        print("Language")
+        print(kwargs)
+        
         print(f"{'-'*80}")
         
         # Route to appropriate handler
@@ -159,8 +162,15 @@ async def chat(request:Request):
         body = await request.json()
         farmer_id = body.get("farmer_id")
         language = body.get("language")
-        pincode = body.get("pincode")
-
+        query = body.get("query")
+        pincode_body = requests.get(url=f'http://localhost:3000/farmer/get-by-id/{farmer_id}')
+        pincode_body = pincode_body.json()
+        pincode = pincode_body.get("data").get("location").get("pincode")
+        farm_type = pincode_body.get("data").get("species").get("species_type")
+        print(language)
+        res = router.route_query(user_query=query,language=language,farm_type=farm_type,pincode=pincode)
+        return res
         
     except Exception as e:
+        print(e)
         raise e 
