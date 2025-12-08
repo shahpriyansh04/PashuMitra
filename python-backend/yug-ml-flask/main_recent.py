@@ -1,0 +1,161 @@
+from fastapi import FastAPI, HTTPException, Body
+from pydantic import BaseModel
+from typing import Optional
+import uvicorn
+from vaccine_prediction import (
+    get_farmer_context,
+    get_disease_data,
+    filter_diseases_by_farm_type,
+    get_predicted_diseases,
+    get_disease_info_via_llm
+)
+
+app = FastAPI(title="Vaccine Roadmap & Disease Forecast API")
+
+class ForecastRequest(BaseModel):
+    farmer_id: Optional[str] = "692ad38336ce3cb17f5ff7c1"
+    month: Optional[str] = "jan"
+
+class VaccineRoadmapRequest(BaseModel):
+    farmer_id: Optional[str] = "692ad38336ce3cb17f5ff7c1"
+    month: Optional[str] = "jan"
+
+@app.get("/")
+def read_root():
+    return {
+        "message": "Vaccine Roadmap & Disease Forecast API",
+        "endpoints": [
+            "/forecast_nivedi_data",
+            "/vaccine_roadmap_before_forecast"
+        ]
+    }
+
+@app.post("/forecast_nivedi_data")
+async def forecast_nivedi_data(request: ForecastRequest = Body(default=ForecastRequest())):
+    """
+    Returns filtered disease forecast data based on farmer's location and farm type
+    """
+    try:
+        # Get farmer context
+        current_farmer_context = get_farmer_context(request.farmer_id)
+        if not current_farmer_context:
+            raise HTTPException(status_code=404, detail="Farmer context not found")
+        
+        state = current_farmer_context["current_farmer_state"]
+        farm_type = current_farmer_context["current_farmer_farmtype"]
+        district = current_farmer_context["current_farmer_district"]
+        
+        # Get disease data
+        disease_data = get_disease_data(state, request.month)
+        if not disease_data:
+            raise HTTPException(status_code=404, detail="No disease data found for the specified state and month")
+        
+        # Filter diseases by farm type
+        filtered_diseases = filter_diseases_by_farm_type(disease_data, current_farmer_context)
+        
+        if not filtered_diseases:
+            return {
+                "success": True,
+                "message": "No diseases found for the specified farm type",
+                "data": {
+                    "farmer_id": request.farmer_id,
+                    "state": state,
+                    "district": district,
+                    "farm_type": farm_type,
+                    "month": request.month,
+                    "filtered_diseases": []
+                }
+            }
+        
+        # Get unique disease names
+        predicted_disease_names = get_predicted_diseases(filtered_diseases)
+        
+        return {
+            "success": True,
+            "message": "Disease forecast data retrieved successfully",
+            "data": {
+                "farmer_id": request.farmer_id,
+                "state": state,
+                "district": district,
+                "farm_type": farm_type,
+                "month": request.month,
+                "total_diseases": len(filtered_diseases),
+                "unique_diseases": len(predicted_disease_names),
+                "predicted_diseases": predicted_disease_names,
+                "filtered_diseases": filtered_diseases
+            }
+        }
+        
+    except HTTPException as he:
+        raise he
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+@app.post("/vaccine_roadmap_before_forecast")
+async def vaccine_roadmap_before_forecast(request: VaccineRoadmapRequest = Body(default=VaccineRoadmapRequest())):
+    """
+    Returns complete vaccine roadmap with 4-week preventive care schedule for forecasted diseases
+    """
+    try:
+        # Get farmer context
+        current_farmer_context = get_farmer_context(request.farmer_id)
+        if not current_farmer_context:
+            raise HTTPException(status_code=404, detail="Farmer context not found")
+        
+        state = current_farmer_context["current_farmer_state"]
+        farm_type = current_farmer_context["current_farmer_farmtype"]
+        district = current_farmer_context["current_farmer_district"]
+        
+        # Get disease data
+        disease_data = get_disease_data(state, request.month)
+        if not disease_data:
+            raise HTTPException(status_code=404, detail="No disease data found for the specified state and month")
+        
+        # Filter diseases by farm type
+        filtered_diseases = filter_diseases_by_farm_type(disease_data, current_farmer_context)
+        
+        if not filtered_diseases:
+            return {
+                "success": True,
+                "message": "No diseases found for the specified farm type",
+                "data": {
+                    "farmer_id": request.farmer_id,
+                    "state": state,
+                    "district": district,
+                    "farm_type": farm_type,
+                    "month": request.month,
+                    "vaccine_roadmap": "No preventive measures needed - no diseases forecasted for your farm type."
+                }
+            }
+        
+        # Get unique disease names
+        predicted_disease_names = get_predicted_diseases(filtered_diseases)
+        
+        # Get LLM-generated vaccine roadmap
+        llm_response = get_disease_info_via_llm(predicted_disease_names, current_farmer_context)
+        vaccine_roadmap = llm_response.content
+        
+        return {
+            "success": True,
+            "message": "Vaccine roadmap generated successfully",
+            "data": {
+                "farmer_id": request.farmer_id,
+                "state": state,
+                "district": district,
+                "farm_type": farm_type,
+                "month": request.month,
+                "total_diseases_forecasted": len(filtered_diseases),
+                "unique_diseases": len(predicted_disease_names),
+                "predicted_diseases": predicted_disease_names,
+                "vaccine_roadmap": vaccine_roadmap
+            }
+        }
+        
+    except HTTPException as he:
+        raise he
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=8000)
+
