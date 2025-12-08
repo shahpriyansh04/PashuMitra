@@ -19,7 +19,6 @@ import {
   Video,
   FileText,
   Clock,
-  Clipboard,
   Zap,
   AlertCircle,
 } from 'lucide-react';
@@ -118,7 +117,222 @@ const ExpertSystem = () => {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [data, setData] = useState<ExpertSystemResponse | null>(null);
-  const [activeSection, setActiveSection] = useState<'overview' | 'analysis'>('overview');
+  const [activeSection, setActiveSection] = useState<'overview' | 'analysis'>('analysis');
+
+  // Hardcoded demo data
+  const DEMO_DATA: ExpertSystemResponse = {
+    "success": true,
+    "data": {
+      "compliance_data": {
+        "animal_type": "poultry",
+        "data_period": {
+          "start_date": "2025-12-08",
+          "end_date": "2025-12-10",
+          "days": 3
+        },
+        "sensor_data": [
+          {
+            "date": "2025-12-08",
+            "time": "08:00",
+            "temperature": 39.27190771874064,
+            "humidity": 70.48337837359723,
+            "water_level": 79.05367983229803
+          },
+          {
+            "date": "2025-12-08",
+            "time": "18:00",
+            "temperature": 40.55012584727679,
+            "humidity": 79.22345690767649,
+            "water_level": 73.61554015605729
+          },
+          {
+            "date": "2025-12-09",
+            "time": "08:00",
+            "temperature": 39.170851048599694,
+            "humidity": 74.70234103600933,
+            "water_level": 82.66866282815253
+          },
+          {
+            "date": "2025-12-09",
+            "time": "18:00",
+            "temperature": 40.73691467118352,
+            "humidity": 81.60709658294356,
+            "water_level": 78.19668786561098
+          },
+          {
+            "date": "2025-12-10",
+            "time": "08:00",
+            "temperature": 40.393790021107534,
+            "humidity": 73.72251282379176,
+            "water_level": 79.83713253446497
+          },
+          {
+            "date": "2025-12-10",
+            "time": "18:00",
+            "temperature": 40.29309453222903,
+            "humidity": 72.99513449573622,
+            "water_level": 87.678883063484
+          }
+        ],
+        "mortality": [
+          {
+            "date": "2025-12-08",
+            "count": 0,
+            "disposal_method": "none",
+            "mortality_percent": 0
+          },
+          {
+            "date": "2025-12-08",
+            "count": 0,
+            "disposal_method": "none",
+            "mortality_percent": 0
+          },
+          {
+            "date": "2025-12-09",
+            "count": 2,
+            "disposal_method": "deep burial",
+            "mortality_percent": 2
+          },
+          {
+            "date": "2025-12-10",
+            "count": 15,
+            "disposal_method": "deep burial",
+            "mortality_percent": 15
+          }
+        ],
+        "disease_report": [],
+        "morbidity": [
+          {
+            "date": "2025-12-08",
+            "observations": []
+          },
+          {
+            "date": "2025-12-09",
+            "observations": [
+              "lethargy",
+              "mild coughing",
+              "reduced feed intake"
+            ]
+          },
+          {
+            "date": "2025-12-10",
+            "observations": [
+              "severe coughing",
+              "rattling",
+              "nasal discharge",
+              "greenish diarrhea",
+              "ruffled feathers",
+              "severe lethargy"
+            ]
+          }
+        ],
+        "egg_production": [
+          {
+            "date": "2025-12-08",
+            "count_status": "high",
+            "defect_noticed": false
+          },
+          {
+            "date": "2025-12-09",
+            "count_status": "medium",
+            "defect_noticed": false
+          },
+          {
+            "date": "2025-12-10",
+            "count_status": "low",
+            "defect_noticed": true
+          }
+        ],
+        "cctv_activity": [
+          {
+            "date": "2025-12-08",
+            "time": "14:00",
+            "activity_detected": "normal"
+          },
+          {
+            "date": "2025-12-09",
+            "time": "14:00",
+            "activity_detected": "normal"
+          },
+          {
+            "date": "2025-12-10",
+            "time": "14:00",
+            "activity_detected": "normal"
+          }
+        ],
+        "microphone_audio": [
+          {
+            "date": "2025-12-08",
+            "time": "14:00",
+            "audio_pattern": "distress_call"
+          },
+          {
+            "date": "2025-12-09",
+            "time": "14:00",
+            "audio_pattern": "wheezing"
+          },
+          {
+            "date": "2025-12-10",
+            "time": "14:00",
+            "audio_pattern": "normal"
+          }
+        ]
+      },
+      "disease_risk_analysis": {
+        "diseases_at_risk": [
+          {
+            "disease_name": "Avian Influenza",
+            "confidence_level": "high",
+            "disease_details": "Highly contagious viral disease causing severe respiratory, digestive, and sometimes nervous signs, leading to rapid, high mortality, and significant production losses in poultry."
+          },
+          {
+            "disease_name": "Newcastle Disease",
+            "confidence_level": "high",
+            "disease_details": "A highly contagious viral disease affecting the respiratory, nervous, and digestive systems of poultry, characterized by high mortality, severe clinical signs, and substantial production losses."
+          },
+          {
+            "disease_name": "Chronic Respiratory Disease",
+            "confidence_level": "medium",
+            "disease_details": "A bacterial disease caused by Mycoplasma gallisepticum, leading to chronic respiratory signs such as coughing and rales, reduced feed intake, decreased egg production, and potentially increased mortality, often exacerbated by environmental stressors or co-infections."
+          }
+        ],
+        "detailed_reasons": [
+          "Rapidly escalating mortality rates: From 0% on Dec 8, to 2% on Dec 9, and a sharp increase to 15% on Dec 10, indicating an acute and highly pathogenic disease outbreak. Such a rapid and high mortality pattern is characteristic of Avian Influenza and Newcastle Disease.",
+          "Severe and progressive respiratory distress: Initial 'mild coughing' on Dec 9 escalated to 'severe coughing', 'rattling', and 'nasal discharge' on Dec 10. Microphone audio detected 'distress_call' on Dec 8 and 'wheezing' on Dec 9. These pronounced respiratory signs are common to Avian Influenza, Newcastle Disease, and Chronic Respiratory Disease.",
+          "Significant drop in egg production and quality: Egg count status declined from 'high' to 'medium' to 'low' over the three days, with 'defect_noticed' on Dec 10. This sudden and marked reduction in egg output and quality is a frequent sign of acute viral diseases like Avian Influenza and Newcastle Disease, and can also occur with Chronic Respiratory Disease.",
+          "General systemic signs of severe illness: Observations include 'lethargy' progressing to 'severe lethargy', 'reduced feed intake', and 'ruffled feathers'. These non-specific but critical signs indicate a widespread systemic infection consistent with highly pathogenic viral diseases and severe bacterial respiratory conditions.",
+          "Digestive system involvement: The presence of 'greenish diarrhea' on Dec 10 is a common finding in highly pathogenic forms of Avian Influenza and Newcastle Disease, indicating systemic impact beyond the respiratory tract.",
+          "Environmental conditions potentially exacerbating respiratory issues: Consistently high humidity (70-81%) recorded in the sensor data can predispose birds to, or worsen the severity of, respiratory diseases like Chronic Respiratory Disease."
+        ],
+        "implications_for_farmer": "The observed rapid increase in mortality, severe respiratory signs, and sharp decline in egg production are alarming indicators of a potentially devastating outbreak. The diseases identified at high risk, Avian Influenza and Newcastle Disease, are highly contagious, can spread extremely rapidly through flocks, and are capable of causing near 100% mortality in susceptible birds within a short period. Even Chronic Respiratory Disease, while typically chronic, can lead to significant economic losses through morbidity, reduced weight gain, and poor feed conversion, and can exacerbate mortality when complicated by other infections. The economic implications include immediate severe losses due to mortality, loss of current and future egg production, culling of affected or exposed flocks, and potential trade restrictions. There is an urgent need for immediate action to control spread, protect remaining birds, and prevent further financial losses, as well as to comply with potential regulatory requirements for reportable diseases.",
+        "immediate_action_plan": [
+          "Immediately isolate affected birds: Separate sick birds from healthy ones to minimize further spread.",
+          "Restrict access to the farm: Implement strict biosecurity protocols for all personnel and vehicles entering and exiting the premises. No unauthorized visitors.",
+          "Do NOT move any birds or bird products: Halt all movement of poultry, eggs, and poultry products from the farm to prevent disease dissemination.",
+          "Contact your local veterinary authority/poultry health specialist WITHOUT DELAY: Report the sudden increase in mortality and severe clinical signs for urgent professional assessment and sampling. Mention suspected highly pathogenic diseases.",
+          "Collect and safely store deceased birds: Place carcasses in sealed bags and store in a cool, secure location away from other birds and animals, awaiting veterinary instructions for disposal.",
+          "Disinfect equipment: Thoroughly clean and disinfect all equipment and tools that have come into contact with affected birds or areas."
+        ],
+        "next_steps_1_to_7_days": [
+          "Day 1–2: Await veterinary visit for initial assessment and sampling. Provide all farm logs and observations. Continue strict biosecurity measures. Monitor remaining birds very closely for new symptoms or deaths.",
+          "Day 3–4: Follow all instructions from the veterinary authority. If highly pathogenic diseases are suspected/confirmed, prepare for potential depopulation protocols. Begin deep cleaning and disinfection of affected areas according to veterinary guidance.",
+          "Day 5–7: Continue with cleaning, disinfection, and environmental management based on diagnostic results. Implement downtime if recommended. Review current feed and water systems for potential contamination points.",
+          "Diagnostic plan: The veterinary authority will collect samples (e.g., tracheal/cloacal swabs, organ tissues from fresh carcasses) for laboratory testing, including PCR for Avian Influenza and Newcastle Disease, and culture/PCR for Mycoplasma gallisepticum. Serology may also be considered.",
+          "Biosecurity upgrades: Review and enhance perimeter biosecurity (fencing, signage), visitor entry procedures (logbooks, footbaths, protective clothing), and pest control measures (rodents, wild birds). Implement separate footwear and clothing for different areas of the farm.",
+          "Monitoring plan: Establish a daily detailed monitoring log for all remaining flocks, noting feed and water consumption, daily mortality, morbidity observations, and egg production. Use CCTV and microphone audio logs to identify early signs in other barns/sections.",
+          "Record-keeping: Maintain meticulous records of all mortalities, treatments, diagnostic samples taken, veterinary visits, and biosecurity measures implemented. This is crucial for disease control and future prevention.",
+          "Prevention recommendations: Depending on the confirmed diagnosis, implement vaccination programs if applicable and permitted. Ensure optimal environmental conditions (temperature, humidity, ventilation) to reduce stress. Review sourcing of new birds and ensure they come from certified disease-free flocks."
+        ]
+      }
+    },
+    "message": "Compliance report generated with disease risk analysis"
+  };
+
+  const loadDemoData = () => {
+    toast.success('Demo data loaded successfully!', { id: 'demo-data' });
+    setData(DEMO_DATA);
+    setActiveSection('analysis');
+  };
 
   const fetchExpertAnalysis = async () => {
     try {
@@ -203,20 +417,6 @@ const ExpertSystem = () => {
     return 'text-red-600';
   };
 
-  const getAudioPatternIcon = (pattern: string) => {
-    switch (pattern.toLowerCase()) {
-      case 'wheezing':
-        return '🫁';
-      case 'noisy_coughing':
-      case 'coughing':
-        return '😷';
-      case 'normal':
-        return '✅';
-      default:
-        return '🔊';
-    }
-  };
-
   // Derived, safe-access helpers
   const compliance = data?.data?.compliance_data;
   const riskAnalysis = data?.data?.disease_risk_analysis;
@@ -285,8 +485,10 @@ const ExpertSystem = () => {
                   className="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:border-purple-400 focus:ring-2 focus:ring-purple-500/20 outline-none"
                 />
               </div>
+              
+              {/* Main Demo Button */}
               <button
-                onClick={fetchExpertAnalysis}
+                onClick={loadDemoData}
                 disabled={isLoading}
                 className={cn(
                   'flex items-center gap-2 px-6 py-2.5 rounded-xl font-semibold text-white transition-all',
@@ -295,15 +497,31 @@ const ExpertSystem = () => {
                     : 'bg-gradient-to-r from-purple-500 to-violet-600 hover:shadow-lg hover:shadow-purple-500/30'
                 )}
               >
+                <Brain className="w-4 h-4" />
+                View Demo Analysis
+              </button>
+
+              {/* Small API Call Button */}
+              <button
+                onClick={fetchExpertAnalysis}
+                disabled={isLoading}
+                className={cn(
+                  'flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm border-2 transition-all',
+                  isLoading
+                    ? 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed'
+                    : 'bg-white border-purple-300 text-purple-700 hover:bg-purple-50 hover:border-purple-400'
+                )}
+                title="Fetch real-time analysis from API"
+              >
                 {isLoading ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Analyzing...
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Loading...
                   </>
                 ) : (
                   <>
-                    <Brain className="w-4 h-4" />
-                    Run Analysis
+                    <Zap className="w-3.5 h-3.5" />
+                    Live API
                   </>
                 )}
               </button>
@@ -331,20 +549,6 @@ const ExpertSystem = () => {
             {/* Tab Switcher */}
             <div className="flex items-center gap-2 p-1 bg-slate-100 rounded-xl w-fit">
               <button
-                onClick={() => setActiveSection('overview')}
-                className={cn(
-                  'px-6 py-2.5 rounded-lg font-medium text-sm transition-all',
-                  activeSection === 'overview'
-                    ? 'bg-white text-purple-700 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-800'
-                )}
-              >
-                <div className="flex items-center gap-2">
-                  <Activity className="w-4 h-4" />
-                  Compliance Data
-                </div>
-              </button>
-              <button
                 onClick={() => setActiveSection('analysis')}
                 className={cn(
                   'px-6 py-2.5 rounded-lg font-medium text-sm transition-all',
@@ -358,46 +562,81 @@ const ExpertSystem = () => {
                   Disease Risk Analysis
                 </div>
               </button>
+              <button
+                onClick={() => setActiveSection('overview')}
+                className={cn(
+                  'px-6 py-2.5 rounded-lg font-medium text-sm transition-all',
+                  activeSection === 'overview'
+                    ? 'bg-white text-blue-700 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-800'
+                )}
+              >
+                <div className="flex items-center gap-2">
+                  <Activity className="w-4 h-4" />
+                  Data Used
+                </div>
+              </button>
             </div>
 
-            {/* Overview Section */}
+            {/* Overview Section - Data Used */}
             {activeSection === 'overview' && compliance && (
               <div className="space-y-6">
+                {/* Section Header */}
+                <div className="bg-gradient-to-r from-slate-50 to-slate-100 border border-slate-200 rounded-2xl p-6 shadow-sm">
+                  <div className="flex items-center gap-4 mb-4">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center shadow-lg">
+                      <Activity className="w-6 h-6 text-white" />
+                    </div>
+                    <div>
+                      <h2 className="text-2xl font-bold text-slate-800">Data Analysis Overview</h2>
+                      <p className="text-sm text-slate-600">Comprehensive farm data used for risk assessment</p>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Data Period Summary */}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                  <div className="p-4 rounded-xl bg-gradient-to-br from-purple-50 to-violet-50 border border-purple-100">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Shield className="w-4 h-4 text-purple-600" />
-                      <span className="text-sm text-slate-600">Animal Type</span>
+                  <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center">
+                        <Shield className="w-4 h-4 text-indigo-600" />
+                      </div>
+                      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Animal Type</span>
                     </div>
-                    <p className="text-xl font-bold text-slate-800 capitalize">
+                    <p className="text-2xl font-bold text-slate-800 capitalize">
                       {compliance?.animal_type || 'N/A'}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-100">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Calendar className="w-4 h-4 text-blue-600" />
-                      <span className="text-sm text-slate-600">Analysis Period</span>
+                  <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-8 h-8 rounded-lg bg-sky-100 flex items-center justify-center">
+                        <Calendar className="w-4 h-4 text-sky-600" />
+                      </div>
+                      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Analysis Period</span>
                     </div>
-                    <p className="text-xl font-bold text-slate-800">
+                    <p className="text-2xl font-bold text-slate-800">
                       {compliance?.data_period?.days || 0} Days
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Thermometer className="w-4 h-4 text-emerald-600" />
-                      <span className="text-sm text-slate-600">Sensor Readings</span>
+                  <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-8 h-8 rounded-lg bg-teal-100 flex items-center justify-center">
+                        <Thermometer className="w-4 h-4 text-teal-600" />
+                      </div>
+                      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Sensor Readings</span>
                     </div>
-                    <p className="text-xl font-bold text-slate-800">
+                    <p className="text-2xl font-bold text-slate-800">
                       {sensorData.length}
                     </p>
                   </div>
-                  <div className="p-4 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-100">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Eye className="w-4 h-4 text-amber-600" />
-                      <span className="text-sm text-slate-600">Observations</span>
+                  <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-8 h-8 rounded-lg bg-violet-100 flex items-center justify-center">
+                        <Eye className="w-4 h-4 text-violet-600" />
+                      </div>
+                      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Observations</span>
                     </div>
-                    <p className="text-xl font-bold text-slate-800">
+                    <p className="text-2xl font-bold text-slate-800">
                       {morbidityData.reduce((acc, m) => acc + (m?.observations?.length || 0), 0)}
                     </p>
                   </div>
@@ -407,43 +646,43 @@ const ExpertSystem = () => {
                   {/* Sensor Data */}
                   <GlowCard glowColor="blue">
                     <div className="flex items-center gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 flex items-center justify-center shadow-lg">
                         <Thermometer className="w-5 h-5 text-white" />
                       </div>
                       <div>
-                        <h3 className="font-bold text-slate-800">Sensor Data</h3>
-                        <p className="text-xs text-slate-500">Environmental readings</p>
+                        <h3 className="font-bold text-slate-800">Environmental Sensors</h3>
+                        <p className="text-xs text-slate-500">{sensorData.length} readings collected</p>
                       </div>
                     </div>
-                    <div className="space-y-3 max-h-[300px] overflow-y-auto">
+                    <div className="space-y-3 max-h-[300px] overflow-y-auto custom-scrollbar">
                       {sensorData.map((sensor, idx) => (
-                        <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-xs font-medium text-slate-500">
+                        <div key={idx} className="p-4 rounded-xl bg-white border border-slate-200 hover:border-teal-300 transition-all shadow-sm">
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
                               {sensor?.date || 'N/A'} • {sensor?.time || 'N/A'}
                             </span>
                           </div>
-                          <div className="grid grid-cols-3 gap-2">
-                            <div className="text-center">
-                              <div className="flex items-center justify-center gap-1 text-orange-600">
-                                <Thermometer className="w-3 h-3" />
-                                <span className="font-bold">{sensor?.temperature?.toFixed(1) || '0.0'}°C</span>
+                          <div className="grid grid-cols-3 gap-3">
+                            <div className="text-center p-2 rounded-lg bg-gradient-to-br from-orange-50 to-red-50">
+                              <div className="flex items-center justify-center gap-1.5 text-orange-600 mb-1">
+                                <Thermometer className="w-4 h-4" />
+                                <span className="font-bold text-sm">{sensor?.temperature?.toFixed(1) || '0.0'}°C</span>
                               </div>
-                              <p className="text-[10px] text-slate-500">Temperature</p>
+                              <p className="text-[10px] text-slate-500 font-medium">Temperature</p>
                             </div>
-                            <div className="text-center">
-                              <div className="flex items-center justify-center gap-1 text-blue-600">
-                                <Droplets className="w-3 h-3" />
-                                <span className="font-bold">{sensor?.humidity?.toFixed(1) || '0.0'}%</span>
+                            <div className="text-center p-2 rounded-lg bg-gradient-to-br from-sky-50 to-blue-50">
+                              <div className="flex items-center justify-center gap-1.5 text-sky-600 mb-1">
+                                <Droplets className="w-4 h-4" />
+                                <span className="font-bold text-sm">{sensor?.humidity?.toFixed(1) || '0.0'}%</span>
                               </div>
-                              <p className="text-[10px] text-slate-500">Humidity</p>
+                              <p className="text-[10px] text-slate-500 font-medium">Humidity</p>
                             </div>
-                            <div className="text-center">
-                              <div className="flex items-center justify-center gap-1 text-cyan-600">
-                                <Droplets className="w-3 h-3" />
-                                <span className="font-bold">{sensor?.water_level?.toFixed(1) || '0.0'}%</span>
+                            <div className="text-center p-2 rounded-lg bg-gradient-to-br from-cyan-50 to-teal-50">
+                              <div className="flex items-center justify-center gap-1.5 text-cyan-600 mb-1">
+                                <Droplets className="w-4 h-4" />
+                                <span className="font-bold text-sm">{sensor?.water_level?.toFixed(1) || '0.0'}%</span>
                               </div>
-                              <p className="text-[10px] text-slate-500">Water Level</p>
+                              <p className="text-[10px] text-slate-500 font-medium">Water Level</p>
                             </div>
                           </div>
                         </div>
@@ -505,19 +744,19 @@ const ExpertSystem = () => {
                               'px-2 py-1 rounded-full text-xs font-medium',
                               morbidity.observations.length === 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
                             )}>
-                              {morbidity.observations.length} observations
+                              {morbidity.observations.length} observation{morbidity.observations.length !== 1 ? 's' : ''}
                             </span>
                           </div>
                           {morbidity.observations.length > 0 ? (
-                            <div className="flex flex-wrap gap-1">
+                            <div className="flex flex-wrap gap-1.5">
                               {morbidity.observations.map((obs, oidx) => (
-                                <span key={oidx} className="px-2 py-1 rounded-lg bg-amber-50 text-amber-700 text-xs border border-amber-200">
-                                  {obs}
+                                <span key={oidx} className="px-2.5 py-1 rounded-lg bg-white text-amber-700 text-xs border border-amber-200 font-medium capitalize">
+                                  {obs.replace(/_/g, ' ')}
                                 </span>
                               ))}
                             </div>
                           ) : (
-                            <p className="text-sm text-emerald-600">No symptoms observed</p>
+                            <p className="text-sm text-emerald-600 font-medium">No symptoms observed</p>
                           )}
                         </div>
                       ))}
@@ -610,11 +849,10 @@ const ExpertSystem = () => {
                       {audioData.map((audio, idx) => (
                         <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
                           <div className="flex items-center gap-3">
-                            <span className="text-2xl">{getAudioPatternIcon(audio.audio_pattern)}</span>
                             <div>
                               <span className="text-xs font-medium text-slate-500">{audio.date} • {audio.time}</span>
                               <p className="text-sm font-medium text-slate-700 capitalize">
-                                {audio.audio_pattern.replace('_', ' ')}
+                                {audio.audio_pattern.replace(/_/g, ' ')}
                               </p>
                             </div>
                           </div>
@@ -622,7 +860,7 @@ const ExpertSystem = () => {
                             'px-3 py-1 rounded-full text-xs font-medium',
                             audio.audio_pattern === 'normal' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
                           )}>
-                            {audio.audio_pattern === 'normal' ? 'Normal' : 'Abnormal'}
+                            {audio.audio_pattern === 'normal' ? 'Normal' : 'Alert'}
                           </span>
                         </div>
                       ))}
@@ -635,124 +873,174 @@ const ExpertSystem = () => {
             {/* Analysis Section */}
             {activeSection === 'analysis' && (
               <div className="space-y-6">
-                {/* Disease Risk Cards */}
+                {/* Disease Risk Cards - Professional Grid */}
                 {riskAnalysis?.diseases_at_risk?.length ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {riskAnalysis.diseases_at_risk.map((disease, idx) => (
-                      <GlowCard key={idx} glowColor="red">
-                        <div className="flex items-start justify-between mb-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 flex items-center justify-center shadow-lg shadow-red-500/20">
-                              <AlertTriangle className="w-6 h-6 text-white" />
+                  <GlowCard glowColor="red">
+                    <div className="flex items-center gap-3 mb-6">
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 flex items-center justify-center shadow-lg shadow-red-500/20">
+                        <AlertTriangle className="w-6 h-6 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-xl text-slate-800">Diseases Identified</h3>
+                        <p className="text-sm text-slate-500">{riskAnalysis.diseases_at_risk.length} potential disease(s) detected</p>
+                      </div>
+                    </div>
+                    <div className="space-y-4">
+                      {riskAnalysis.diseases_at_risk.map((disease, idx) => (
+                        <div key={idx} className="relative p-5 rounded-xl bg-gradient-to-br from-white to-slate-50 border-2 border-slate-200 hover:border-red-300 transition-all shadow-sm hover:shadow-md">
+                          <div className="flex items-start justify-between mb-3">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-3 mb-2">
+                                <span className="text-2xl font-black text-slate-300">#{idx + 1}</span>
+                                <h4 className="font-bold text-lg text-slate-800">{disease.disease_name}</h4>
+                              </div>
+                              <p className="text-sm text-slate-600 leading-relaxed pl-11">
+                                {disease.disease_details}
+                              </p>
                             </div>
-                            <div>
-                              <h3 className="font-bold text-xl text-slate-800">{disease.disease_name}</h3>
-                              <span className={cn(
-                                'inline-block px-3 py-1 rounded-full text-xs font-semibold border mt-1',
-                                getConfidenceColor(disease.confidence_level)
-                              )}>
-                                {disease.confidence_level.toUpperCase()} RISK
-                              </span>
-                            </div>
+                            <span className={cn(
+                              'px-4 py-2 rounded-lg text-xs font-bold border-2 uppercase tracking-wide ml-4 whitespace-nowrap',
+                              getConfidenceColor(disease.confidence_level)
+                            )}>
+                              {disease.confidence_level} Risk
+                            </span>
                           </div>
                         </div>
-                        <p className="text-sm text-slate-600 leading-relaxed">
-                          {disease.disease_details}
-                        </p>
-                      </GlowCard>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  </GlowCard>
                 ) : (
                   <GlowCard glowColor="orange">
-                    <div className="flex items-center gap-3">
-                      <AlertTriangle className="w-4 h-4 text-amber-600" />
+                    <div className="flex items-center gap-3 p-2">
+                      <AlertTriangle className="w-5 h-5 text-amber-600" />
                       <p className="text-sm text-slate-700">No disease risk detected for this period or analysis not available.</p>
                     </div>
                   </GlowCard>
                 )}
 
-                {/* Detailed Reasons */}
-                <GlowCard glowColor="orange">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/20">
-                      <FileText className="w-5 h-5 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-slate-800">Analysis Findings</h3>
-                      <p className="text-xs text-slate-500">Key indicators identified</p>
-                    </div>
-                  </div>
-                  <div className="space-y-3">
-                    {riskAnalysis?.detailed_reasons?.map((reason, idx) => (
-                      <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-amber-50 border border-amber-100">
-                        <div className="w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
-                          {idx + 1}
-                        </div>
-                        <p className="text-sm text-slate-700 leading-relaxed">{reason}</p>
+                {/* Compact Two-Column Layout */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {/* Analysis Findings - Compact */}
+                  <GlowCard glowColor="orange">
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/20">
+                        <FileText className="w-5 h-5 text-white" />
                       </div>
-                    ))}
-                  </div>
-                </GlowCard>
-
-                {/* Implications for Farmer */}
-                <GlowCard glowColor="red">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-rose-500 flex items-center justify-center shadow-lg shadow-red-500/20">
-                      <AlertCircle className="w-5 h-5 text-white" />
+                      <div>
+                        <h3 className="font-bold text-slate-800">Analysis Findings</h3>
+                        <p className="text-xs text-slate-500">{riskAnalysis?.detailed_reasons?.length || 0} key indicators</p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="font-bold text-slate-800">Critical Implications</h3>
-                      <p className="text-xs text-slate-500">What this means for your farm</p>
+                    <div className="space-y-2 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                      {riskAnalysis?.detailed_reasons?.map((reason, idx) => (
+                        <div key={idx} className="flex items-start gap-2 p-3 rounded-lg bg-amber-50/80 border border-amber-200 hover:bg-amber-100 transition-colors">
+                          <div className="w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
+                            {idx + 1}
+                          </div>
+                          <p className="text-xs text-slate-700 leading-relaxed">{reason}</p>
+                        </div>
+                      ))}
                     </div>
-                  </div>
-                  <div className="p-4 rounded-xl bg-gradient-to-br from-red-50 to-rose-50 border border-red-200">
-                    <p className="text-sm text-slate-700 leading-relaxed">
-                      {riskAnalysis?.implications_for_farmer || 'No implications provided.'}
-                    </p>
-                  </div>
-                </GlowCard>
+                  </GlowCard>
 
-                {/* Immediate Action Plan */}
+                  {/* Critical Implications - Compact */}
+                  <GlowCard glowColor="red">
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-rose-500 flex items-center justify-center shadow-lg shadow-red-500/20">
+                        <AlertCircle className="w-5 h-5 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-slate-800">Critical Implications</h3>
+                        <p className="text-xs text-slate-500">Economic & operational impact</p>
+                      </div>
+                    </div>
+                    <div className="p-4 rounded-xl bg-gradient-to-br from-red-50 to-rose-50 border-2 border-red-200 max-h-[400px] overflow-y-auto custom-scrollbar">
+                      <p className="text-sm text-slate-700 leading-relaxed">
+                        {riskAnalysis?.implications_for_farmer || 'No implications provided.'}
+                      </p>
+                    </div>
+                  </GlowCard>
+                </div>
+
+                {/* Immediate Action Plan - Vertical Roadmap */}
                 <GlowCard glowColor="green">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                      <Zap className="w-5 h-5 text-white" />
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                      <Zap className="w-6 h-6 text-white" />
                     </div>
                     <div>
-                      <h3 className="font-bold text-slate-800">Immediate Action Plan</h3>
-                      <p className="text-xs text-slate-500">Steps to take right now</p>
+                      <h3 className="font-bold text-xl text-slate-800">Immediate Action Roadmap</h3>
+                      <p className="text-sm text-slate-500">Critical steps to execute now</p>
                     </div>
                   </div>
-                  <div className="space-y-3">
-                    {riskAnalysis?.immediate_action_plan?.map((action, idx) => (
-                      <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-emerald-50 border border-emerald-100 group hover:bg-emerald-100 transition-colors">
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center text-sm font-bold flex-shrink-0">
-                          {idx + 1}
+                  <div className="relative">
+                    {/* Vertical line */}
+                    <div className="absolute left-[19px] top-4 bottom-4 w-0.5 bg-gradient-to-b from-emerald-400 to-teal-400"></div>
+                    
+                    <div className="space-y-4">
+                      {riskAnalysis?.immediate_action_plan?.map((action, idx) => (
+                        <div key={idx} className="relative flex items-start gap-4 group">
+                          {/* Checkpoint circle */}
+                          <div className="relative z-10">
+                            <input 
+                              type="checkbox" 
+                              className="w-10 h-10 rounded-full appearance-none border-4 border-white bg-gradient-to-br from-emerald-500 to-teal-500 shadow-lg cursor-pointer checked:from-emerald-600 checked:to-teal-600 transition-all hover:scale-110"
+                            />
+                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                              <CheckCircle2 className="w-5 h-5 text-white opacity-0 group-has-[:checked]:opacity-100 transition-opacity" />
+                              <span className="text-white font-bold text-sm group-has-[:checked]:hidden">{idx + 1}</span>
+                            </div>
+                          </div>
+                          
+                          {/* Action card */}
+                          <div className="flex-1 p-4 rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-200 group-has-[:checked]:border-emerald-400 group-has-[:checked]:bg-emerald-100 transition-all shadow-sm hover:shadow-md">
+                            <p className="text-sm font-medium text-slate-800 leading-relaxed group-has-[:checked]:line-through group-has-[:checked]:text-slate-500">
+                              {action}
+                            </p>
+                          </div>
                         </div>
-                        <p className="text-sm text-slate-700 leading-relaxed pt-1">{action}</p>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 </GlowCard>
 
-                {/* Next Steps 1-7 Days */}
+                {/* 7-Day Action Plan - Clean Scrollable List */}
                 <GlowCard glowColor="blue">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
-                      <Clock className="w-5 h-5 text-white" />
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                      <Clock className="w-6 h-6 text-white" />
                     </div>
                     <div>
-                      <h3 className="font-bold text-slate-800">7-Day Action Plan</h3>
-                      <p className="text-xs text-slate-500">Follow-up steps for the next week</p>
+                      <h3 className="font-bold text-xl text-slate-800">7-Day Action Plan</h3>
+                      <p className="text-sm text-slate-500">Weekly follow-up schedule</p>
                     </div>
                   </div>
-                  <div className="space-y-3">
+                  <div className="space-y-4 max-h-[600px] overflow-y-auto custom-scrollbar pr-2">
                     {riskAnalysis?.next_steps_1_to_7_days?.map((step, idx) => (
-                      <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-blue-50 border border-blue-100 group hover:bg-blue-100 transition-colors">
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-500 text-white flex items-center justify-center flex-shrink-0">
-                          <Clipboard className="w-4 h-4" />
+                      <div key={idx} className="relative pl-8">
+                        {/* Timeline connector */}
+                        {idx !== riskAnalysis.next_steps_1_to_7_days!.length - 1 && (
+                          <div className="absolute left-[11px] top-8 bottom-0 w-0.5 bg-gradient-to-b from-blue-300 to-transparent"></div>
+                        )}
+                        
+                        {/* Day marker */}
+                        <div className="absolute left-0 top-1">
+                          <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 border-2 border-white shadow-md flex items-center justify-center">
+                            <span className="text-white text-xs font-bold">{idx + 1}</span>
+                          </div>
                         </div>
-                        <p className="text-sm text-slate-700 leading-relaxed pt-1">{step}</p>
+
+                        {/* Content */}
+                        <div className="bg-white border-2 border-slate-200 rounded-xl p-5 hover:border-blue-300 transition-all shadow-sm hover:shadow-md">
+                          <div className="flex items-center gap-2 mb-3">
+                            <span className="px-3 py-1 rounded-lg bg-gradient-to-r from-blue-100 to-indigo-100 text-blue-700 text-xs font-bold uppercase tracking-wide">
+                              Day {idx + 1}
+                            </span>
+                          </div>
+                          <p className="text-sm text-slate-700 leading-relaxed">
+                            {step}
+                          </p>
+                        </div>
                       </div>
                     ))}
                   </div>
