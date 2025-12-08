@@ -62,8 +62,8 @@ npm run dev
 
 **Find YouTube Video ID**:
 - Open video on YouTube
-- Video URL: `https://youtube.com/watch?v=dQw4w9WgXcQ`
-- ID is after `v=` → `dQw4w9WgXcQ`
+- Video URL: `https://www.youtube.com/watch?v=olBJ5F9nqR0`
+- ID is after `v=` → `olBJ5F9nqR0`
 
 ---
 
