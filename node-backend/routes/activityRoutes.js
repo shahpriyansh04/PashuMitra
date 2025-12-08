@@ -111,4 +111,10 @@ router.post('/compliance-analysis/regenerate', AuthHelper.verifyToken, new TryCa
 // farmer_id extracted from JWT token, no body needed
 router.get('/compliance-analysis/trend', AuthHelper.verifyToken, new TryCatch(complianceAnalysisController.getComplianceTrend).tryCatchGlobe());
 
+// ===== WEATHER ROUTES =====
+
+// Get weather based on farmer's pincode from profile (protected)
+// farmer_id extracted from JWT token, pincode fetched from profile
+router.get('/weather', AuthHelper.verifyToken, new TryCatch(activityController.getWeatherByPincode).tryCatchGlobe());
+
 module.exports = router;

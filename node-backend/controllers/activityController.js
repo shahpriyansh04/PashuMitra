@@ -2,6 +2,7 @@ const JsonResponse = require('../helper/JsonResponse');
 const ActivityLog = require('../models/ActivityLog');
 const DailyChecklist = require('../models/DailyChecklist');
 const TrustedSupplier = require('../models/TrustedSupplier');
+const Farmer = require('../models/Farmer');
 const Messages = require('../constants/Message');
 const mongoose = require('mongoose');
 const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData, analyzeComplianceWithGemini } = require('../helper/geminiHelper');
@@ -1535,6 +1536,102 @@ exports.checkInventoryProduct = async function (req, res) {
 
     res.locals.data = { isValid: false };
     res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Get weather data based on farmer's pincode from profile
+ * Uses farmer_id from JWT token to fetch pincode, then fetches weather
+ */
+exports.getWeatherByPincode = async (req, res) => {
+  try {
+    console.log('[WEATHER] Fetching weather for farmer:', req.apiUser._id);
+
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Unauthorized - invalid token';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const farmer_id = req.apiUser._id;
+
+    // 1. Fetch farmer profile to get pincode
+    const FarmerModel = mongoose.model('Farmer');
+    const farmer = await FarmerModel.findById(farmer_id).select('location').exec();
+
+    if (!farmer || !farmer.location) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Farmer profile not found';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const { pincode, district, state, village } = farmer.location;
+
+    if (!district && !pincode) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'No location data found in farmer profile';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    console.log('[WEATHER] Farmer location - Pincode:', pincode, 'District:', district, 'State:', state);
+
+    // 2. Fetch weather using district (more reliable than pincode)
+    const axios = require('axios');
+    const locationQuery = district || pincode; // Use district if available, else pincode
+    const weatherUrl = `https://api.weatherapi.com/v1/current.json?key=${process.env.WEATHER_API_KEY}&q=${locationQuery}`;
+
+    console.log('[WEATHER] Fetching from API with location:', locationQuery);
+    
+    let weatherRes;
+    try {
+      weatherRes = await axios.get(weatherUrl);
+    } catch (axiosError) {
+      console.log('[WEATHER] API Error:', axiosError.response?.status, axiosError.response?.data);
+      res.locals.data = { isValid: false };
+      res.locals.message = `Weather API error: ${axiosError.response?.data?.error?.message || 'Location not found'}`;
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const weatherData = {
+      location: weatherRes.data.location.name,
+      region: weatherRes.data.location.region,
+      country: weatherRes.data.location.country,
+      temperature_c: weatherRes.data.current.temp_c,
+      temperature_f: weatherRes.data.current.temp_f,
+      condition: weatherRes.data.current.condition.text,
+      humidity: weatherRes.data.current.humidity,
+      wind_kph: weatherRes.data.current.wind_kph,
+      wind_mph: weatherRes.data.current.wind_mph,
+      pressure_mb: weatherRes.data.current.pressure_mb,
+      precip_mm: weatherRes.data.current.precip_mm,
+      feels_like_c: weatherRes.data.current.feels_like_c,
+      uv_index: weatherRes.data.current.uv,
+      visibility_km: weatherRes.data.current.vis_km,
+      icon: weatherRes.data.current.condition.icon,
+      is_day: weatherRes.data.current.is_day
+    };
+
+    console.log('[WEATHER] Weather fetched successfully:', weatherData.condition);
+
+    const response = {
+      farmer_profile: {
+        pincode,
+        district,
+        state,
+        village
+      },
+      weather: weatherData,
+      last_updated: weatherRes.data.current.last_updated
+    };
+
+    new JsonResponse(req, res).jsonSuccess(response, 'Weather data fetched successfully');
+  } catch (error) {
+    console.log('[WEATHER] Error fetching weather:', error.message);
+    console.log('[WEATHER] Stack trace:', error.stack);
+
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || 'Error fetching weather data';
     new JsonResponse(req, res).jsonError();
   }
 };
