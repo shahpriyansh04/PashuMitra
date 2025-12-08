@@ -11,3 +11,20 @@ PyPDF2
 sentence-transformers
 chromadb
 pydantic
+fastapi
+uvicorn[standard]
+python-dotenv
+langchain-community 
+pypdf
+chromadb 
+langchain-chroma
+torch
+torchvision
+torchaudio
+# transformers
+sentence-transformers
+PyPDF2
+langchain-tavily
+beautifulsoup4
+pillow
+pytesseract
