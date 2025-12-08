@@ -251,13 +251,11 @@ export default function TabLayout() {
         }}
       />
 
-      {/* Report - visible for all except cleaner */}
+      {/* Report tab hidden for now */}
       <Tabs.Screen
         name="report"
         options={{
-          title: 'Report',
-          tabBarIcon: ({ size, color }) => <AlertCircle size={size} color={color} />,
-          href: user && !isCleaner ? undefined : null,
+          href: null,
         }}
       />
 
