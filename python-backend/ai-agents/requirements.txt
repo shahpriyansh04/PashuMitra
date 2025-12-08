@@ -1,0 +1,13 @@
+langchain
+langchain-openai
+langchain-huggingface
+langchain-chroma
+langchain-core
+langchain-text-splitters
+openai
+python-dotenv
+requests
+PyPDF2
+sentence-transformers
+chromadb
+pydantic
