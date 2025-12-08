@@ -4,7 +4,7 @@ import { View, TouchableOpacity, StyleSheet, Text, Alert, Modal, FlatList, Platf
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage, Language } from '@/context/LanguageContext';
 import { router } from 'expo-router';
-import { Hop as Home, FileText, MessageCircle, Users, GraduationCap, Scan, FileCheck, Bell, Phone, LogOut, Plus, Globe, Stethoscope, User } from 'lucide-react-native';
+import { Hop as Home, FileText, MessageCircle, Users, GraduationCap, Scan, FileCheck, Bell, Phone, LogOut, Plus, Globe, Stethoscope, User, AlertCircle } from 'lucide-react-native';
 import { mockAlerts } from '@/data/mockData';
 
 const { height: screenHeight } = Dimensions.get('window');
@@ -177,6 +177,7 @@ export default function TabLayout() {
   const { user } = useAuth();
   const isFarmer = user?.role === 'farmer';
   const isNonFarmer = user && ['vet', 'auditor', 'cleaner'].includes(user.role);
+  const isCleaner = user?.role === 'cleaner';
 
   return (
     <Tabs
@@ -247,6 +248,16 @@ export default function TabLayout() {
           title: 'Profile',
           tabBarIcon: ({ size, color }) => <User size={size} color={color} />,
           href: isNonFarmer ? undefined : null,
+        }}
+      />
+
+      {/* Report - visible for all except cleaner */}
+      <Tabs.Screen
+        name="report"
+        options={{
+          title: 'Report',
+          tabBarIcon: ({ size, color }) => <AlertCircle size={size} color={color} />,
+          href: user && !isCleaner ? undefined : null,
         }}
       />
 

@@ -6,7 +6,7 @@ import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { API_ENDPOINTS } from '@/lib/config';
-import { X, Mic, MessageSquare, Zap } from 'lucide-react-native';
+import { Hop as Home, FileText, MessageCircle, Users, GraduationCap, Scan, FileCheck, Bell, Phone, LogOut, Plus, Globe, Stethoscope, User, AlertCircle, X, Mic, MessageSquare, Zap } from 'lucide-react-native';
 import Animated, { FadeInDown, FadeOutDown, SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { PorcupineManager } from '@picovoice/porcupine-react-native';
 import { Asset } from 'expo-asset';
