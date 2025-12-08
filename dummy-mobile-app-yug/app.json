@@ -29,6 +29,7 @@
           "recordAudioAndroid": true
         }
       ],
+      "expo-image-picker",
       [
         "expo-font",
         {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,965 +6,489 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
+  Modal,
   TextInput,
   Image,
-  ActivityIndicator,
+  Platform
 } from 'react-native';
-import { Card } from '@/components/Card';
-import { Button } from '@/components/Button';
-import { Input } from '@/components/Input';
-import { useAuth } from '@/context/AuthContext';
-import { mockActivityLogs } from '@/data/mockData';
-import { Mic, Camera, FileText, List, FileDown, TrendingUp, Eye, Scan } from 'lucide-react-native';
-import { router } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import axios from 'axios';
+import { CameraView, useCameraPermissions } from 'expo-camera'; 
+import * as Speech from 'expo-speech'; // NEW: TTS Package
+import { 
+  Mic, Camera, List, TrendingUp, ChevronDown, X, 
+  CheckCircle, AlertTriangle, User, Car, Syringe, 
+  Skull, Droplets, Home, Trash2, Bug, Egg, Utensils, StickyNote,
+  RefreshCw, Zap, Volume2, StopCircle
+} from 'lucide-react-native';
 
-type Tab = 'make' | 'view';
-type LogType = 'voice' | 'photo' | 'handwritten' | 'picklist' | 'manual' | 'viewlogs' | 'qrcode';
+// --- CONFIGURATION ---
+// REPLACE with your PC's IP address
+const BASE_URL = 'https://0a26f58abeb9.ngrok-free.app'; 
 
+// --- TYPES ---
+type TabType = 'make' | 'view' | 'compliance';
+type LogInputType = 'form' | 'voice' | 'photo';
+type LogFormType =
+  | 'visitor_entry' | 'vehicle_entry' | 'vaccination' | 'mortality'
+  | 'footbath_disinfection' | 'shed_disinfection' | 'water_disinfection'
+  | 'waste_disposal' | 'disease_report' | 'morbidity' | 'egg_production'
+  | 'feed_check' | 'general_note';
+
+// --- CONSTANTS ---
+const logTypeConfig: Record<LogFormType, { label: string; icon: any; color: string }> = {
+  visitor_entry: { label: 'Visitor Entry', icon: User, color: '#2563eb' },
+  vehicle_entry: { label: 'Vehicle Entry', icon: Car, color: '#9333ea' },
+  vaccination: { label: 'Vaccination', icon: Syringe, color: '#16a34a' },
+  mortality: { label: 'Mortality', icon: Skull, color: '#dc2626' },
+  footbath_disinfection: { label: 'Footbath Disinfection', icon: Droplets, color: '#06b6d4' },
+  shed_disinfection: { label: 'Shed Disinfection', icon: Home, color: '#d97706' },
+  water_disinfection: { label: 'Water Disinfection', icon: Droplets, color: '#2563eb' },
+  waste_disposal: { label: 'Waste Disposal', icon: Trash2, color: '#ea580c' },
+  disease_report: { label: 'Disease Report', icon: Bug, color: '#dc2626' },
+  morbidity: { label: 'Morbidity', icon: AlertTriangle, color: '#d97706' },
+  egg_production: { label: 'Egg Production', icon: Egg, color: '#eab308' },
+  feed_check: { label: 'Feed Check', icon: Utensils, color: '#10b981' },
+  general_note: { label: 'General Note', icon: StickyNote, color: '#64748b' },
+};
+
+// --- API SETUP ---
+const api = axios.create({ baseURL: BASE_URL, headers: { 'Content-Type': 'application/json' } });
+api.interceptors.request.use(async (config) => {
+  try {
+    const jsonValue = await AsyncStorage.getItem('@auth_user');
+    const token = jsonValue != null ? JSON.parse(jsonValue).token : null;
+    if (token) config.headers.Authorization = `Bearer ${token}`;
+  } catch (e) { console.error(e); }
+  return config;
+}, (error) => Promise.reject(error));
+
+// --- MAIN COMPONENT ---
 export default function LogsScreen() {
-  const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<Tab>('make');
-  const [logType, setLogType] = useState<LogType | null>(null);
-  const [activityType, setActivityType] = useState('');
-  const [description, setDescription] = useState('');
+  const [activeTab, setActiveTab] = useState<TabType>('make');
+  const [logInputType, setLogInputType] = useState<LogInputType>('form');
+  const [selectedLogType, setSelectedLogType] = useState<LogFormType>('visitor_entry');
+  const [showTypePicker, setShowTypePicker] = useState(false);
+  
+  // Camera States
+  const [permission, requestPermission] = useCameraPermissions();
+  const [isCameraVisible, setIsCameraVisible] = useState(false);
+  const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [facing, setFacing] = useState<'back' | 'front'>('back');
+  const [isUploading, setIsUploading] = useState(false);
+  const cameraRef = useRef<CameraView>(null);
+
+  // Voice & TTS States
   const [isRecording, setIsRecording] = useState(false);
-  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const [transcribedText, setTranscribedText] = useState('');
-  const [savedLogs, setSavedLogs] = useState<any[]>([]);
+  
+  // Data States
+  const [activityLogs, setActivityLogs] = useState<any[]>([]);
+  const [isLoadingLogs, setIsLoadingLogs] = useState(false);
+  const [complianceData, setComplianceData] = useState<any>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
 
-  const activityOptions = [
-    'Vehicle Entry',
-    'Visitor Entry',
-    'Vaccination Drive',
-    'Vet Visit',
-    'Feed Delivery',
-    'Cleaning',
-    'Equipment Maintenance',
-  ];
+  // --- FORM STATES ---
+  const [visitorForm, setVisitorForm] = useState({ visitor_name: '', purpose: '', ppe_used: 'yes', footbath_used: 'yes', entry_date: new Date().toISOString().slice(0, 10), entry_time: '', exit_date: '', exit_time: '' });
+  const [vehicleForm, setVehicleForm] = useState({ vehicle_number: '', purpose: '', vehicle_disinfected: 'yes', entry_date: new Date().toISOString().slice(0, 10), entry_time: '', exit_date: '', exit_time: '' });
+  const [vaccinationForm, setVaccinationForm] = useState({ vaccination_name: '', location: 'poultry_shed_1', date: new Date().toISOString().slice(0, 10), time: '' });
+  const [mortalityForm, setMortalityForm] = useState({ date: new Date().toISOString().slice(0, 10), count: 0, disposal_method: '', mortality_percent: 0 });
+  const [generalNoteForm, setGeneralNoteForm] = useState({ location: 'poultry_shed_1', note: '', date: new Date().toISOString().slice(0, 10), time: '' });
 
-  // Hardcoded logs for the View Logs section
-  const hardcodedLogs = [
-    {
-      id: '1',
-      type: 'text',
-      language: 'Hindi',
-      title: 'पशु स्वास्थ्य जांच',
-      description: 'सभी मुर्गियों की सुबह की स्वास्थ्य जांच पूरी की गई। कोई बीमारी के लक्षण नहीं मिले।',
-      timestamp: '2025-10-04T07:30:00Z',
-      logType: 'Manual'
-    },
-    {
-      id: '2',
-      type: 'photo',
-      language: 'English',
-      title: 'Vaccination Documentation',
-      description: 'Photo evidence of ND vaccine administration to batch B-102. All 150 birds completed.',
-      timestamp: '2025-10-03T14:15:00Z',
-      logType: 'Photo',
-      imageNote: '📸 Photo: Vaccination bottles and batch records',
-      imageUri: require('@/assets/images/vaccination.png')
-    },
-    {
-      id: '3',
-      type: 'text',
-      language: 'English',
-      title: 'Feed Delivery',
-      description: 'Truck KL-10-AB-5678 delivered 2 tons of starter feed. Quality checked and stored in shed C.',
-      timestamp: '2025-10-03T11:45:00Z',
-      logType: 'Voice'
-    },
-    {
-      id: '4',
-      type: 'text',
-      language: 'Hindi',
-      title: 'सफाई कार्य',
-      description: 'शेड A की पूरी सफाई और कीटाणुशोधन का काम सुबह 6 बजे से 9 बजे तक किया गया।',
-      timestamp: '2025-10-02T09:00:00Z',
-      logType: 'Manual'
+  // --- LOGIC ---
+  const buildActivityJson = () => {
+    switch (selectedLogType) {
+      case 'visitor_entry': return { ...visitorForm };
+      case 'vehicle_entry': return { ...vehicleForm };
+      case 'vaccination': return { ...vaccinationForm };
+      case 'mortality': return { ...mortalityForm };
+      case 'general_note': return { ...generalNoteForm };
+      default: return {};
     }
-  ];
+  };
 
-  const handleVoiceLog = () => {
-    if (!isRecording && !isTranscribing) {
-      // Start recording
-      setIsRecording(true);
-    } else if (isRecording) {
-      // Stop recording and start transcribing
+  const fetchActivityLogs = async () => {
+    try {
+      setIsLoadingLogs(true);
+      const jsonValue = await AsyncStorage.getItem('@auth_user');
+      const user = jsonValue != null ? JSON.parse(jsonValue) : null;
+      if (!user?.id) return;
+
+      const response = await api.get(`/activity/get-by-farmer/${user.id}`);
+      const data = response.data?.data || response.data || [];
+      const transformed = data.map((log: any) => ({
+        id: log._id || log.id,
+        timestamp: log.entryDate || log.createdAt,
+        type: log.activity_type || 'other',
+        description: log.description || log.value || 'No description',
+        metadata: { ...log.activity_json, ...log.meta },
+      }));
+      setActivityLogs(transformed);
+    } catch (error) { console.error(error); } finally { setIsLoadingLogs(false); }
+  };
+
+  const fetchComplianceData = async () => {
+    try {
+      setIsAnalyzing(true);
+      const jsonValue = await AsyncStorage.getItem('@auth_user');
+      const user = jsonValue != null ? JSON.parse(jsonValue) : null;
+      if (!user?.id) return;
+
+      const response = await api.get('/activity/compliance-analysis/', { params: { farmer_id: user.id } });
+      setComplianceData(response.data?.data || response.data);
+    } catch (error) { console.error(error); } finally { setIsAnalyzing(false); }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'view') { fetchActivityLogs(); fetchComplianceData(); }
+  }, [activeTab]);
+
+  const handleSaveLog = async () => {
+    try {
+      const activity_json = buildActivityJson();
+      const entryDate = activity_json.date || activity_json.entry_date || new Date().toISOString();
+      await api.post('/activity/create', { activity_type: selectedLogType, activity_json, entryDate });
+      Alert.alert('Success', 'Log Saved!');
+    } catch (error: any) { Alert.alert('Error', error.response?.data?.message || 'Failed to save'); }
+  };
+
+  // --- CAMERA LOGIC ---
+  const openCamera = async () => {
+    if (!permission) return;
+    if (!permission.granted) {
+        const result = await requestPermission();
+        if (!result.granted) { Alert.alert("Permission Required", "Camera access is needed."); return; }
+    }
+    setIsCameraVisible(true);
+  };
+
+  const takePicture = async () => {
+    if (cameraRef.current) {
+        try {
+            const photo = await cameraRef.current.takePictureAsync({ quality: 0.5 });
+            if (photo?.uri) { setCapturedImage(photo.uri); setIsCameraVisible(false); }
+        } catch (error) { Alert.alert("Error", "Failed to take picture"); }
+    }
+  };
+
+  const savePhotoLog = async () => {
+      if (!capturedImage) return;
+      setIsUploading(true);
+      try {
+        const formData = new FormData();
+        formData.append('note', { uri: capturedImage, name: 'photo.jpg', type: 'image/jpeg' } as any);
+        await api.post('/activity/create-from-note', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+        Alert.alert("Success", "Photo uploaded and processed!");
+        setCapturedImage(null);
+        setLogInputType('form');
+        fetchActivityLogs();
+      } catch (error: any) {
+        Alert.alert("Error", "Upload failed. " + (error.response?.data?.message || error.message));
+      } finally { setIsUploading(false); }
+  };
+
+  // --- VOICE & TTS LOGIC ---
+  const handleVoiceRecording = () => {
+    if (isRecording) {
+      // STOP Recording (Simulation)
       setIsRecording(false);
-      setIsTranscribing(true);
-      
-      // Simulate transcription process
+      // Simulate processing time
       setTimeout(() => {
-        setIsTranscribing(false);
-        setTranscribedText('शाम 5:30 बजे 3 आगंतुक आए जिन्होंने प्रवेश करने से पहले PPE किट पहना था');
-      }, 2000);
+        const simulatedText = "Checked feed in poultry shed 1. Given 3kg feed, birds consumed about 2/3rd of it. Very good appetite.";
+        setTranscribedText(simulatedText);
+      }, 1000);
+    } else {
+      // START Recording
+      setIsRecording(true);
+      setTranscribedText('');
     }
   };
 
-  const handlePhotoUpload = () => {
-    Alert.alert('Photo Upload', 'Processing image... This will show detected events');
-    setTimeout(() => {
-      Alert.alert(
-        'Events Detected',
-        'At 5:30 PM, Vehicle KL-10-AB-1234 entered the farm\nAt 5:32 PM, Feed delivery person arrived'
+  const speakText = () => {
+    if (isSpeaking) {
+      Speech.stop();
+      setIsSpeaking(false);
+    } else {
+      setIsSpeaking(true);
+      Speech.speak(transcribedText, {
+        onDone: () => {setIsSpeaking(false)},
+        onError: () => setIsSpeaking(false),
+      });
+    }
+  };
+
+  const saveVoiceLog = async () => {
+    if (!transcribedText) return;
+    try {
+      // Hits the exact endpoint and structure as your cURL
+      await api.post('/activity/create', { 
+        value: transcribedText 
+      });
+      
+      Alert.alert("Success", "Voice note saved!");
+      setTranscribedText('');
+      setLogInputType('form');
+      fetchActivityLogs();
+    } catch (error: any) {
+      Alert.alert("Error", error.response?.data?.message || 'Failed to save voice log');
+    }
+  };
+
+  // --- RENDERERS ---
+  const renderForm = () => {
+    switch(selectedLogType) {
+      case 'visitor_entry': return (
+        <View>
+          <InputField label="Visitor Name" value={visitorForm.visitor_name} onChangeText={t => setVisitorForm({...visitorForm, visitor_name: t})} />
+          <InputField label="Purpose" value={visitorForm.purpose} onChangeText={t => setVisitorForm({...visitorForm, purpose: t})} />
+          <InputField label="Entry Date" value={visitorForm.entry_date} onChangeText={t => setVisitorForm({...visitorForm, entry_date: t})} />
+        </View>
       );
-    }, 1500);
-  };
-
-  const handleHandwrittenUpload = () => {
-    Alert.alert('OCR Processing', 'Handwritten notes will be converted to text');
-  };
-
-  const handleSaveLog = () => {
-    if (!activityType || !description) {
-      Alert.alert('Error', 'Please fill all fields');
-      return;
+      case 'general_note': return (
+        <InputField label="Note" value={generalNoteForm.note} onChangeText={t => setGeneralNoteForm({...generalNoteForm, note: t})} multiline />
+      );
+      default: return <InputField label="Description/Details" value="" onChangeText={()=>{}} placeholder="Enter details..." />;
     }
-
-    Alert.alert('Success', 'Log entry saved successfully', [
-      { text: 'OK', onPress: () => {
-        setActivityType('');
-        setDescription('');
-        setLogType(null);
-      }}
-    ]);
   };
 
-  const handleGenerateReport = () => {
-    Alert.alert(
-      'Generate Report',
-      'Select time period for report generation',
-      [
-        { text: 'Last Week', onPress: () => generateReport('week') },
-        { text: 'Last Month', onPress: () => generateReport('month') },
-        { text: 'Custom Range', onPress: () => Alert.alert('Info', 'Custom date selector will be added') },
-        { text: 'Cancel', style: 'cancel' },
-      ]
-    );
-  };
-
-  const generateReport = (period: string) => {
-    Alert.alert('Generating...', 'Creating comprehensive 4-page PDF report with:\n• Farm Overview\n• Visitor & Vehicle Logs\n• Sensor Data\n• Compliance Analysis');
-    setTimeout(() => {
-      Alert.alert('Success', 'Report generated successfully! Saved to device.');
-    }, 2000);
-  };
-
-  const renderMakeLog = () => {
-    return (
-      <View style={styles.tabContent}>
-        <Text style={styles.tabTitle}>Make Log Entry</Text>
-        <Text style={styles.tabSubtitle}>Choose your preferred input method</Text>
-
-        {!logType && (
-          <View style={styles.logTypeGrid}>
-            <TouchableOpacity
-              style={styles.logTypeCard}
-              onPress={() => setLogType('voice')}
-            >
-              <Mic size={40} color="#2563eb" />
-              <Text style={styles.logTypeTitle}>Voice Entry</Text>
-              <Text style={styles.logTypeDesc}>Record in your language</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.logTypeCard}
-              onPress={() => setLogType('photo')}
-            >
-              <Camera size={40} color="#10b981" />
-              <Text style={styles.logTypeTitle}>Photo Log</Text>
-              <Text style={styles.logTypeDesc}>Upload & auto-detect</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.logTypeCard}
-              onPress={() => setLogType('handwritten')}
-            >
-              <FileText size={40} color="#f59e0b" />
-              <Text style={styles.logTypeTitle}>Handwritten</Text>
-              <Text style={styles.logTypeDesc}>OCR conversion</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.logTypeCard}
-              onPress={() => setLogType('picklist')}
-            >
-              <List size={40} color="#8b5cf6" />
-              <Text style={styles.logTypeTitle}>Quick Entry</Text>
-              <Text style={styles.logTypeDesc}>From common tasks</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.logTypeCard}
-              onPress={() => router.push('/qr-scanner')}
-            >
-              <Scan size={40} color="#ec4899" />
-              <Text style={styles.logTypeTitle}>Scan QR Code</Text>
-              <Text style={styles.logTypeDesc}>Scan visitor QR</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.logTypeCard, styles.viewLogsCard]}
-              onPress={() => setLogType('viewlogs')}
-            >
-              <Eye size={40} color="#dc2626" />
-              <Text style={styles.logTypeTitle}>View Logs</Text>
-              <Text style={styles.logTypeDesc}>Browse past entries</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {logType === 'voice' && (
-          <Card style={styles.logFormCard}>
-            <Text style={styles.formTitle}>Voice Log Entry</Text>
-            <Text style={styles.formSubtitle}>Language: English (Change in settings)</Text>
-
-            <TouchableOpacity
-              style={[
-                styles.voiceButton, 
-                isRecording && styles.voiceButtonActive,
-                isTranscribing && styles.voiceButtonTranscribing
-              ]}
-              onPress={handleVoiceLog}
-              disabled={isTranscribing}
-            >
-              {isTranscribing ? (
-                <>
-                  <ActivityIndicator size={48} color="#ffffff" />
-                  <Text style={styles.voiceButtonText}>Transcribing...</Text>
-                </>
-              ) : (
-                <>
-                  <Mic size={48} color="#ffffff" />
-                  <Text style={styles.voiceButtonText}>
-                    {isRecording ? 'Recording...' : 'Tap to Record'}
-                  </Text>
-                  {isRecording && (
-                    <Text style={styles.voiceButtonSubText}>
-                      Tap to Stop
-                    </Text>
-                  )}
-                </>
-              )}
-            </TouchableOpacity>
-
-            {transcribedText !== '' && (
-              <View style={styles.transcriptionContainer}>
-                <Text style={styles.transcriptionLabel}>Transcribed Text:</Text>
-                <Text style={styles.transcriptionText}>{transcribedText}</Text>
-                <View style={styles.transcriptionActions}>
-                  <Button
-                    title="Save Log"
-                    onPress={() => {
-                      // Create new log entry
-                      const newLog = {
-                        id: `voice_${Date.now()}`,
-                        type: 'text',
-                        language: 'Hindi',
-                        title: 'आवाज़ से बना गया लॉग',
-                        description: transcribedText,
-                        timestamp: new Date().toISOString(),
-                        logType: 'Voice'
-                      };
-                      
-                      // Add to saved logs at the beginning (top)
-                      setSavedLogs(prev => [newLog, ...prev]);
-                      
-                      Alert.alert('Success', 'Voice log saved successfully');
-                      setTranscribedText('');
-                      setLogType(null);
-                    }}
-                    style={{ flex: 1, marginRight: 8 }}
-                  />
-                  <Button
-                    title="Record Again"
-                    onPress={() => setTranscribedText('')}
-                    variant="outline"
-                    style={{ flex: 1, marginLeft: 8 }}
-                  />
-                </View>
-              </View>
-            )}
-
-            <Button
-              title="Back to Options"
-              onPress={() => {
-                setLogType(null);
-                setTranscribedText('');
-                setIsRecording(false);
-                setIsTranscribing(false);
-              }}
-              variant="outline"
-              style={styles.backButton}
-            />
-          </Card>
-        )}
-
-        {logType === 'photo' && (
-          <Card style={styles.logFormCard}>
-            <Text style={styles.formTitle}>Photo Documentation</Text>
-            <Button
-              title="Open Camera"
-              onPress={handlePhotoUpload}
-              variant="secondary"
-            />
-            <Button
-              title="Upload from Gallery"
-              onPress={handlePhotoUpload}
-              variant="outline"
-              style={{ marginTop: 12 }}
-            />
-            <Button
-              title="Back to Options"
-              onPress={() => setLogType(null)}
-              variant="outline"
-              style={styles.backButton}
-            />
-          </Card>
-        )}
-
-        {logType === 'handwritten' && (
-          <Card style={styles.logFormCard}>
-            <Text style={styles.formTitle}>Handwritten Notes Upload</Text>
-            <Text style={styles.formSubtitle}>OCR will convert your notes to text</Text>
-            <Button
-              title="Upload Document"
-              onPress={handleHandwrittenUpload}
-              variant="secondary"
-            />
-            <Button
-              title="Back to Options"
-              onPress={() => setLogType(null)}
-              variant="outline"
-              style={styles.backButton}
-            />
-          </Card>
-        )}
-
-        {logType === 'picklist' && (
-          <Card style={styles.logFormCard}>
-            <Text style={styles.formTitle}>Quick Log Entry</Text>
-
-            <Text style={styles.label}>Select Activity Type</Text>
-            <View style={styles.picklistGrid}>
-              {activityOptions.map((option) => (
-                <TouchableOpacity
-                  key={option}
-                  style={[
-                    styles.picklistOption,
-                    activityType === option && styles.picklistOptionActive
-                  ]}
-                  onPress={() => setActivityType(option)}
-                >
-                  <Text style={[
-                    styles.picklistText,
-                    activityType === option && styles.picklistTextActive
-                  ]}>
-                    {option}
-                  </Text>
+  const renderCreateTab = () => (
+    <View style={styles.tabContent}>
+        <View style={styles.inputTypeRow}>
+            {['form', 'voice', 'photo'].map((t) => (
+                <TouchableOpacity key={t} style={[styles.inputTypeBtn, logInputType === t && styles.inputTypeBtnActive]} onPress={() => setLogInputType(t as any)}>
+                    {t === 'form' && <List size={20} color={logInputType === t ? '#fff' : '#666'} />}
+                    {t === 'voice' && <Mic size={20} color={logInputType === t ? '#fff' : '#666'} />}
+                    {t === 'photo' && <Camera size={20} color={logInputType === t ? '#fff' : '#666'} />}
+                    <Text style={[styles.inputTypeText, logInputType === t && {color:'#fff'}]}>{t.toUpperCase()}</Text>
                 </TouchableOpacity>
-              ))}
+            ))}
+        </View>
+
+        {/* --- FORM INPUT --- */}
+        {logInputType === 'form' && (
+            <Card>
+                <Text style={styles.sectionTitle}>Log Entry</Text>
+                <TouchableOpacity style={styles.dropdown} onPress={() => setShowTypePicker(true)}>
+                    <Text style={styles.dropdownText}>{logTypeConfig[selectedLogType].label}</Text>
+                    <ChevronDown size={20} color="#666" />
+                </TouchableOpacity>
+                <View style={{marginTop: 16}}>{renderForm()}</View>
+                <PrimaryButton title="Save Entry" onPress={handleSaveLog} style={{marginTop: 20}} />
+            </Card>
+        )}
+
+        {/* --- VOICE INPUT --- */}
+        {logInputType === 'voice' && (
+            <Card>
+                <Text style={styles.sectionTitle}>Voice Note</Text>
+                <View style={{alignItems:'center', marginVertical: 20}}>
+                  <TouchableOpacity 
+                    style={[styles.micButton, isRecording && styles.micButtonActive]} 
+                    onPress={handleVoiceRecording}
+                  >
+                    <Mic size={40} color="#fff" />
+                  </TouchableOpacity>
+                  <Text style={{marginTop: 12, color: '#666'}}>
+                    {isRecording ? "Listening..." : "Tap to Speak"}
+                  </Text>
+                </View>
+
+                {transcribedText ? (
+                  <View style={styles.transcriptContainer}>
+                    <Text style={styles.transcriptLabel}>Transcript:</Text>
+                    <View style={styles.transcriptBox}>
+                      <Text style={styles.transcriptText}>{transcribedText}</Text>
+                    </View>
+                    
+                    <View style={{flexDirection:'row', gap: 10, marginTop: 10}}>
+                      <TouchableOpacity style={styles.ttsButton} onPress={speakText}>
+                        {isSpeaking ? <StopCircle size={20} color="#2563eb" /> : <Volume2 size={20} color="#2563eb" />}
+                        <Text style={{color:'#2563eb', fontWeight:'600', marginLeft: 6}}>
+                          {isSpeaking ? "Stop" : "Read Aloud"}
+                        </Text>
+                      </TouchableOpacity>
+                      
+                      <PrimaryButton title="Send to API" onPress={saveVoiceLog} style={{flex:1}} />
+                    </View>
+                  </View>
+                ) : null}
+            </Card>
+        )}
+
+        {/* --- PHOTO INPUT --- */}
+        {logInputType === 'photo' && (
+            <Card>
+                <Text style={styles.sectionTitle}>Photo Event Log</Text>
+                {capturedImage ? (
+                    <View>
+                        <Image source={{ uri: capturedImage }} style={{ width: '100%', height: 250, borderRadius: 12, marginBottom: 16 }} resizeMode="cover" />
+                        <View style={{flexDirection:'row', gap: 10}}>
+                            <TouchableOpacity style={[styles.outlineBtn, {flex:1}]} onPress={() => setCapturedImage(null)}>
+                                <Text style={{color: '#666', fontWeight:'600'}}>Retake</Text>
+                            </TouchableOpacity>
+                            <PrimaryButton title={isUploading ? "Uploading..." : "Upload Photo"} onPress={savePhotoLog} style={{flex:1, backgroundColor: isUploading ? '#93c5fd' : '#2563eb'}} />
+                        </View>
+                    </View>
+                ) : (
+                    <>
+                        <View style={{height: 150, backgroundColor: '#f3f4f6', borderRadius: 12, alignItems:'center', justifyContent:'center', marginBottom: 16}}>
+                            <Camera size={48} color="#9ca3af" />
+                            <Text style={{color: '#9ca3af', marginTop: 8}}>No photo taken</Text>
+                        </View>
+                        <PrimaryButton title="Open Camera" onPress={openCamera} />
+                    </>
+                )}
+            </Card>
+        )}
+
+        {/* CAMERA MODAL */}
+        <Modal visible={isCameraVisible} animationType="slide">
+            <View style={{flex: 1, backgroundColor: 'black'}}>
+                <CameraView style={{ flex: 1 }} facing={facing} ref={cameraRef}>
+                    <View style={styles.cameraControlsContainer}>
+                        <TouchableOpacity style={styles.cameraCloseBtn} onPress={() => setIsCameraVisible(false)}><X size={28} color="#fff" /></TouchableOpacity>
+                        <View style={styles.cameraBottomBar}>
+                            <TouchableOpacity onPress={() => setFacing(current => (current === 'back' ? 'front' : 'back'))}><RefreshCw size={28} color="#fff" /></TouchableOpacity>
+                            <TouchableOpacity style={styles.captureBtn} onPress={takePicture}><View style={styles.captureBtnInner} /></TouchableOpacity>
+                            <TouchableOpacity><Zap size={28} color="#fff" /></TouchableOpacity>
+                        </View>
+                    </View>
+                </CameraView>
             </View>
+        </Modal>
 
-            {activityType && (
-              <>
-                <Input
-                  label="Details"
-                  value={description}
-                  onChangeText={setDescription}
-                  placeholder="Enter name, vehicle number, or other details"
-                  multiline
-                  numberOfLines={3}
-                />
+        {/* Type Picker Modal */}
+        <Modal visible={showTypePicker} transparent animationType="slide">
+            <View style={styles.modalOverlay}>
+                <View style={styles.modalContent}>
+                    <View style={styles.modalHeader}>
+                        <Text style={styles.modalTitle}>Select Activity Type</Text>
+                        <TouchableOpacity onPress={() => setShowTypePicker(false)}><X size={24} color="#000" /></TouchableOpacity>
+                    </View>
+                    <ScrollView>
+                        {(Object.keys(logTypeConfig) as LogFormType[]).map((key) => (
+                            <TouchableOpacity key={key} style={styles.modalItem} onPress={() => { setSelectedLogType(key); setShowTypePicker(false); }}>
+                                <View style={{flexDirection:'row', alignItems:'center', gap: 10}}>
+                                    {React.createElement(logTypeConfig[key].icon, {size: 20, color: logTypeConfig[key].color})}
+                                    <Text style={{fontSize:16}}>{logTypeConfig[key].label}</Text>
+                                </View>
+                                {selectedLogType === key && <CheckCircle size={18} color="green" />}
+                            </TouchableOpacity>
+                        ))}
+                    </ScrollView>
+                </View>
+            </View>
+        </Modal>
+    </View>
+  );
 
-                <Button
-                  title="Save Log Entry"
-                  onPress={handleSaveLog}
-                  style={{ marginTop: 12 }}
-                />
-              </>
+  const renderViewTab = () => (
+    <View style={styles.tabContent}>
+        <Card style={{backgroundColor: '#f0fdf4', marginBottom: 16}}>
+            <View style={{flexDirection:'row', alignItems:'center', gap: 8, marginBottom: 12}}>
+                <TrendingUp size={24} color="#10b981" />
+                <Text style={styles.sectionTitle}>Compliance Score</Text>
+            </View>
+            {isAnalyzing ? <ActivityIndicator color="#10b981" /> : (
+                <View style={{alignItems:'center'}}>
+                    <Text style={{fontSize: 40, fontWeight:'bold', color: '#10b981'}}>{complianceData?.overall_score || '--'}%</Text>
+                    <Text style={{color:'#666'}}>{complianceData?.grade || 'No Grade'}</Text>
+                </View>
             )}
-
-            <Button
-              title="Back to Options"
-              onPress={() => setLogType(null)}
-              variant="outline"
-              style={styles.backButton}
-            />
-          </Card>
-        )}
-
-        {logType === 'viewlogs' && (
-          <Card style={styles.logFormCard}>
-            <Text style={styles.formTitle}>Browse Log Entries</Text>
-            <Text style={styles.formSubtitle}>Recent log entries from your farm</Text>
-
-            <ScrollView style={styles.logsList} showsVerticalScrollIndicator={false}>
-              {/* Show saved logs first (at the top) */}
-              {savedLogs.map((log) => (
-                <View key={log.id} style={styles.logEntryCard}>
-                  <View style={styles.logEntryHeader}>
-                    <View style={styles.logTypebadge}>
-                      <Text style={styles.logTypeBadgeText}>{log.logType}</Text>
+        </Card>
+        <Text style={styles.sectionTitle}>History</Text>
+        {isLoadingLogs ? <ActivityIndicator size="large" color="#2563eb" /> : (
+            activityLogs.map((log) => (
+                <View key={log.id} style={styles.logItem}>
+                    <View style={[styles.badge, {backgroundColor: logTypeConfig[log.type as LogFormType]?.color || '#94a3b8'}]}>
+                        {logTypeConfig[log.type as LogFormType]?.icon && React.createElement(logTypeConfig[log.type as LogFormType].icon, {size: 12, color: '#fff'})}
                     </View>
-                    <Text style={styles.logLanguageBadge}>{log.language}</Text>
-                  </View>
-                  
-                  <Text style={styles.logEntryTitle}>{log.title}</Text>
-                  <Text style={styles.logEntryDescription}>{log.description}</Text>
-                  
-                  <Text style={styles.logEntryTimestamp}>
-                    {new Date(log.timestamp).toLocaleString('en-IN', {
-                      year: 'numeric',
-                      month: 'short',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </Text>
+                    <View style={{flex:1}}>
+                        <Text style={{fontWeight:'600', color:'#333'}}>{logTypeConfig[log.type as LogFormType]?.label || log.type}</Text>
+                        <Text style={{fontSize:12, color:'#666'}}>{log.description}</Text>
+                        <Text style={{fontSize:10, color:'#999', marginTop: 4}}>{new Date(log.timestamp).toLocaleDateString()}</Text>
+                    </View>
                 </View>
-              ))}
-              
-              {/* Then show hardcoded logs */}
-              {hardcodedLogs.map((log) => (
-                <View key={log.id} style={styles.logEntryCard}>
-                  <View style={styles.logEntryHeader}>
-                    <View style={styles.logTypebadge}>
-                      <Text style={styles.logTypeBadgeText}>{log.logType}</Text>
-                    </View>
-                    <Text style={styles.logLanguageBadge}>{log.language}</Text>
-                  </View>
-                  
-                  <Text style={styles.logEntryTitle}>{log.title}</Text>
-                  <Text style={styles.logEntryDescription}>{log.description}</Text>
-                  
-                  {log.type === 'photo' && log.imageUri && (
-                    <View style={styles.photoContainer}>
-                      <Image 
-                        source={typeof log.imageUri === 'string' ? { uri: log.imageUri } : log.imageUri}
-                        style={styles.logImage}
-                        resizeMode="cover"
-                      />
-                      <Text style={styles.photoCaption}>{log.imageNote}</Text>
-                    </View>
-                  )}
-                  
-                  {log.type === 'photo' && log.imageNote && !log.imageUri && (
-                    <View style={styles.photoIndicator}>
-                      <Text style={styles.photoIndicatorText}>{log.imageNote}</Text>
-                    </View>
-                  )}
-                  
-                  <Text style={styles.logEntryTimestamp}>
-                    {new Date(log.timestamp).toLocaleString('en-IN', {
-                      year: 'numeric',
-                      month: 'short',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </Text>
-                </View>
-              ))}
-            </ScrollView>
-
-            <Button
-              title="Back to Options"
-              onPress={() => setLogType(null)}
-              variant="outline"
-              style={styles.backButton}
-            />
-          </Card>
+            ))
         )}
-      </View>
-    );
-  };
-
-  const renderViewLogs = () => {
-    return (
-      <View style={styles.tabContent}>
-        <Card style={styles.reportCard}>
-          <Text style={styles.tabTitle}>Generate Report & Analyze</Text>
-          <Text style={styles.tabSubtitle}>
-            Create comprehensive PDF report with compliance analysis
-          </Text>
-
-          <Button
-            title="Generate Report"
-            onPress={handleGenerateReport}
-            variant="secondary"
-            size="large"
-            style={{ marginTop: 16 }}
-          />
-        </Card>
-
-        <Card style={styles.complianceCard}>
-          <View style={styles.complianceHeader}>
-            <TrendingUp size={24} color="#10b981" />
-            <Text style={styles.tabTitle}>Compliance Analysis</Text>
-          </View>
-
-          <View style={styles.complianceScore}>
-            <Text style={styles.scoreValue}>87%</Text>
-            <Text style={styles.scoreLabel}>Overall Compliance</Text>
-          </View>
-
-          <Text style={styles.sectionTitle}>Missed Tasks</Text>
-          <View style={styles.issueItem}>
-            <Text style={styles.issueText}>
-              • Disinfection of vehicle entry not logged on 12th June
-            </Text>
-          </View>
-          <View style={styles.issueItem}>
-            <Text style={styles.issueText}>
-              • Weekly health inspection incomplete for Batch B-103
-            </Text>
-          </View>
-
-          <Text style={styles.sectionTitle}>Improvement Suggestions</Text>
-          <View style={styles.suggestionItem}>
-            <Text style={styles.suggestionText}>
-              ✓ Ensure all incoming visitors are logged via QR code
-            </Text>
-          </View>
-          <View style={styles.suggestionItem}>
-            <Text style={styles.suggestionText}>
-              ✓ Maintain consistent temperature logs in poultry shed
-            </Text>
-          </View>
-          <View style={styles.suggestionItem}>
-            <Text style={styles.suggestionText}>
-              ✓ Schedule automated reminders for vaccination dates
-            </Text>
-          </View>
-        </Card>
-
-        <Card style={styles.historyCard}>
-          <Text style={styles.tabTitle}>Recent Activity Logs</Text>
-
-          {mockActivityLogs.map((log) => (
-            <View key={log.id} style={styles.logItem}>
-              <View style={styles.logTypebadge}>
-                <Text style={styles.logTypeBadgeText}>{log.logType}</Text>
-              </View>
-              <View style={styles.logContent}>
-                <Text style={styles.logActivity}>{log.activityType}</Text>
-                <Text style={styles.logDescription}>{log.description}</Text>
-                <Text style={styles.logTime}>
-                  {new Date(log.logTimestamp).toLocaleString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </Text>
-              </View>
-            </View>
-          ))}
-        </Card>
-      </View>
-    );
-  };
+    </View>
+  );
 
   return (
     <View style={styles.container}>
-      <View style={styles.tabBar}>
-        <TouchableOpacity
-          style={[styles.tab, activeTab === 'make' && styles.tabActive]}
-          onPress={() => setActiveTab('make')}
-        >
-          <Text style={[styles.tabText, activeTab === 'make' && styles.tabTextActive]}>
-            Make Log
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.tab, activeTab === 'view' && styles.tabActive]}
-          onPress={() => setActiveTab('view')}
-        >
-          <Text style={[styles.tabText, activeTab === 'view' && styles.tabTextActive]}>
-            Reports & Analysis
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {activeTab === 'make' ? renderMakeLog() : renderViewLogs()}
-      </ScrollView>
+        <View style={styles.topTabs}>
+            <TouchableOpacity style={[styles.tab, activeTab === 'make' && styles.activeTab]} onPress={() => setActiveTab('make')}>
+                <Text style={[styles.tabText, activeTab === 'make' && styles.activeTabText]}>Make Log</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.tab, activeTab === 'view' && styles.activeTab]} onPress={() => setActiveTab('view')}>
+                <Text style={[styles.tabText, activeTab === 'view' && styles.activeTabText]}>Logs & Compliance</Text>
+            </TouchableOpacity>
+        </View>
+        <ScrollView contentContainerStyle={{padding: 16, paddingBottom: 50}}>
+            {activeTab === 'make' ? renderCreateTab() : renderViewTab()}
+        </ScrollView>
     </View>
   );
 }
 
+// --- UI COMPONENTS ---
+const Card = ({ children, style }: any) => (
+  <View style={[{ backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 16, elevation: 2 }, style]}>{children}</View>
+);
+const InputField = ({ label, value, onChangeText, placeholder, multiline }: any) => (
+  <View style={{ marginBottom: 12 }}>
+    <Text style={styles.label}>{label}</Text>
+    <TextInput style={[styles.input, multiline && {height: 80, textAlignVertical:'top'}]} value={value} onChangeText={onChangeText} placeholder={placeholder} multiline={multiline} />
+  </View>
+);
+const PrimaryButton = ({ title, onPress, style }: any) => (
+  <TouchableOpacity style={[{ backgroundColor: '#2563eb', padding: 14, borderRadius: 10, alignItems: 'center' }, style]} onPress={onPress}>
+    <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 16 }}>{title}</Text>
+  </TouchableOpacity>
+);
+
+// --- STYLES ---
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f3f4f6',
-  },
-  tabBar: {
-    flexDirection: 'row',
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 16,
-    alignItems: 'center',
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  tabActive: {
-    borderBottomColor: '#2563eb',
-  },
-  tabText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#6b7280',
-  },
-  tabTextActive: {
-    color: '#2563eb',
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 40,
-  },
+  container: { flex: 1, backgroundColor: '#f3f4f6' },
+  topTabs: { flexDirection: 'row', backgroundColor: '#fff', paddingTop: 20, borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
+  tab: { flex: 1, paddingVertical: 16, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  activeTab: { borderBottomColor: '#2563eb' },
+  tabText: { fontSize: 14, fontWeight: '600', color: '#6b7280' },
+  activeTabText: { color: '#2563eb' },
   tabContent: {},
-  tabTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  tabSubtitle: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginTop: 4,
-    marginBottom: 16,
-  },
-  logTypeGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    justifyContent: 'space-between',
-  },
-  logTypeCard: {
-    width: '48%',
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 20,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  viewLogsCard: {
-    width: '100%',
-    marginTop: 12,
-    flex: 1,
-  },
-  logTypeTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#111827',
-    marginTop: 12,
-  },
-  logTypeDesc: {
-    fontSize: 12,
-    color: '#6b7280',
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  logFormCard: {
-    marginTop: 16,
-  },
-  formTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 8,
-  },
-  formSubtitle: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginBottom: 16,
-  },
-  voiceButton: {
-    backgroundColor: '#2563eb',
-    borderRadius: 100,
-    width: 120,
-    height: 120,
-    justifyContent: 'center',
-    alignItems: 'center',
-    alignSelf: 'center',
-    marginVertical: 24,
-  },
-  voiceButtonActive: {
-    backgroundColor: '#ef4444',
-  },
-  voiceButtonTranscribing: {
-    backgroundColor: '#f59e0b',
-  },
-  voiceButtonText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '600',
-    marginTop: 8,
-    textAlign: 'center',
-  },
-  voiceButtonSubText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '400',
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  backButton: {
-    marginTop: 16,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#374151',
-    marginBottom: 8,
-  },
-  picklistGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 16,
-  },
-  picklistOption: {
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    backgroundColor: '#f3f4f6',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-  },
-  picklistOptionActive: {
-    backgroundColor: '#dbeafe',
-    borderColor: '#2563eb',
-  },
-  picklistText: {
-    fontSize: 14,
-    color: '#6b7280',
-  },
-  picklistTextActive: {
-    color: '#2563eb',
-    fontWeight: '600',
-  },
-  reportCard: {
-    marginBottom: 16,
-  },
-  complianceCard: {
-    marginBottom: 16,
-    backgroundColor: '#f0fdf4',
-  },
-  complianceHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 16,
-  },
-  complianceScore: {
-    alignItems: 'center',
-    paddingVertical: 20,
-    marginBottom: 16,
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-  },
-  scoreValue: {
-    fontSize: 48,
-    fontWeight: '700',
-    color: '#10b981',
-  },
-  scoreLabel: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginTop: 4,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#111827',
-    marginTop: 16,
-    marginBottom: 8,
-  },
-  issueItem: {
-    padding: 12,
-    backgroundColor: '#fee2e2',
-    borderRadius: 8,
-    marginBottom: 8,
-  },
-  issueText: {
-    fontSize: 13,
-    color: '#991b1b',
-    lineHeight: 18,
-  },
-  suggestionItem: {
-    padding: 12,
-    backgroundColor: '#dcfce7',
-    borderRadius: 8,
-    marginBottom: 8,
-  },
-  suggestionText: {
-    fontSize: 13,
-    color: '#166534',
-    lineHeight: 18,
-  },
-  historyCard: {
-    marginBottom: 16,
-  },
-  logItem: {
-    flexDirection: 'row',
-    padding: 12,
-    backgroundColor: '#f9fafb',
-    borderRadius: 8,
-    marginBottom: 8,
-  },
-  logTypebadge: {
-    backgroundColor: '#dbeafe',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-    height: 24,
-    marginRight: 12,
-  },
-  logTypeBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#2563eb',
-  },
-  logContent: {
-    flex: 1,
-  },
-  logActivity: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#111827',
-  },
-  logDescription: {
-    fontSize: 13,
-    color: '#6b7280',
-    marginTop: 2,
-  },
-  logTime: {
-    fontSize: 12,
-    color: '#9ca3af',
-    marginTop: 4,
-  },
-  // New styles for View Logs section
-  logsList: {
-    flex: 1,
-    marginTop: 16,
-  },
-  logEntryCard: {
-    backgroundColor: '#f9fafb',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
-    flex: 1,
-  },
-  logEntryHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  logLanguageBadge: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#6b7280',
-    backgroundColor: '#f3f4f6',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  logEntryTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  logEntryDescription: {
-    fontSize: 14,
-    color: '#374151',
-    lineHeight: 20,
-    marginBottom: 8,
-  },
-  photoIndicator: {
-    backgroundColor: '#dbeafe',
-    borderRadius: 8,
-    padding: 8,
-    marginBottom: 8,
-  },
-  photoIndicatorText: {
-    fontSize: 12,
-    color: '#1d4ed8',
-    fontStyle: 'italic',
-  },
-  photoContainer: {
-    marginVertical: 8,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: '#f3f4f6',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  logImage: {
-    width: '100%',
-    height: 150,
-    borderRadius: 8,
-    backgroundColor: '#f9fafb',
-  },
-  photoCaption: {
-    fontSize: 12,
-    color: '#1d4ed8',
-    fontStyle: 'italic',
-    padding: 10,
-    backgroundColor: '#dbeafe',
-    marginBottom: 4,
-  },
-  logEntryTimestamp: {
-    fontSize: 12,
-    color: '#9ca3af',
-    fontWeight: '500',
-    marginTop: 8,
-    paddingBottom: 4,
-  },
-  // Voice transcription styles
-  transcriptionContainer: {
-    marginTop: 20,
-    padding: 16,
-    backgroundColor: '#f0fdf4',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#bbf7d0',
-  },
-  transcriptionLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#166534',
-    marginBottom: 8,
-  },
-  transcriptionText: {
-    fontSize: 16,
-    color: '#374151',
-    lineHeight: 24,
-    backgroundColor: '#ffffff',
-    padding: 12,
-    borderRadius: 8,
-    marginBottom: 16,
-    fontStyle: 'italic',
-  },
-  transcriptionActions: {
-    flexDirection: 'row',
-    gap: 12,
-  },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 16 },
+  inputTypeRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+  inputTypeBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12, backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#e5e7eb' },
+  inputTypeBtnActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
+  inputTypeText: { fontSize: 12, fontWeight: 'bold', color: '#666' },
+  label: { fontSize: 13, fontWeight: '600', color: '#374151', marginBottom: 6 },
+  input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, padding: 10, fontSize: 14 },
+  dropdown: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, borderWidth: 1, borderColor: '#d1d5db', borderRadius: 8, backgroundColor: '#f9fafb' },
+  dropdownText: { fontSize: 16, fontWeight: '500', color: '#1f2937' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '60%' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: '#eee' },
+  modalTitle: { fontSize: 16, fontWeight: 'bold' },
+  modalItem: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: '#f3f4f6' },
+  logItem: { flexDirection: 'row', backgroundColor: '#fff', padding: 12, borderRadius: 10, marginBottom: 10, gap: 12, alignItems: 'center' },
+  badge: { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
+  outlineBtn: { borderWidth: 1, borderColor: '#d1d5db', padding: 14, borderRadius: 10, alignItems: 'center', backgroundColor:'#fff' },
+  
+  // Voice Styles
+  micButton: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#2563eb', justifyContent: 'center', alignItems: 'center', elevation: 4 },
+  micButtonActive: { backgroundColor: '#ef4444' },
+  transcriptContainer: { marginTop: 20 },
+  transcriptLabel: { fontSize: 14, fontWeight: '600', color: '#374151', marginBottom: 6 },
+  transcriptBox: { backgroundColor: '#f0f9ff', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#bae6fd' },
+  transcriptText: { fontSize: 14, color: '#1e3a8a', lineHeight: 20 },
+  ttsButton: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 10, borderWidth: 1, borderColor: '#2563eb', flex: 1, justifyContent: 'center', marginRight: 10 },
+
+  // Camera Styles
+  cameraControlsContainer: { flex: 1, justifyContent: 'space-between', padding: 20 },
+  cameraCloseBtn: { alignSelf: 'flex-end', marginTop: 40, padding: 10, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 20 },
+  cameraBottomBar: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingBottom: 30 },
+  captureBtn: { width: 70, height: 70, borderRadius: 35, backgroundColor: 'rgba(255,255,255,0.3)', justifyContent: 'center', alignItems: 'center' },
+  captureBtnInner: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#fff' }
 });
