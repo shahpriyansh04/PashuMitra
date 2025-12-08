@@ -1299,22 +1299,6 @@ exports.createInventoryLog = async function (req, res) {
     const created = await ActivityLog.create(doc);
     console.log('✅ Inventory log created with ID:', created._id);
 
-    // If new source, add to trusted suppliers automatically
-    if (!isTrustedSource && inventoryType && sourceOfPurchase) {
-      console.log('📝 Adding new supplier to trusted list automatically...');
-      try {
-        const trusted = await TrustedSupplier.create({
-          farmer_id: req.apiUser._id,
-          type: inventoryType,
-          source_of_purchase: sourceOfPurchase.toLowerCase(),
-          status: 'active'
-        });
-        console.log('✅ Supplier added to trusted list:', trusted._id);
-      } catch (err) {
-        console.log('⚠️ Could not add to trusted list (may already exist):', err.message);
-      }
-    }
-
     const response = {
       activity: created,
       isNewSource: !isTrustedSource
