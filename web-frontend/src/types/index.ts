@@ -122,7 +122,8 @@ export interface MortalityFormData {
   date: string;
   count: number;
   disposal_method: string;
-  mortality_rate: number
+  mortality_rate: number;
+  checklist: boolean[];
 }
 
 export interface MorbidityFormData {

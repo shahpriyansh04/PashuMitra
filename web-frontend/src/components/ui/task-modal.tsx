@@ -1,7 +1,47 @@
-import { X } from 'lucide-react';
+import { X, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Task, MortalityFormData, MorbidityFormData, FootbathDisinfectionFormData, FeedIntakeFormData, EggProductionFormData } from '../../types';
 import { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
+
+// Mortality disposal methods with detailed steps
+const mortalityDisposalMethods = {
+  burial: {
+    label: 'Burial (Common & Farmer-Friendly)',
+    steps: [
+      'Dig a pit 3–4 feet deep, away from poultry sheds and water sources',
+      'Place the dead bird inside the pit',
+      'Cover the bird fully with soil',
+      'Press firmly so dogs or wild animals cannot dig it up'
+    ]
+  },
+  incineration: {
+    label: 'Incineration (Burning)',
+    steps: [
+      'Place the dead bird in an incinerator or controlled burning pit',
+      'Burn until the bird is completely turned into ash',
+      'Dispose the ash in a designated waste area, away from sheds'
+    ]
+  },
+  rendering: {
+    label: 'Rendering (If available locally)',
+    steps: [
+      'Collect the dead bird using gloves/shovel',
+      'Put it in a sealed container or bag',
+      'Send it to an approved rendering facility',
+      'Facility processes it using high heat into by-products'
+    ]
+  },
+  composting: {
+    label: 'Composting',
+    steps: [
+      'Put a layer of litter/manure/leaves at the bottom of the compost pit',
+      'Place the dead bird on top',
+      'Fully cover with dry organic material',
+      'Leave undisturbed for several weeks for natural decomposition'
+    ]
+  }
+};
 
 interface TaskModalProps {
   task: Task;
@@ -109,16 +149,33 @@ function MortalityForm({ onSubmit, onClose }: { onSubmit: (data: MortalityFormDa
     count: 0,
     disposal_method: '',
     mortality_rate: 0,
+    checklist: [],
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate disposal method and checklist
+    if (!formData.disposal_method) {
+      toast.error('Please select a disposal method');
+      return;
+    }
+    
+    const allStepsCompleted = formData.checklist.every(step => step === true);
+    if (!allStepsCompleted) {
+      toast.error('Please complete all disposal steps before submitting');
+      return;
+    }
+    
     onSubmit(formData);
     onClose();
   };
 
+  const selectedMethod = formData.disposal_method as keyof typeof mortalityDisposalMethods;
+  const methodSteps = selectedMethod ? mortalityDisposalMethods[selectedMethod]?.steps || [] : [];
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="space-y-5">
       <div>
         <label className="block text-sm font-medium text-slate-700 mb-2">Date</label>
         <input
@@ -159,33 +216,119 @@ function MortalityForm({ onSubmit, onClose }: { onSubmit: (data: MortalityFormDa
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-2">Disposal Method</label>
-        <textarea
+        <label className="block text-sm font-medium text-slate-700 mb-2">Disposal Method *</label>
+        <select
           value={formData.disposal_method}
-          onChange={(e) => setFormData({ ...formData, disposal_method: e.target.value })}
+          onChange={(e) => {
+            const newMethod = e.target.value;
+            if (newMethod) {
+              const steps = mortalityDisposalMethods[newMethod as keyof typeof mortalityDisposalMethods]?.steps || [];
+              setFormData({
+                ...formData,
+                disposal_method: newMethod,
+                checklist: new Array(steps.length).fill(false)
+              });
+            } else {
+              setFormData({
+                ...formData,
+                disposal_method: '',
+                checklist: []
+              });
+            }
+          }}
           required
-          rows={3}
-          placeholder="Describe the disposal method used..."
-          className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent resize-none"
-        />
+          className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent cursor-pointer appearance-none"
+        >
+          <option value="">Select a disposal method</option>
+          {Object.entries(mortalityDisposalMethods).map(([key, method]) => (
+            <option key={key} value={key}>{method.label}</option>
+          ))}
+        </select>
       </div>
 
-      <div className="flex gap-3 pt-4">
-        <button
-          type="submit"
-          className="flex-1 px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-emerald-500/30 transition-all"
-        >
-          Submit
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="px-6 py-3 bg-slate-200 text-slate-700 rounded-xl font-semibold hover:bg-slate-300 transition-colors"
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
+      {/* Inline Compact Checklist */}
+      {formData.disposal_method && methodSteps.length > 0 && (
+        <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <CheckCircle2 className="w-4 h-4 text-slate-600" />
+            <h4 className="text-sm font-semibold text-slate-900">Complete Steps in Order</h4>
+          </div>
+          <div className="space-y-2">
+            {methodSteps.map((step, index) => {
+              const isCurrentStep = index === 0 || formData.checklist[index - 1] === true;
+              const isCompleted = formData.checklist[index] === true;
+              const isDisabled = !isCurrentStep && !isCompleted;
+              
+              return (
+                <label 
+                  key={index} 
+                  className={cn(
+                    "flex items-start gap-2 p-2 rounded-lg border text-xs transition-colors",
+                    isDisabled 
+                      ? "bg-slate-50 border-slate-100 opacity-50 cursor-not-allowed" 
+                      : "bg-white border-slate-200 hover:border-emerald-300 cursor-pointer"
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={formData.checklist[index] || false}
+                    disabled={isDisabled}
+                    onChange={(e) => {
+                      if (!isDisabled) {
+                        const newChecklist = [...formData.checklist];
+                        newChecklist[index] = e.target.checked;
+                        setFormData({ ...formData, checklist: newChecklist });
+                      }
+                    }}
+                    className={cn(
+                      "mt-0.5 w-4 h-4 rounded border-slate-300 focus:ring-1 focus:ring-emerald-500/20",
+                      isDisabled ? "cursor-not-allowed" : "cursor-pointer text-emerald-600"
+                    )}
+                  />
+                  <span className={cn(
+                    "flex-1 leading-tight",
+                    isDisabled ? "text-slate-400" : "text-slate-700"
+                  )}>
+                    <span className="font-semibold">{index + 1}.</span> {step}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          {formData.checklist.length > 0 && (
+            <div className="mt-3 flex items-center gap-2">
+              <div className="flex-1 bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                <div 
+                  className="bg-emerald-600 h-full transition-all duration-300"
+                  style={{ 
+                    width: `${(formData.checklist.filter(Boolean).length / formData.checklist.length) * 100}%` 
+                  }}
+                />
+              </div>
+              <span className="text-xs text-slate-600 font-medium min-w-[50px] text-right">
+                {formData.checklist.filter(Boolean).length}/{formData.checklist.length}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+        <div className="flex gap-3 pt-4">
+          <button
+            type="submit"
+            className="flex-1 px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-emerald-500/30 transition-all"
+          >
+            Submit
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-6 py-3 bg-slate-200 text-slate-700 rounded-xl font-semibold hover:bg-slate-300 transition-colors"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
   );
 }
 

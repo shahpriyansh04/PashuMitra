@@ -77,6 +77,45 @@ const locationOptions = ['poultry_shed_1', 'poultry_shed_2', 'pig_pen_1', 'pig_p
 const wasteTypeOptions = ['litter', 'manure', 'plastic', 'feed_waste'];
 const disposalMethodOptions = ['compost_pit', 'deep_burial', 'incineration', 'vendor_pickup'];
 
+// Mortality disposal methods with detailed steps
+const mortalityDisposalMethods = {
+  burial: {
+    label: 'Burial (Common & Farmer-Friendly)',
+    steps: [
+      'Dig a pit 3–4 feet deep, away from poultry sheds and water sources',
+      'Place the dead bird inside the pit',
+      'Cover the bird fully with soil',
+      'Press firmly so dogs or wild animals cannot dig it up'
+    ]
+  },
+  incineration: {
+    label: 'Incineration (Burning)',
+    steps: [
+      'Place the dead bird in an incinerator or controlled burning pit',
+      'Burn until the bird is completely turned into ash',
+      'Dispose the ash in a designated waste area, away from sheds'
+    ]
+  },
+  rendering: {
+    label: 'Rendering (If available locally)',
+    steps: [
+      'Collect the dead bird using gloves/shovel',
+      'Put it in a sealed container or bag',
+      'Send it to an approved rendering facility',
+      'Facility processes it using high heat into by-products'
+    ]
+  },
+  composting: {
+    label: 'Composting',
+    steps: [
+      'Put a layer of litter/manure/leaves at the bottom of the compost pit',
+      'Place the dead bird on top',
+      'Fully cover with dry organic material',
+      'Leave undisturbed for several weeks for natural decomposition'
+    ]
+  }
+};
+
 const Logs = () => {
   const [activeTab, setActiveTab] = useState<TabType>('make');
   const [logInputType, setLogInputType] = useState<LogInputType>('form');
@@ -110,6 +149,7 @@ const Logs = () => {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [selectedFilterTypes, setSelectedFilterTypes] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isDisposalModalOpen, setIsDisposalModalOpen] = useState(false);
 
   // Form states for different log types
   const [visitorForm, setVisitorForm] = useState({
@@ -128,7 +168,8 @@ const Logs = () => {
   });
   const [mortalityForm, setMortalityForm] = useState({
     date: new Date().toISOString().slice(0, 10), count: 0,
-    disposal_method: '', mortality_percent: 0
+    disposal_method: '', mortality_percent: 0,
+    checklist: [] as boolean[]
   });
   const [footbathForm, setFootbathForm] = useState({
     location: 'poultry_shed_1', status: 'yes',
@@ -430,6 +471,17 @@ const Logs = () => {
         toast.error('Please enter vaccination name');
         return;
       }
+      if (selectedLogType === 'mortality') {
+        if (!mortalityForm.disposal_method) {
+          toast.error('Please select a disposal method');
+          return;
+        }
+        const allStepsCompleted = mortalityForm.checklist.every(step => step === true);
+        if (!allStepsCompleted) {
+          toast.error('Please complete all disposal steps before saving');
+          return;
+        }
+      }
       if (selectedLogType === 'morbidity' && morbidityForm.morbidity_reported.every(item => !item.trim())) {
         toast.error('Please enter at least one morbidity case');
         return;
@@ -487,7 +539,8 @@ const Logs = () => {
         case 'mortality':
           setMortalityForm({
             date: new Date().toISOString().slice(0, 10), count: 0,
-            disposal_method: '', mortality_percent: 0
+            disposal_method: '', mortality_percent: 0,
+            checklist: []
           });
           break;
         case 'footbath_disinfection':
@@ -1024,7 +1077,7 @@ const Logs = () => {
   const renderFormFields = () => {
     const inputClass = "w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all text-sm text-slate-800";
     const labelClass = "block text-sm font-medium text-slate-700 mb-1.5";
-    const selectClass = inputClass + " cursor-pointer";
+    const selectClass = inputClass + " cursor-pointer appearance-none";
 
     switch (selectedLogType) {
       case 'visitor_entry':
@@ -1062,12 +1115,76 @@ const Logs = () => {
           </div>
         );
       case 'mortality':
+        const selectedMethod = mortalityForm.disposal_method as keyof typeof mortalityDisposalMethods;
+        const allStepsCompleted = mortalityForm.checklist.length > 0 && mortalityForm.checklist.every(step => step === true);
+        
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Date</label><input type="date" value={mortalityForm.date} onChange={(e) => setMortalityForm({ ...mortalityForm, date: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Count</label><input type="number" min="0" value={mortalityForm.count} onChange={(e) => setMortalityForm({ ...mortalityForm, count: parseInt(e.target.value) || 0 })} className={inputClass} /></div>
-            <div><label className={labelClass}>Disposal Method</label><input type="text" value={mortalityForm.disposal_method} onChange={(e) => setMortalityForm({ ...mortalityForm, disposal_method: e.target.value })} className={inputClass} placeholder="e.g., Deep burial" /></div>
-            <div><label className={labelClass}>Mortality Percentage</label><input type="number" min="0" max="100" step="0.1" value={mortalityForm.mortality_percent} onChange={(e) => setMortalityForm({ ...mortalityForm, mortality_percent: parseFloat(e.target.value) || 0 })} className={inputClass} /></div>
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div><label className={labelClass}>Date</label><input type="date" value={mortalityForm.date} onChange={(e) => setMortalityForm({ ...mortalityForm, date: e.target.value })} className={inputClass} /></div>
+              <div><label className={labelClass}>Count</label><input type="number" min="0" value={mortalityForm.count} onChange={(e) => setMortalityForm({ ...mortalityForm, count: parseInt(e.target.value) || 0 })} className={inputClass} /></div>
+              <div><label className={labelClass}>Mortality Percentage</label><input type="number" min="0" max="100" step="0.1" value={mortalityForm.mortality_percent} onChange={(e) => setMortalityForm({ ...mortalityForm, mortality_percent: parseFloat(e.target.value) || 0 })} className={inputClass} /></div>
+              
+              {/* Disposal Method Dropdown */}
+              <div>
+                <label className={labelClass}>Disposal Method *</label>
+                <select 
+                  value={mortalityForm.disposal_method} 
+                  onChange={(e) => {
+                    const newMethod = e.target.value;
+                    if (newMethod) {
+                      const steps = mortalityDisposalMethods[newMethod as keyof typeof mortalityDisposalMethods]?.steps || [];
+                      setMortalityForm({ 
+                        ...mortalityForm, 
+                        disposal_method: newMethod,
+                        checklist: new Array(steps.length).fill(false)
+                      });
+                      setIsDisposalModalOpen(true);
+                    } else {
+                      setMortalityForm({ 
+                        ...mortalityForm, 
+                        disposal_method: '',
+                        checklist: []
+                      });
+                    }
+                  }} 
+                  className={selectClass}
+                >
+                  <option value="">Select a disposal method</option>
+                  {Object.entries(mortalityDisposalMethods).map(([key, method]) => (
+                    <option key={key} value={key}>{method.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Show completion status if method selected */}
+            {mortalityForm.disposal_method && (
+              <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200">
+                <div className="flex items-center gap-3">
+                  {allStepsCompleted ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                  ) : (
+                    <AlertTriangle className="w-5 h-5 text-amber-500" />
+                  )}
+                  <div>
+                    <p className="text-sm font-medium text-slate-900">
+                      {mortalityDisposalMethods[selectedMethod]?.label}
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      {mortalityForm.checklist.filter(Boolean).length}/{mortalityForm.checklist.length} steps completed
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsDisposalModalOpen(true)}
+                  className="px-4 py-2 text-sm font-medium text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                >
+                  {allStepsCompleted ? 'Review Steps' : 'Complete Steps'}
+                </button>
+              </div>
+            )}
           </div>
         );
       case 'footbath_disinfection':
@@ -1978,6 +2095,136 @@ const Logs = () => {
               </p>
             </GlowCard>
           )}
+        </div>
+      )}
+
+      {/* Disposal Method Modal */}
+      {isDisposalModalOpen && mortalityForm.disposal_method && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={() => setIsDisposalModalOpen(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            {/* Modal Header */}
+            <div className="bg-gradient-to-r from-emerald-500 to-teal-500 px-6 py-5 text-white">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xl font-bold">
+                    {mortalityDisposalMethods[mortalityForm.disposal_method as keyof typeof mortalityDisposalMethods]?.label}
+                  </h3>
+                  <p className="text-emerald-50 text-sm mt-1">Complete all steps in order before saving</p>
+                </div>
+                <button
+                  onClick={() => setIsDisposalModalOpen(false)}
+                  className="p-2 hover:bg-white/20 rounded-lg transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 overflow-y-auto max-h-[calc(90vh-200px)]">
+              <div className="space-y-3">
+                {mortalityDisposalMethods[mortalityForm.disposal_method as keyof typeof mortalityDisposalMethods]?.steps.map((step, index) => {
+                  const isCurrentStep = index === 0 || mortalityForm.checklist[index - 1] === true;
+                  const isCompleted = mortalityForm.checklist[index] === true;
+                  const isDisabled = !isCurrentStep && !isCompleted;
+                  
+                  return (
+                    <label 
+                      key={index} 
+                      className={cn(
+                        "flex items-start gap-3 p-4 rounded-xl border-2 transition-all",
+                        isDisabled 
+                          ? "bg-slate-50 border-slate-100 opacity-50 cursor-not-allowed" 
+                          : isCompleted
+                          ? "bg-emerald-50 border-emerald-500 cursor-pointer"
+                          : "bg-white border-slate-200 hover:border-emerald-300 cursor-pointer group"
+                      )}
+                    >
+                      <div className="flex items-center gap-2 min-w-[24px] mt-0.5">
+                        <input
+                          type="checkbox"
+                          checked={mortalityForm.checklist[index] || false}
+                          disabled={isDisabled}
+                          onChange={(e) => {
+                            if (!isDisabled) {
+                              const newChecklist = [...mortalityForm.checklist];
+                              newChecklist[index] = e.target.checked;
+                              setMortalityForm({ ...mortalityForm, checklist: newChecklist });
+                            }
+                          }}
+                          className={cn(
+                            "w-6 h-6 rounded border-slate-300 focus:ring-2 focus:ring-emerald-500/20",
+                            isDisabled ? "cursor-not-allowed" : "cursor-pointer text-emerald-600"
+                          )}
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className={cn(
+                            "text-xs font-bold px-2 py-1 rounded-full",
+                            isCompleted ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600"
+                          )}>
+                            Step {index + 1}
+                          </span>
+                        </div>
+                        <p className={cn(
+                          "text-sm leading-relaxed",
+                          isDisabled ? "text-slate-400" : isCompleted ? "text-slate-700" : "text-slate-700 group-hover:text-slate-900"
+                        )}>
+                          {step}
+                        </p>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+
+              {/* Progress Bar */}
+              {mortalityForm.checklist.length > 0 && (
+                <div className="mt-6 p-4 bg-slate-50 rounded-xl">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-slate-700">Progress</span>
+                    <span className="text-sm font-bold text-emerald-600">
+                      {mortalityForm.checklist.filter(Boolean).length}/{mortalityForm.checklist.length} completed
+                    </span>
+                  </div>
+                  <div className="bg-slate-200 rounded-full h-3 overflow-hidden">
+                    <div 
+                      className="bg-gradient-to-r from-emerald-500 to-teal-500 h-full transition-all duration-300"
+                      style={{ 
+                        width: `${(mortalityForm.checklist.filter(Boolean).length / mortalityForm.checklist.length) * 100}%` 
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+              <button
+                onClick={() => setIsDisposalModalOpen(false)}
+                className="px-4 py-2 text-slate-600 hover:bg-slate-200 rounded-lg transition-colors font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  const allCompleted = mortalityForm.checklist.every(step => step === true);
+                  if (allCompleted) {
+                    setIsDisposalModalOpen(false);
+                    toast.success('All disposal steps completed!');
+                  } else {
+                    toast.error('Please complete all steps before closing');
+                  }
+                }}
+                disabled={!mortalityForm.checklist.every(step => step === true)}
+                className="px-6 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-lg font-semibold hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Done
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
