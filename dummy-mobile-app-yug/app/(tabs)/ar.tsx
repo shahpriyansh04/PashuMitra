@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -445,6 +445,7 @@ export default function ARScreen() {
       setLoadingMyAlerts(false);
     }
   };
+
 
   // --- Render ---
 
@@ -982,6 +983,7 @@ export default function ARScreen() {
           </Animated.View>
         </View>
       )}
+
     </View>
   );
 }
@@ -1627,5 +1629,22 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.textSub,
     marginTop: 4,
+  },
+  modalPrimaryButton: {
+    marginTop: 8,
+    borderRadius: 16,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  modalPrimaryButtonText: {
+    color: '#FFF',
+    fontSize: 16,
+    fontWeight: '800',
   },
 });

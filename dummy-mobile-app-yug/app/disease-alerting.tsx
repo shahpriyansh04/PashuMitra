@@ -500,7 +500,7 @@ export default function DiseaseAlertingScreen() {
           <Animated.View entering={FadeIn.delay(600)} style={styles.statusContainer}>
             <Phone size={20} color={COLORS.danger} />
             <Text style={styles.statusText}>
-              Connecting to emergency services...
+              Notifying Other Farmers...
             </Text>
           </Animated.View>
         )}
