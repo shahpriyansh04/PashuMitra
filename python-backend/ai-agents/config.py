@@ -12,7 +12,7 @@ class Config:
     """Application configuration"""
     
     # API Configuration
-    NODEJS_API_BASE_URL = os.getenv("NODEJS_API_BASE_URL", "http://localhost:3000/api")
+    NODEJS_API_BASE_URL = os.getenv("NODEJS_API_BASE_URL", "http://localhost:3000")
     OPENWEATHER_API_KEY = os.getenv("OPENWEATHER_API_KEY", "")
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
     
