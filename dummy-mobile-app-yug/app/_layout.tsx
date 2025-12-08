@@ -160,6 +160,190 @@ function RealTimeAlertsHandler() {
   );
 }
 
+// Real-time disease concern component (runs globally)
+function RealTimeDiseaseConcernHandler() {
+  const { user } = useAuth();
+  const [showDiseaseConcernModal, setShowDiseaseConcernModal] = useState(false);
+  const [diseaseConcern, setDiseaseConcern] = useState<any | null>(null);
+  const lastDiseaseConcernFetchRef = useRef<number>(0);
+  const cooldownUntilRef = useRef<number>(0); // 5-min cooldown after a hit
+
+  // Real-time disease concern polling (background)
+  const fetchDiseaseConcernRealTime = useCallback(async () => {
+    if (!user?.token) return;
+    // Only show alerts to farmers
+    if (user?.role !== 'farmer') return;
+    
+    const now = Date.now();
+    // If we are in cooldown after a hit, skip until cooldown ends
+    if (now < cooldownUntilRef.current) {
+      return;
+    }
+    // Prevent refetch within 5 seconds cadence
+    if (now - lastDiseaseConcernFetchRef.current < 5 * 1000) {
+      return;
+    }
+    lastDiseaseConcernFetchRef.current = now;
+
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${user.token}`,
+      };
+
+      const response = await fetch(API_ENDPOINTS.diseaseConcern.getDiseaseConcernRealTime, {
+        method: 'GET',
+        headers,
+      });
+
+      const data = await response.json();
+
+      if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+        setDiseaseConcern(data.data[0]);
+        setShowDiseaseConcernModal(true);
+        // Start 5-minute cooldown before polling resumes
+        cooldownUntilRef.current = Date.now() + 5 * 60 * 1000;
+      }
+      // If blank, ignore silently
+    } catch (error) {
+      console.error('Error fetching real-time disease concerns:', error);
+    }
+  }, [user?.token, user?.role]);
+
+  // Background polling for real-time disease concerns every 5 seconds
+  useEffect(() => {
+    if (!user?.token) return;
+    // Only poll for farmers
+    if (user?.role !== 'farmer') return;
+    
+    fetchDiseaseConcernRealTime();
+    const intervalId = setInterval(() => {
+      fetchDiseaseConcernRealTime();
+    }, 5 * 1000);
+    return () => clearInterval(intervalId);
+  }, [fetchDiseaseConcernRealTime, user?.token, user?.role]);
+
+  const COLORS = {
+    danger: '#EF4444',
+    warning: '#F59E0B',
+    textMain: '#0F172A',
+    textSub: '#64748B',
+    surface: '#FFFFFF',
+    border: '#E2E8F0',
+    background: '#F8FAFC',
+  };
+
+  const getSeverityColor = (severity: string) => {
+    switch (severity?.toLowerCase()) {
+      case 'critical':
+        return '#EF4444';
+      case 'high':
+        return '#F59E0B';
+      case 'medium':
+        return '#3B82F6';
+      case 'low':
+        return '#10B981';
+      default:
+        return '#64748B';
+    }
+  };
+
+  // Only show modal for farmers
+  if (user?.role !== 'farmer') {
+    return null;
+  }
+
+  return (
+    <>
+      {showDiseaseConcernModal && diseaseConcern && (
+        <View style={realTimeAlertStyles.modalOverlay}>
+          <Animated.View entering={SlideInDown.springify()} style={realTimeAlertStyles.modalContainer}>
+            <View style={realTimeAlertStyles.modalHeader}>
+              <Text style={realTimeAlertStyles.modalTitle}>New Disease Concern</Text>
+              <TouchableOpacity 
+                onPress={() => {
+                  setShowDiseaseConcernModal(false);
+                  setDiseaseConcern(null);
+                }}
+                style={realTimeAlertStyles.modalCloseButton}
+              >
+                <X size={24} color={COLORS.textMain} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ paddingHorizontal: 24, paddingBottom: 24, gap: 12 }}>
+              <View style={[realTimeAlertStyles.severityBadge, { backgroundColor: '#FEF2F2', alignSelf: 'flex-start' }]}>
+                <View style={[realTimeAlertStyles.severityDot, { backgroundColor: getSeverityColor(diseaseConcern.severity) }]} />
+                <Text style={[realTimeAlertStyles.severityText, { color: getSeverityColor(diseaseConcern.severity) }]}>
+                  {diseaseConcern.severity?.toUpperCase?.() || 'UNKNOWN'}
+                </Text>
+              </View>
+
+              <Text style={realTimeAlertStyles.alertDisease}>
+                {diseaseConcern.category || 'Disease Concern'}
+              </Text>
+
+              {diseaseConcern.notes && (
+                <Text style={{ fontSize: 14, color: COLORS.textSub, lineHeight: 20 }}>
+                  {diseaseConcern.notes}
+                </Text>
+              )}
+
+              <View style={realTimeAlertStyles.alertDetails}>
+                {diseaseConcern.shed && (
+                  <View style={realTimeAlertStyles.alertDetailRow}>
+                    <Text style={realTimeAlertStyles.alertDetailLabel}>Shed:</Text>
+                    <Text style={realTimeAlertStyles.alertDetailValue}>{diseaseConcern.shed}</Text>
+                  </View>
+                )}
+                {diseaseConcern.count && (
+                  <View style={realTimeAlertStyles.alertDetailRow}>
+                    <Text style={realTimeAlertStyles.alertDetailLabel}>Count:</Text>
+                    <Text style={realTimeAlertStyles.alertDetailValue}>{diseaseConcern.count}</Text>
+                  </View>
+                )}
+                {diseaseConcern.symptoms && diseaseConcern.symptoms.length > 0 && (
+                  <View style={realTimeAlertStyles.alertDetailRow}>
+                    <Text style={realTimeAlertStyles.alertDetailLabel}>Symptoms:</Text>
+                    <Text style={realTimeAlertStyles.alertDetailValue}>
+                      {diseaseConcern.symptoms.join(', ')}
+                    </Text>
+                  </View>
+                )}
+                {diseaseConcern.createdAt && (
+                  <View style={realTimeAlertStyles.alertDetailRow}>
+                    <Text style={realTimeAlertStyles.alertDetailLabel}>Reported:</Text>
+                    <Text style={realTimeAlertStyles.alertDetailValue}>
+                      {new Date(diseaseConcern.createdAt).toLocaleString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              <TouchableOpacity
+                style={[realTimeAlertStyles.modalPrimaryButton, { backgroundColor: getSeverityColor(diseaseConcern.severity) }]}
+                onPress={() => {
+                  setShowDiseaseConcernModal(false);
+                  setDiseaseConcern(null);
+                }}
+                activeOpacity={0.9}
+              >
+                <Text style={realTimeAlertStyles.modalPrimaryButtonText}>Acknowledged</Text>
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+        </View>
+      )}
+    </>
+  );
+}
+
 export default function RootLayout() {
   useFrameworkReady();
   const router = useRouter();
@@ -234,6 +418,8 @@ export default function RootLayout() {
       <LanguageProvider>
         {/* Real-time alerts handler (runs globally) */}
         <RealTimeAlertsHandler />
+        {/* Real-time disease concern handler (runs globally) */}
+        <RealTimeDiseaseConcernHandler />
         
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="index" />
