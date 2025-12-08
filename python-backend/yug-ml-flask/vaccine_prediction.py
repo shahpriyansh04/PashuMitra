@@ -4,69 +4,97 @@ from scrape_disease_data import scrape_disease_data
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import SystemMessage, HumanMessage
+from langchain_core.output_parsers import PydanticOutputParser
+from pydantic import BaseModel, Field
+from typing import List
 import os
 load_dotenv()
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
-# Comprehensive list of pig diseases
-pig_diseases = [
-    "African Swine Fever",
-    "Classical Swine fever",
-    "Swine Influenza",
-    "Porcine Reproductive and Respiratory Syndrome (PRRS)",
-    "Porcine Epidemic Diarrhea (PED)",
-    "Transmissible Gastroenteritis (TGE)",
-    "Porcine Circovirus",
-    "Pseudorabies (Aujeszky's Disease)",
-    "Swine Erysipelas",
-    "Swine Dysentery",
-    "Atrophic Rhinitis",
-    "Porcine Parvovirus",
-    "Actinobacillosis",
-    "Salmonellosis",
-    "Colibacillosis",
-    "Streptococcosis",
-    "Glasser's Disease",
-    "Mycoplasma Pneumonia",
-    "Pleuropneumonia",
-    "Swine Vesicular Disease",
-    "Trichinellosis",
-    "Toxoplasmosis",
-    "Cysticercosis"
-]
+# Pydantic models for structured output
+class WeekSchedule(BaseModel):
+    week1: List[str] = Field(description="Two action items for week 1, each maximum 1 line")
+    week2: List[str] = Field(description="Two action items for week 2, each maximum 1 line")
+    week3: List[str] = Field(description="Two action items for week 3, each maximum 1 line")
+    week4: List[str] = Field(description="Two action items for week 4, each maximum 1 line")
 
-# Comprehensive list of poultry diseases
-poultry_diseases = [
-    "Avian Influenza",
-    "Newcastle Disease",
-    "Infectious Bronchitis",
-    "Infectious Bursal Disease (Gumboro)",
-    "Marek's Disease",
-    "Fowl Pox",
-    "Avian Encephalomyelitis",
-    "Infectious Laryngotracheitis",
-    "Egg Drop Syndrome",
-    "Fowl Cholera (Pasteurellosis)",
-    "Pullorum Disease",
-    "Fowl Typhoid",
-    "Salmonellosis",
-    "Colibacillosis",
-    "Chronic Respiratory Disease (CRD)",
-    "Mycoplasma Gallisepticum",
-    "Mycoplasma Synoviae",
-    "Avian Coccidiosis",
-    "Necrotic Enteritis",
-    "Infectious Coryza",
-    "Botulism",
-    "Aspergillosis",
-    "Candidiasis",
-    "Histomoniasis (Blackhead Disease)",
-    "Avian Reovirus Infection",
-    "Chicken Anemia Virus",
-    "Runting-Stunting Syndrome",
-    "Lymphoid Leukosis",
-    "Reticuloendotheliosis"
-]
+class DiseaseRoadmap(BaseModel):
+    disease_name: str = Field(description="Name of the disease")
+    vaccine_name: str = Field(description="Name of the vaccine or 'Not Available' if NA")
+    brief: str = Field(description="One line brief about the disease prevention strategy")
+    week1: List[str] = Field(description="Two action items for week 1, each maximum 1 line")
+    week2: List[str] = Field(description="Two action items for week 2, each maximum 1 line")
+    week3: List[str] = Field(description="Two action items for week 3, each maximum 1 line")
+    week4: List[str] = Field(description="Two action items for week 4, each maximum 1 line")
+
+class VaccineRoadmapOutput(BaseModel):
+    vaccine_roadmap: List[DiseaseRoadmap] = Field(description="List of disease prevention roadmaps")
+
+# Comprehensive dictionary of pig diseases with vaccines
+pig_diseases = {
+    "African Swine Fever": "NA",
+    "Classical Swine fever": "Raksha Class",
+    "Foot and mouth disease": "Raksha Ovac Trivalent",
+    "Mycoplasmosis": "RespiSure One",
+    "Haemorrhagic septicaemia": "Raksha HS",
+    "Anthrax": "Raksha Anthrax",
+    "Trypanosomiasis": "NA",
+    "Swine Influenza": "FluSure XP",
+    "Porcine Reproductive and Respiratory Syndrome (PRRS)": "Ingelvac PRRS MLV",
+    "Porcine Epidemic Diarrhea (PED)": "Harrisvaccines PED",
+    "Transmissible Gastroenteritis (TGE)": "Neoguard TGE",
+    "Porcine Circovirus": "CircoFLEX",
+    "Pseudorabies (Aujeszky's Disease)": "Auskipra PRV",
+    "Swine Erysipelas": "Porcilis Ery+Parvo",
+    "Swine Dysentery": "NA",
+    "Atrophic Rhinitis": "Porcilis AR-T DF",
+    "Porcine Parvovirus": "Parvo-SHIELD",
+    "Actinobacillosis": "NA",
+    "Salmonellosis": "Enterisol Salmonella T/C",
+    "Colibacillosis": "Coliprotec F4/F18",
+    "Streptococcosis": "Strepsuis",
+    "Glasser's Disease": "Porcilis Glässer",
+    "Mycoplasma Pneumonia": "Hyoresp",
+    "Pleuropneumonia": "Coglapix",
+    "Swine Vesicular Disease": "NA",
+    "Trichinellosis": "NA",
+    "Toxoplasmosis": "NA",
+    "Cysticercosis": "NA"
+}
+
+# Comprehensive dictionary of poultry diseases with vaccines
+poultry_diseases = {
+    "Avian Influenza": "Nobilis Influenza H5N8",
+    "Mycoplasmosis": "Nobilis MG 6/85",
+    "Newcastle Disease": "Nobilis ND Clone 30",
+    "Infectious Bronchitis": "Nobilis IB MA5",
+    "Infectious Bursal Disease (Gumboro)": "Nobilis Gumboro 228E",
+    "Marek's Disease": "Rispens CVI 988",
+    "Fowl Pox": "Nobilis P 200",
+    "Avian Encephalomyelitis": "Nobilis AE+POX",
+    "Infectious Laryngotracheitis": "Nobilis ILT",
+    "Egg Drop Syndrome": "Nobilis EDS",
+    "Fowl Cholera (Pasteurellosis)": "Anivac PM-1",
+    "Pullorum Disease": "NA",
+    "Fowl Typhoid": "NA",
+    "Salmonellosis": "AviPro Salmonella Duo",
+    "Colibacillosis": "Poulvac E. coli",
+    "Chronic Respiratory Disease (CRD)": "Vaxsafe MG",
+    "Mycoplasma Gallisepticum": "Poulvac MG-Bac",
+    "Mycoplasma Synoviae": "MS-H Vaccine",
+    "Avian Coccidiosis": "Immucox",
+    "Necrotic Enteritis": "NA",
+    "Infectious Coryza": "Coryza-Vac",
+    "Botulism": "NA",
+    "Aspergillosis": "NA",
+    "Candidiasis": "NA",
+    "Histomoniasis (Blackhead Disease)": "NA",
+    "Avian Reovirus Infection": "Nobilis REO Inac",
+    "Chicken Anemia Virus": "Nobilis CAV P4",
+    "Runting-Stunting Syndrome": "NA",
+    "Lymphoid Leukosis": "NA",
+    "Reticuloendotheliosis": "NA"
+}
 
 def get_farmer_context(id="692ad38336ce3cb17f5ff7c1"):
     """
@@ -89,8 +117,8 @@ def get_farmer_context(id="692ad38336ce3cb17f5ff7c1"):
         current_farmer_context = {
             "current_farmer_state": farmer_data.get("location", {}).get("state", ""),
             "current_farmer_district": farmer_data.get("location", {}).get("district", ""),
-            # "current_farmer_farmtype": farmer_data.get("species", {}).get("species_type", "")
-            "current_farmer_farmtype": "pig" # Hardcoded for testing purposes
+            "current_farmer_farmtype": farmer_data.get("species", {}).get("species_type", "")
+            # "current_farmer_farmtype": "pig" # Hardcoded for testing purposes
         }
         print(f"Farmer Context: {current_farmer_context}")
         return current_farmer_context
@@ -134,9 +162,9 @@ def filter_diseases_by_farm_type(scraped_data, farmer_context):
     
     farm_type = farmer_context.get("current_farmer_farmtype", "").lower()
     
-    # Convert disease lists to lowercase for comparison
-    pig_diseases_lower = [disease.lower() for disease in pig_diseases]
-    poultry_diseases_lower = [disease.lower() for disease in poultry_diseases]
+    # Convert disease dictionary keys to lowercase for comparison
+    pig_diseases_lower = {disease.lower(): vaccine for disease, vaccine in pig_diseases.items()}
+    poultry_diseases_lower = {disease.lower(): vaccine for disease, vaccine in poultry_diseases.items()}
     
     filtered_data = []
     
@@ -176,7 +204,10 @@ def get_predicted_diseases(filtered_data):
     return predicted_diseases
 
 #add llm things here
-def get_disease_info_via_llm(predicted_diseases):
+def get_disease_info_via_llm(predicted_diseases, farmer_context):
+    
+    # Initialize Pydantic output parser
+    parser = PydanticOutputParser(pydantic_object=VaccineRoadmapOutput)
     
     llm = ChatOpenAI(
                 model_name="gpt-4o-mini",
@@ -184,47 +215,67 @@ def get_disease_info_via_llm(predicted_diseases):
                 api_key=os.getenv("OPENAI_API_KEY")
             )
     
+    # Get farm type to determine which disease dictionary to use
+    farm_type = farmer_context.get("current_farmer_farmtype", "").lower()
+    disease_vaccine_map = pig_diseases if "pig" in farm_type else poultry_diseases
+    
+    # Create disease-vaccine pairs for the prompt
+    disease_vaccine_list = []
+    for disease in predicted_diseases:
+        vaccine = disease_vaccine_map.get(disease, "NA")
+        disease_vaccine_list.append(f"{disease}: {vaccine}")
+    
     SYSTEM_PROMPT = """
 You are an expert veterinarian specializing in pig and poultry disease prevention and vaccination protocols.
 
-For each disease listed below, provide a 4-week preventive care schedule:
+For each disease listed below, provide a 4-week preventive care schedule.
 
-**If a vaccine exists:**
-- COMPULSORY: State the vaccine name on top before the week-wise schedule (e.g., "Vaccine: Live Attenuated Vaccine (Lapinised)" for Classical Swine Fever)
-- Then provide week-by-week vaccination schedule and supportive care
-- Include preparatory measures in Week 1 if needed (such as deworming, vitamin supplementation with ADE + Selenium + B-complex, health checks)
-- Schedule actual vaccination in appropriate week with proper timing
+**IMPORTANT RULES:**
+- Use ONLY the vaccine names provided in the disease-vaccine mapping below
+- If vaccine is "NA", write "Not Available" in vaccine_name field
+- Brief must be exactly 1 line - if vaccine available, state how vaccination helps; if not available, state "No vaccine available - implement strict biosecurity and monitoring protocols"
+- Provide exactly 2 action items per week, each maximum 1 line
+- Each week (week1, week2, week3, week4) should be an array of exactly 2 strings
 
-**If no vaccine exists:**
-- State "Vaccine: Not available"
-- Then provide week-by-week preventive measures, biosecurity steps, and health monitoring
-- Include supportive care like vitamins, deworming, nutrition management as needed
+**EXAMPLE 1 (With Vaccine):**
+Disease: Classical Swine Fever
+Vaccine: Raksha Class
+Brief: Single dose vaccination provides 1 year protection against Classical Swine Fever outbreaks.
+Week 1: ["Deworm all pigs using broad-spectrum anthelmintic", "Administer vitamin boost (ADE + Selenium + B-complex)"]
+Week 2: ["Vaccinate all pigs with Raksha Class (single dose)", "Monitor for any adverse reactions post-vaccination"]
+Week 3: ["Ensure proper nutrition with high-protein feed", "Check vaccination records and mark completion dates"]
+Week 4: ["Conduct health monitoring and observe for any symptoms", "Maintain strict biosecurity measures at farm entry points"]
 
-**Format for each disease:**
-Disease Name:
-Vaccine: [Vaccine name if available, or "Not available"]
-Week 1: [Brief action, maximum 1-2 lines - include prep work if vaccination scheduled]
-Week 2: [Brief action, maximum 1-2 lines]
-Week 3: [Brief action, maximum 1-2 lines]
-Week 4: [Brief action, maximum 1-2 lines]
-Tips: [Any important notes or tips or precautions or details about the vaccine]
+**EXAMPLE 2 (Without Vaccine):**
+Disease: African Swine Fever
+Vaccine: Not Available
+Brief: No vaccine available - implement strict biosecurity and monitoring protocols to prevent outbreak.
+Week 1: ["Implement strict quarantine for new or returning animals", "Disinfect all farm equipment and entry points daily"]
+Week 2: ["Monitor pigs daily for fever, lethargy, or skin discoloration", "Restrict visitor access and enforce footbath usage"]
+Week 3: ["Ensure proper waste disposal and carcass management protocols", "Train farm staff on ASF symptoms and reporting procedures"]
+Week 4: ["Review and strengthen perimeter fencing and wild boar barriers", "Maintain detailed health records and report any suspicious cases"]
 
-IMPORTANT: Keep each week's description to maximum 1-2 lines. Be concise and practical for farmers. Use bullet points when listing multiple actions.
+**Disease-Vaccine Mapping:**
+{disease_vaccine_mapping}
 
-**Diseases to address:** {disease_names}
+{format_instructions}
 """
-
-            
+    
     formatted_prompt = SYSTEM_PROMPT.format(
-            disease_names= ", ".join(predicted_diseases)
+        disease_vaccine_mapping="\n".join(disease_vaccine_list),
+        format_instructions=parser.get_format_instructions()
     )
-            
+    
     messages = [
         SystemMessage(content=formatted_prompt),
-        HumanMessage(content="Give me a 4-week preventive care schedule for the above diseases.")
+        HumanMessage(content=f"Provide a 4-week preventive care schedule for these diseases: {', '.join(predicted_diseases)}")
     ]
-            
-    return llm.invoke(messages)
+    
+    # Invoke LLM and parse output
+    response = llm.invoke(messages)
+    parsed_output = parser.parse(response.content)
+    
+    return parsed_output
 
 if __name__ == "__main__":
     current_farmer_context = get_farmer_context()
@@ -249,8 +300,9 @@ if __name__ == "__main__":
         print("Predicted Diseases:", predicted_disease_names)
         print("=="*80)
         if predicted_disease_names:
-            llm_response = get_disease_info_via_llm(predicted_disease_names)
-            print("LLM Response:", llm_response.content)
+            llm_response = get_disease_info_via_llm(predicted_disease_names, current_farmer_context)
+            print("LLM Response:")
+            print(llm_response.model_dump_json(indent=2))
 
 
 

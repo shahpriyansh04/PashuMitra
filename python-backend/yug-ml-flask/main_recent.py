@@ -133,7 +133,7 @@ async def vaccine_roadmap_before_forecast(request: VaccineRoadmapRequest = Body(
         
         # Get LLM-generated vaccine roadmap
         llm_response = get_disease_info_via_llm(predicted_disease_names, current_farmer_context)
-        vaccine_roadmap = llm_response.content
+        vaccine_roadmap = llm_response.model_dump()  # Convert Pydantic model to dict
         
         return {
             "success": True,
@@ -147,7 +147,7 @@ async def vaccine_roadmap_before_forecast(request: VaccineRoadmapRequest = Body(
                 "total_diseases_forecasted": len(filtered_diseases),
                 "unique_diseases": len(predicted_disease_names),
                 "predicted_diseases": predicted_disease_names,
-                "vaccine_roadmap": vaccine_roadmap
+                "vaccine_roadmap": vaccine_roadmap["vaccine_roadmap"]  # Extract the list from the model
             }
         }
         
