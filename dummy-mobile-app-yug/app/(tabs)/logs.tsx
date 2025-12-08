@@ -14,18 +14,19 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
-import { CameraView, useCameraPermissions } from 'expo-camera'; 
-import * as Speech from 'expo-speech'; // NEW: TTS Package
-import { 
-  Mic, Camera, List, TrendingUp, ChevronDown, X, 
-  CheckCircle, AlertTriangle, User, Car, Syringe, 
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as Speech from 'expo-speech'; // TTS Package
+import Voice, { SpeechResultsEvent, SpeechErrorEvent } from '@react-native-voice/voice'; // Speech-to-Text
+import {
+  Mic, Camera, List, TrendingUp, ChevronDown, X,
+  CheckCircle, AlertTriangle, User, Car, Syringe,
   Skull, Droplets, Home, Trash2, Bug, Egg, Utensils, StickyNote,
   RefreshCw, Zap, Volume2, StopCircle
 } from 'lucide-react-native';
 
 // --- CONFIGURATION ---
 // REPLACE with your PC's IP address
-const BASE_URL = 'https://0a26f58abeb9.ngrok-free.app'; 
+const BASE_URL = 'https://0a26f58abeb9.ngrok-free.app';
 
 // --- TYPES ---
 type TabType = 'make' | 'view' | 'compliance';
@@ -70,7 +71,7 @@ export default function LogsScreen() {
   const [logInputType, setLogInputType] = useState<LogInputType>('form');
   const [selectedLogType, setSelectedLogType] = useState<LogFormType>('visitor_entry');
   const [showTypePicker, setShowTypePicker] = useState(false);
-  
+
   // Camera States
   const [permission, requestPermission] = useCameraPermissions();
   const [isCameraVisible, setIsCameraVisible] = useState(false);
@@ -83,7 +84,8 @@ export default function LogsScreen() {
   const [isRecording, setIsRecording] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [transcribedText, setTranscribedText] = useState('');
-  
+  const [partialResults, setPartialResults] = useState('');
+
   // Data States
   const [activityLogs, setActivityLogs] = useState<any[]>([]);
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
@@ -145,6 +147,42 @@ export default function LogsScreen() {
     if (activeTab === 'view') { fetchActivityLogs(); fetchComplianceData(); }
   }, [activeTab]);
 
+  // Voice recognition setup
+  useEffect(() => {
+    const onSpeechResults = (e: SpeechResultsEvent) => {
+      if (e.value && e.value.length > 0) {
+        setTranscribedText(e.value[0]);
+      }
+    };
+
+    const onSpeechPartialResults = (e: SpeechResultsEvent) => {
+      if (e.value && e.value.length > 0) {
+        setPartialResults(e.value[0]);
+      }
+    };
+
+    const onSpeechError = (e: SpeechErrorEvent) => {
+      console.error('Speech recognition error:', e.error);
+      setIsRecording(false);
+      if (e.error?.message) {
+        Alert.alert('Speech Error', e.error.message);
+      }
+    };
+
+    const onSpeechEnd = () => {
+      setIsRecording(false);
+    };
+
+    Voice.onSpeechResults = onSpeechResults;
+    Voice.onSpeechPartialResults = onSpeechPartialResults;
+    Voice.onSpeechError = onSpeechError;
+    Voice.onSpeechEnd = onSpeechEnd;
+
+    return () => {
+      Voice.destroy().then(Voice.removeAllListeners);
+    };
+  }, []);
+
   const handleSaveLog = async () => {
     try {
       const activity_json = buildActivityJson();
@@ -158,51 +196,63 @@ export default function LogsScreen() {
   const openCamera = async () => {
     if (!permission) return;
     if (!permission.granted) {
-        const result = await requestPermission();
-        if (!result.granted) { Alert.alert("Permission Required", "Camera access is needed."); return; }
+      const result = await requestPermission();
+      if (!result.granted) { Alert.alert("Permission Required", "Camera access is needed."); return; }
     }
     setIsCameraVisible(true);
   };
 
   const takePicture = async () => {
     if (cameraRef.current) {
-        try {
-            const photo = await cameraRef.current.takePictureAsync({ quality: 0.5 });
-            if (photo?.uri) { setCapturedImage(photo.uri); setIsCameraVisible(false); }
-        } catch (error) { Alert.alert("Error", "Failed to take picture"); }
+      try {
+        const photo = await cameraRef.current.takePictureAsync({ quality: 0.5 });
+        if (photo?.uri) { setCapturedImage(photo.uri); setIsCameraVisible(false); }
+      } catch (error) { Alert.alert("Error", "Failed to take picture"); }
     }
   };
 
   const savePhotoLog = async () => {
-      if (!capturedImage) return;
-      setIsUploading(true);
-      try {
-        const formData = new FormData();
-        formData.append('note', { uri: capturedImage, name: 'photo.jpg', type: 'image/jpeg' } as any);
-        await api.post('/activity/create-from-note', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
-        Alert.alert("Success", "Photo uploaded and processed!");
-        setCapturedImage(null);
-        setLogInputType('form');
-        fetchActivityLogs();
-      } catch (error: any) {
-        Alert.alert("Error", "Upload failed. " + (error.response?.data?.message || error.message));
-      } finally { setIsUploading(false); }
+    if (!capturedImage) return;
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('note', { uri: capturedImage, name: 'photo.jpg', type: 'image/jpeg' } as any);
+      await api.post('/activity/create-from-note', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+      Alert.alert("Success", "Photo uploaded and processed!");
+      setCapturedImage(null);
+      setLogInputType('form');
+      fetchActivityLogs();
+    } catch (error: any) {
+      Alert.alert("Error", "Upload failed. " + (error.response?.data?.message || error.message));
+    } finally { setIsUploading(false); }
   };
 
   // --- VOICE & TTS LOGIC ---
-  const handleVoiceRecording = () => {
+  const handleVoiceRecording = async () => {
     if (isRecording) {
-      // STOP Recording (Simulation)
-      setIsRecording(false);
-      // Simulate processing time
-      setTimeout(() => {
-        const simulatedText = "Checked feed in poultry shed 1. Given 3kg feed, birds consumed about 2/3rd of it. Very good appetite.";
-        setTranscribedText(simulatedText);
-      }, 1000);
+      // STOP Recording
+      try {
+        await Voice.stop();
+        setIsRecording(false);
+        // Use partial results if final results haven't come through
+        if (!transcribedText && partialResults) {
+          setTranscribedText(partialResults);
+        }
+      } catch (error) {
+        console.error('Error stopping voice:', error);
+        setIsRecording(false);
+      }
     } else {
       // START Recording
-      setIsRecording(true);
-      setTranscribedText('');
+      try {
+        setTranscribedText('');
+        setPartialResults('');
+        await Voice.start('en-US');
+        setIsRecording(true);
+      } catch (error: any) {
+        console.error('Error starting voice:', error);
+        Alert.alert('Error', 'Failed to start speech recognition. Please check microphone permissions.');
+      }
     }
   };
 
@@ -213,7 +263,7 @@ export default function LogsScreen() {
     } else {
       setIsSpeaking(true);
       Speech.speak(transcribedText, {
-        onDone: () => {setIsSpeaking(false)},
+        onDone: () => { setIsSpeaking(false) },
         onError: () => setIsSpeaking(false),
       });
     }
@@ -223,10 +273,10 @@ export default function LogsScreen() {
     if (!transcribedText) return;
     try {
       // Hits the exact endpoint and structure as your cURL
-      await api.post('/activity/create', { 
-        value: transcribedText 
+      await api.post('/activity/create', {
+        value: transcribedText
       });
-      
+
       Alert.alert("Success", "Voice note saved!");
       setTranscribedText('');
       setLogInputType('form');
@@ -238,197 +288,207 @@ export default function LogsScreen() {
 
   // --- RENDERERS ---
   const renderForm = () => {
-    switch(selectedLogType) {
+    switch (selectedLogType) {
       case 'visitor_entry': return (
         <View>
-          <InputField label="Visitor Name" value={visitorForm.visitor_name} onChangeText={t => setVisitorForm({...visitorForm, visitor_name: t})} />
-          <InputField label="Purpose" value={visitorForm.purpose} onChangeText={t => setVisitorForm({...visitorForm, purpose: t})} />
-          <InputField label="Entry Date" value={visitorForm.entry_date} onChangeText={t => setVisitorForm({...visitorForm, entry_date: t})} />
+          <InputField label="Visitor Name" value={visitorForm.visitor_name} onChangeText={t => setVisitorForm({ ...visitorForm, visitor_name: t })} />
+          <InputField label="Purpose" value={visitorForm.purpose} onChangeText={t => setVisitorForm({ ...visitorForm, purpose: t })} />
+          <InputField label="Entry Date" value={visitorForm.entry_date} onChangeText={t => setVisitorForm({ ...visitorForm, entry_date: t })} />
         </View>
       );
       case 'general_note': return (
-        <InputField label="Note" value={generalNoteForm.note} onChangeText={t => setGeneralNoteForm({...generalNoteForm, note: t})} multiline />
+        <InputField label="Note" value={generalNoteForm.note} onChangeText={t => setGeneralNoteForm({ ...generalNoteForm, note: t })} multiline />
       );
-      default: return <InputField label="Description/Details" value="" onChangeText={()=>{}} placeholder="Enter details..." />;
+      default: return <InputField label="Description/Details" value="" onChangeText={() => { }} placeholder="Enter details..." />;
     }
   };
 
   const renderCreateTab = () => (
     <View style={styles.tabContent}>
-        <View style={styles.inputTypeRow}>
-            {['form', 'voice', 'photo'].map((t) => (
-                <TouchableOpacity key={t} style={[styles.inputTypeBtn, logInputType === t && styles.inputTypeBtnActive]} onPress={() => setLogInputType(t as any)}>
-                    {t === 'form' && <List size={20} color={logInputType === t ? '#fff' : '#666'} />}
-                    {t === 'voice' && <Mic size={20} color={logInputType === t ? '#fff' : '#666'} />}
-                    {t === 'photo' && <Camera size={20} color={logInputType === t ? '#fff' : '#666'} />}
-                    <Text style={[styles.inputTypeText, logInputType === t && {color:'#fff'}]}>{t.toUpperCase()}</Text>
-                </TouchableOpacity>
-            ))}
-        </View>
+      <View style={styles.inputTypeRow}>
+        {['form', 'voice', 'photo'].map((t) => (
+          <TouchableOpacity key={t} style={[styles.inputTypeBtn, logInputType === t && styles.inputTypeBtnActive]} onPress={() => setLogInputType(t as any)}>
+            {t === 'form' && <List size={20} color={logInputType === t ? '#fff' : '#666'} />}
+            {t === 'voice' && <Mic size={20} color={logInputType === t ? '#fff' : '#666'} />}
+            {t === 'photo' && <Camera size={20} color={logInputType === t ? '#fff' : '#666'} />}
+            <Text style={[styles.inputTypeText, logInputType === t && { color: '#fff' }]}>{t.toUpperCase()}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
 
-        {/* --- FORM INPUT --- */}
-        {logInputType === 'form' && (
-            <Card>
-                <Text style={styles.sectionTitle}>Log Entry</Text>
-                <TouchableOpacity style={styles.dropdown} onPress={() => setShowTypePicker(true)}>
-                    <Text style={styles.dropdownText}>{logTypeConfig[selectedLogType].label}</Text>
-                    <ChevronDown size={20} color="#666" />
-                </TouchableOpacity>
-                <View style={{marginTop: 16}}>{renderForm()}</View>
-                <PrimaryButton title="Save Entry" onPress={handleSaveLog} style={{marginTop: 20}} />
-            </Card>
-        )}
+      {/* --- FORM INPUT --- */}
+      {logInputType === 'form' && (
+        <Card>
+          <Text style={styles.sectionTitle}>Log Entry</Text>
+          <TouchableOpacity style={styles.dropdown} onPress={() => setShowTypePicker(true)}>
+            <Text style={styles.dropdownText}>{logTypeConfig[selectedLogType].label}</Text>
+            <ChevronDown size={20} color="#666" />
+          </TouchableOpacity>
+          <View style={{ marginTop: 16 }}>{renderForm()}</View>
+          <PrimaryButton title="Save Entry" onPress={handleSaveLog} style={{ marginTop: 20 }} />
+        </Card>
+      )}
 
-        {/* --- VOICE INPUT --- */}
-        {logInputType === 'voice' && (
-            <Card>
-                <Text style={styles.sectionTitle}>Voice Note</Text>
-                <View style={{alignItems:'center', marginVertical: 20}}>
-                  <TouchableOpacity 
-                    style={[styles.micButton, isRecording && styles.micButtonActive]} 
-                    onPress={handleVoiceRecording}
-                  >
-                    <Mic size={40} color="#fff" />
-                  </TouchableOpacity>
-                  <Text style={{marginTop: 12, color: '#666'}}>
-                    {isRecording ? "Listening..." : "Tap to Speak"}
+      {/* --- VOICE INPUT --- */}
+      {logInputType === 'voice' && (
+        <Card>
+          <Text style={styles.sectionTitle}>Voice Note</Text>
+          <View style={{ alignItems: 'center', marginVertical: 20 }}>
+            <TouchableOpacity
+              style={[styles.micButton, isRecording && styles.micButtonActive]}
+              onPress={handleVoiceRecording}
+            >
+              <Mic size={40} color="#fff" />
+            </TouchableOpacity>
+            <Text style={{ marginTop: 12, color: '#666' }}>
+              {isRecording ? "Listening..." : "Tap to Speak"}
+            </Text>
+          </View>
+
+          {/* Show partial results while recording */}
+          {isRecording && partialResults ? (
+            <View style={styles.transcriptContainer}>
+              <Text style={styles.transcriptLabel}>Hearing:</Text>
+              <View style={[styles.transcriptBox, { backgroundColor: '#fef3c7', borderColor: '#fcd34d' }]}>
+                <Text style={[styles.transcriptText, { color: '#92400e' }]}>{partialResults}</Text>
+              </View>
+            </View>
+          ) : null}
+
+          {transcribedText ? (
+            <View style={styles.transcriptContainer}>
+              <Text style={styles.transcriptLabel}>Transcript:</Text>
+              <View style={styles.transcriptBox}>
+                <Text style={styles.transcriptText}>{transcribedText}</Text>
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                <TouchableOpacity style={styles.ttsButton} onPress={speakText}>
+                  {isSpeaking ? <StopCircle size={20} color="#2563eb" /> : <Volume2 size={20} color="#2563eb" />}
+                  <Text style={{ color: '#2563eb', fontWeight: '600', marginLeft: 6 }}>
+                    {isSpeaking ? "Stop" : "Read Aloud"}
                   </Text>
-                </View>
+                </TouchableOpacity>
 
-                {transcribedText ? (
-                  <View style={styles.transcriptContainer}>
-                    <Text style={styles.transcriptLabel}>Transcript:</Text>
-                    <View style={styles.transcriptBox}>
-                      <Text style={styles.transcriptText}>{transcribedText}</Text>
-                    </View>
-                    
-                    <View style={{flexDirection:'row', gap: 10, marginTop: 10}}>
-                      <TouchableOpacity style={styles.ttsButton} onPress={speakText}>
-                        {isSpeaking ? <StopCircle size={20} color="#2563eb" /> : <Volume2 size={20} color="#2563eb" />}
-                        <Text style={{color:'#2563eb', fontWeight:'600', marginLeft: 6}}>
-                          {isSpeaking ? "Stop" : "Read Aloud"}
-                        </Text>
-                      </TouchableOpacity>
-                      
-                      <PrimaryButton title="Send to API" onPress={saveVoiceLog} style={{flex:1}} />
-                    </View>
+                <PrimaryButton title="Send to API" onPress={saveVoiceLog} style={{ flex: 1 }} />
+              </View>
+            </View>
+          ) : null}
+        </Card>
+      )}
+
+      {/* --- PHOTO INPUT --- */}
+      {logInputType === 'photo' && (
+        <Card>
+          <Text style={styles.sectionTitle}>Photo Event Log</Text>
+          {capturedImage ? (
+            <View>
+              <Image source={{ uri: capturedImage }} style={{ width: '100%', height: 250, borderRadius: 12, marginBottom: 16 }} resizeMode="cover" />
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity style={[styles.outlineBtn, { flex: 1 }]} onPress={() => setCapturedImage(null)}>
+                  <Text style={{ color: '#666', fontWeight: '600' }}>Retake</Text>
+                </TouchableOpacity>
+                <PrimaryButton title={isUploading ? "Uploading..." : "Upload Photo"} onPress={savePhotoLog} style={{ flex: 1, backgroundColor: isUploading ? '#93c5fd' : '#2563eb' }} />
+              </View>
+            </View>
+          ) : (
+            <>
+              <View style={{ height: 150, backgroundColor: '#f3f4f6', borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
+                <Camera size={48} color="#9ca3af" />
+                <Text style={{ color: '#9ca3af', marginTop: 8 }}>No photo taken</Text>
+              </View>
+              <PrimaryButton title="Open Camera" onPress={openCamera} />
+            </>
+          )}
+        </Card>
+      )}
+
+      {/* CAMERA MODAL */}
+      <Modal visible={isCameraVisible} animationType="slide">
+        <View style={{ flex: 1, backgroundColor: 'black' }}>
+          <CameraView style={{ flex: 1 }} facing={facing} ref={cameraRef}>
+            <View style={styles.cameraControlsContainer}>
+              <TouchableOpacity style={styles.cameraCloseBtn} onPress={() => setIsCameraVisible(false)}><X size={28} color="#fff" /></TouchableOpacity>
+              <View style={styles.cameraBottomBar}>
+                <TouchableOpacity onPress={() => setFacing(current => (current === 'back' ? 'front' : 'back'))}><RefreshCw size={28} color="#fff" /></TouchableOpacity>
+                <TouchableOpacity style={styles.captureBtn} onPress={takePicture}><View style={styles.captureBtnInner} /></TouchableOpacity>
+                <TouchableOpacity><Zap size={28} color="#fff" /></TouchableOpacity>
+              </View>
+            </View>
+          </CameraView>
+        </View>
+      </Modal>
+
+      {/* Type Picker Modal */}
+      <Modal visible={showTypePicker} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Activity Type</Text>
+              <TouchableOpacity onPress={() => setShowTypePicker(false)}><X size={24} color="#000" /></TouchableOpacity>
+            </View>
+            <ScrollView>
+              {(Object.keys(logTypeConfig) as LogFormType[]).map((key) => (
+                <TouchableOpacity key={key} style={styles.modalItem} onPress={() => { setSelectedLogType(key); setShowTypePicker(false); }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    {React.createElement(logTypeConfig[key].icon, { size: 20, color: logTypeConfig[key].color })}
+                    <Text style={{ fontSize: 16 }}>{logTypeConfig[key].label}</Text>
                   </View>
-                ) : null}
-            </Card>
-        )}
-
-        {/* --- PHOTO INPUT --- */}
-        {logInputType === 'photo' && (
-            <Card>
-                <Text style={styles.sectionTitle}>Photo Event Log</Text>
-                {capturedImage ? (
-                    <View>
-                        <Image source={{ uri: capturedImage }} style={{ width: '100%', height: 250, borderRadius: 12, marginBottom: 16 }} resizeMode="cover" />
-                        <View style={{flexDirection:'row', gap: 10}}>
-                            <TouchableOpacity style={[styles.outlineBtn, {flex:1}]} onPress={() => setCapturedImage(null)}>
-                                <Text style={{color: '#666', fontWeight:'600'}}>Retake</Text>
-                            </TouchableOpacity>
-                            <PrimaryButton title={isUploading ? "Uploading..." : "Upload Photo"} onPress={savePhotoLog} style={{flex:1, backgroundColor: isUploading ? '#93c5fd' : '#2563eb'}} />
-                        </View>
-                    </View>
-                ) : (
-                    <>
-                        <View style={{height: 150, backgroundColor: '#f3f4f6', borderRadius: 12, alignItems:'center', justifyContent:'center', marginBottom: 16}}>
-                            <Camera size={48} color="#9ca3af" />
-                            <Text style={{color: '#9ca3af', marginTop: 8}}>No photo taken</Text>
-                        </View>
-                        <PrimaryButton title="Open Camera" onPress={openCamera} />
-                    </>
-                )}
-            </Card>
-        )}
-
-        {/* CAMERA MODAL */}
-        <Modal visible={isCameraVisible} animationType="slide">
-            <View style={{flex: 1, backgroundColor: 'black'}}>
-                <CameraView style={{ flex: 1 }} facing={facing} ref={cameraRef}>
-                    <View style={styles.cameraControlsContainer}>
-                        <TouchableOpacity style={styles.cameraCloseBtn} onPress={() => setIsCameraVisible(false)}><X size={28} color="#fff" /></TouchableOpacity>
-                        <View style={styles.cameraBottomBar}>
-                            <TouchableOpacity onPress={() => setFacing(current => (current === 'back' ? 'front' : 'back'))}><RefreshCw size={28} color="#fff" /></TouchableOpacity>
-                            <TouchableOpacity style={styles.captureBtn} onPress={takePicture}><View style={styles.captureBtnInner} /></TouchableOpacity>
-                            <TouchableOpacity><Zap size={28} color="#fff" /></TouchableOpacity>
-                        </View>
-                    </View>
-                </CameraView>
-            </View>
-        </Modal>
-
-        {/* Type Picker Modal */}
-        <Modal visible={showTypePicker} transparent animationType="slide">
-            <View style={styles.modalOverlay}>
-                <View style={styles.modalContent}>
-                    <View style={styles.modalHeader}>
-                        <Text style={styles.modalTitle}>Select Activity Type</Text>
-                        <TouchableOpacity onPress={() => setShowTypePicker(false)}><X size={24} color="#000" /></TouchableOpacity>
-                    </View>
-                    <ScrollView>
-                        {(Object.keys(logTypeConfig) as LogFormType[]).map((key) => (
-                            <TouchableOpacity key={key} style={styles.modalItem} onPress={() => { setSelectedLogType(key); setShowTypePicker(false); }}>
-                                <View style={{flexDirection:'row', alignItems:'center', gap: 10}}>
-                                    {React.createElement(logTypeConfig[key].icon, {size: 20, color: logTypeConfig[key].color})}
-                                    <Text style={{fontSize:16}}>{logTypeConfig[key].label}</Text>
-                                </View>
-                                {selectedLogType === key && <CheckCircle size={18} color="green" />}
-                            </TouchableOpacity>
-                        ))}
-                    </ScrollView>
-                </View>
-            </View>
-        </Modal>
+                  {selectedLogType === key && <CheckCircle size={18} color="green" />}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 
   const renderViewTab = () => (
     <View style={styles.tabContent}>
-        <Card style={{backgroundColor: '#f0fdf4', marginBottom: 16}}>
-            <View style={{flexDirection:'row', alignItems:'center', gap: 8, marginBottom: 12}}>
-                <TrendingUp size={24} color="#10b981" />
-                <Text style={styles.sectionTitle}>Compliance Score</Text>
-            </View>
-            {isAnalyzing ? <ActivityIndicator color="#10b981" /> : (
-                <View style={{alignItems:'center'}}>
-                    <Text style={{fontSize: 40, fontWeight:'bold', color: '#10b981'}}>{complianceData?.overall_score || '--'}%</Text>
-                    <Text style={{color:'#666'}}>{complianceData?.grade || 'No Grade'}</Text>
-                </View>
-            )}
-        </Card>
-        <Text style={styles.sectionTitle}>History</Text>
-        {isLoadingLogs ? <ActivityIndicator size="large" color="#2563eb" /> : (
-            activityLogs.map((log) => (
-                <View key={log.id} style={styles.logItem}>
-                    <View style={[styles.badge, {backgroundColor: logTypeConfig[log.type as LogFormType]?.color || '#94a3b8'}]}>
-                        {logTypeConfig[log.type as LogFormType]?.icon && React.createElement(logTypeConfig[log.type as LogFormType].icon, {size: 12, color: '#fff'})}
-                    </View>
-                    <View style={{flex:1}}>
-                        <Text style={{fontWeight:'600', color:'#333'}}>{logTypeConfig[log.type as LogFormType]?.label || log.type}</Text>
-                        <Text style={{fontSize:12, color:'#666'}}>{log.description}</Text>
-                        <Text style={{fontSize:10, color:'#999', marginTop: 4}}>{new Date(log.timestamp).toLocaleDateString()}</Text>
-                    </View>
-                </View>
-            ))
+      <Card style={{ backgroundColor: '#f0fdf4', marginBottom: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+          <TrendingUp size={24} color="#10b981" />
+          <Text style={styles.sectionTitle}>Compliance Score</Text>
+        </View>
+        {isAnalyzing ? <ActivityIndicator color="#10b981" /> : (
+          <View style={{ alignItems: 'center' }}>
+            <Text style={{ fontSize: 40, fontWeight: 'bold', color: '#10b981' }}>{complianceData?.overall_score || '--'}%</Text>
+            <Text style={{ color: '#666' }}>{complianceData?.grade || 'No Grade'}</Text>
+          </View>
         )}
+      </Card>
+      <Text style={styles.sectionTitle}>History</Text>
+      {isLoadingLogs ? <ActivityIndicator size="large" color="#2563eb" /> : (
+        activityLogs.map((log) => (
+          <View key={log.id} style={styles.logItem}>
+            <View style={[styles.badge, { backgroundColor: logTypeConfig[log.type as LogFormType]?.color || '#94a3b8' }]}>
+              {logTypeConfig[log.type as LogFormType]?.icon && React.createElement(logTypeConfig[log.type as LogFormType].icon, { size: 12, color: '#fff' })}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '600', color: '#333' }}>{logTypeConfig[log.type as LogFormType]?.label || log.type}</Text>
+              <Text style={{ fontSize: 12, color: '#666' }}>{log.description}</Text>
+              <Text style={{ fontSize: 10, color: '#999', marginTop: 4 }}>{new Date(log.timestamp).toLocaleDateString()}</Text>
+            </View>
+          </View>
+        ))
+      )}
     </View>
   );
 
   return (
     <View style={styles.container}>
-        <View style={styles.topTabs}>
-            <TouchableOpacity style={[styles.tab, activeTab === 'make' && styles.activeTab]} onPress={() => setActiveTab('make')}>
-                <Text style={[styles.tabText, activeTab === 'make' && styles.activeTabText]}>Make Log</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.tab, activeTab === 'view' && styles.activeTab]} onPress={() => setActiveTab('view')}>
-                <Text style={[styles.tabText, activeTab === 'view' && styles.activeTabText]}>Logs & Compliance</Text>
-            </TouchableOpacity>
-        </View>
-        <ScrollView contentContainerStyle={{padding: 16, paddingBottom: 50}}>
-            {activeTab === 'make' ? renderCreateTab() : renderViewTab()}
-        </ScrollView>
+      <View style={styles.topTabs}>
+        <TouchableOpacity style={[styles.tab, activeTab === 'make' && styles.activeTab]} onPress={() => setActiveTab('make')}>
+          <Text style={[styles.tabText, activeTab === 'make' && styles.activeTabText]}>Make Log</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.tab, activeTab === 'view' && styles.activeTab]} onPress={() => setActiveTab('view')}>
+          <Text style={[styles.tabText, activeTab === 'view' && styles.activeTabText]}>Logs & Compliance</Text>
+        </TouchableOpacity>
+      </View>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 50 }}>
+        {activeTab === 'make' ? renderCreateTab() : renderViewTab()}
+      </ScrollView>
     </View>
   );
 }
@@ -440,7 +500,7 @@ const Card = ({ children, style }: any) => (
 const InputField = ({ label, value, onChangeText, placeholder, multiline }: any) => (
   <View style={{ marginBottom: 12 }}>
     <Text style={styles.label}>{label}</Text>
-    <TextInput style={[styles.input, multiline && {height: 80, textAlignVertical:'top'}]} value={value} onChangeText={onChangeText} placeholder={placeholder} multiline={multiline} />
+    <TextInput style={[styles.input, multiline && { height: 80, textAlignVertical: 'top' }]} value={value} onChangeText={onChangeText} placeholder={placeholder} multiline={multiline} />
   </View>
 );
 const PrimaryButton = ({ title, onPress, style }: any) => (
@@ -474,8 +534,8 @@ const styles = StyleSheet.create({
   modalItem: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: '#f3f4f6' },
   logItem: { flexDirection: 'row', backgroundColor: '#fff', padding: 12, borderRadius: 10, marginBottom: 10, gap: 12, alignItems: 'center' },
   badge: { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
-  outlineBtn: { borderWidth: 1, borderColor: '#d1d5db', padding: 14, borderRadius: 10, alignItems: 'center', backgroundColor:'#fff' },
-  
+  outlineBtn: { borderWidth: 1, borderColor: '#d1d5db', padding: 14, borderRadius: 10, alignItems: 'center', backgroundColor: '#fff' },
+
   // Voice Styles
   micButton: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#2563eb', justifyContent: 'center', alignItems: 'center', elevation: 4 },
   micButtonActive: { backgroundColor: '#ef4444' },
