@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Send,
   Mic,
@@ -204,7 +204,7 @@ const AIAssistant = () => {
   };
 
   const renderRAGCard = (data: RAGResponse) => (
-    <div className="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm p-4 max-w-3xl">
+    <div className="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm p-4 max-w-4xl">
       <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">{data.response}</p>
       {data.references.length > 0 && (
         <div className="mt-3 border-t border-slate-100 pt-2">
@@ -212,7 +212,7 @@ const AIAssistant = () => {
           <ul className="space-y-1">
             {data.references.map((ref, idx) => (
               <li key={`${ref.filename}-${idx}`} className="text-xs text-slate-600">
-                • {ref.filename} (Page {ref.page_number})
+                • {ref.filename} (Page {ref.page_number}) — highlight: {ref.keyword}
               </li>
             ))}
           </ul>
@@ -599,7 +599,7 @@ const AIAssistant = () => {
         </div>
 
         {/* PDF Viewer - Full Width Below */}
-        <div className="mt-8">
+        {/* <div className="mt-8">
           <GlowCard glowColor="blue">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
@@ -663,7 +663,7 @@ const AIAssistant = () => {
               </div>
             </div>
           </GlowCard>
-        </div>
+        </div> */}
       </div>
     </div>
   );
