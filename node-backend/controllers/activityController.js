@@ -1635,3 +1635,19 @@ exports.getWeatherByPincode = async (req, res) => {
     new JsonResponse(req, res).jsonError();
   }
 };
+
+exports.getAnalysisResults = async (req, res) => {
+  try {
+    const analysisResults = require('../helper/analysis_results.json');
+    return res.status(200).json({
+      success: true,
+      data: analysisResults
+    });
+  } catch (error) {
+    console.log("[ANALYSIS] Error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Failed to fetch analysis results"
+    });
+  }
+};

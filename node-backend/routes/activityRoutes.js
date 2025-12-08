@@ -117,4 +117,7 @@ router.get('/compliance-analysis/trend', AuthHelper.verifyToken, new TryCatch(co
 // farmer_id extracted from JWT token, pincode fetched from profile
 router.get('/weather', AuthHelper.verifyToken, new TryCatch(activityController.getWeatherByPincode).tryCatchGlobe());
 
+// Get analysis results JSON (public)
+router.get('/analysis-results', new TryCatch(activityController.getAnalysisResults).tryCatchGlobe());
+
 module.exports = router;
