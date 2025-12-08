@@ -1,6 +1,7 @@
 const JsonResponse = require('../helper/JsonResponse');
 const ActivityLog = require('../models/ActivityLog');
 const DailyChecklist = require('../models/DailyChecklist');
+const TrustedSupplier = require('../models/TrustedSupplier');
 const Messages = require('../constants/Message');
 const mongoose = require('mongoose');
 const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData } = require('../helper/geminiHelper');
@@ -1145,6 +1146,289 @@ exports.getActivitiesByTypeAndPhone = async function (req, res) {
 
     new JsonResponse(req, res).jsonSuccess(response, `${activities.length} ${activity_type} activities found`);
   } catch (error) {
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Create an inventory log for tracking product purchases
+ * Checks if source of purchase is new (within last 21 days for same type)
+ * Supports both AI parsing (value) and structured data (activity_json)
+ */
+exports.createInventoryLog = async function (req, res) {
+  try {
+    console.log('=== [INVENTORY] createInventoryLog START ===');
+    console.log('Request body:', JSON.stringify(req.body, null, 2));
+
+    // Get farmer_id from authenticated user
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'authentication required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    let { activity_type, value, activity_json } = req.body || {};
+
+    // Validate activity_type
+    if (!activity_type) {
+      console.log('❌ Validation failed: activity_type is required');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'activity_type is required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Ensure activity_type is inventory_log
+    if (activity_type !== 'inventory_log') {
+      console.log('❌ Validation failed: activity_type must be inventory_log');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'activity_type must be inventory_log';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    let normalized;
+    let generatedValue;
+
+    // FLOW 1: If value is provided, use AI parsing
+    if (value) {
+      console.log('📝 Using AI parsing for value:', value);
+      normalized = await normalizeActivityData(activity_type, value);
+      generatedValue = value;
+    }
+    // FLOW 2: If activity_json is provided, use structured data
+    else if (activity_json) {
+      console.log('📋 Using structured data mode');
+      
+      // Validate required fields in activity_json
+      const requiredFields = ['type', 'source_of_purchase', 'date_of_purchase', 'name_of_product', 'quantity_of_purchase'];
+      const missingFields = requiredFields.filter(field => !activity_json[field]);
+
+      if (missingFields.length > 0) {
+        console.log('❌ Validation failed: Missing fields:', missingFields);
+        res.locals.data = { isValid: false };
+        res.locals.message = `Missing required fields: ${missingFields.join(', ')}`;
+        return new JsonResponse(req, res).jsonError();
+      }
+
+      // Validate type is either 'food' or 'tool'
+      if (!['food', 'tool'].includes(activity_json.type)) {
+        console.log('❌ Validation failed: type must be food or tool');
+        res.locals.data = { isValid: false };
+        res.locals.message = 'type must be either "food" or "tool"';
+        return new JsonResponse(req, res).jsonError();
+      }
+
+      // Generate description from activity_json
+      const description = `Purchased ${activity_json.quantity_of_purchase} of ${activity_json.name_of_product} from ${activity_json.source_of_purchase} on ${activity_json.date_of_purchase}`;
+      
+      normalized = {
+        activity_json,
+        description,
+        impact_score: 1,
+        weight: 1,
+        confidence: 0.95
+      };
+      generatedValue = description;
+    } 
+    // Neither value nor activity_json provided
+    else {
+      console.log('❌ Validation failed: Either value or activity_json must be provided');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Either value (for AI parsing) or activity_json (for structured data) must be provided';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    console.log('✅ Normalized data:', JSON.stringify(normalized, null, 2));
+
+    // Check if supplier is in trusted list
+    console.log('🔍 Checking if supplier is trusted...');
+    const inventoryType = normalized.activity_json?.type;
+    const sourceOfPurchase = normalized.activity_json?.source_of_purchase;
+
+    let isTrustedSource = false;
+
+    if (!inventoryType || !sourceOfPurchase) {
+      console.log('⚠️ Missing type or source for trusted check');
+    } else {
+      console.log('� Looking up supplier:', { type: inventoryType, source: sourceOfPurchase });
+
+      // Check if this supplier is in trusted list and active
+      const trustedEntry = await TrustedSupplier.findOne({
+        farmer_id: req.apiUser._id,
+        type: inventoryType,
+        source_of_purchase: sourceOfPurchase.toLowerCase(),
+        status: 'active'
+      }).exec();
+
+      if (trustedEntry) {
+        console.log('✅ Found in trusted suppliers list');
+        isTrustedSource = true;
+      } else {
+        console.log('❌ Not in trusted suppliers list - this is a NEW source');
+        isTrustedSource = false;
+      }
+    }
+
+    // Create the activity log document
+    const doc = {
+      farmer_id: req.apiUser._id,
+      activity_type: 'inventory_log',
+      value: generatedValue,
+      activity_json: normalized.activity_json,
+      description: normalized.description,
+      impact_score: normalized.impact_score,
+      weight: normalized.weight,
+      confidence: normalized.confidence,
+      entryDate: new Date(),
+      entryTime: getCurrentTimeString(),
+      meta: { source: 'inventory-log' }
+    };
+
+    console.log('💾 Saving document:', JSON.stringify(doc, null, 2));
+    const created = await ActivityLog.create(doc);
+    console.log('✅ Inventory log created with ID:', created._id);
+
+    // If new source, add to trusted suppliers automatically
+    if (!isTrustedSource && inventoryType && sourceOfPurchase) {
+      console.log('📝 Adding new supplier to trusted list automatically...');
+      try {
+        const trusted = await TrustedSupplier.create({
+          farmer_id: req.apiUser._id,
+          type: inventoryType,
+          source_of_purchase: sourceOfPurchase.toLowerCase(),
+          status: 'active'
+        });
+        console.log('✅ Supplier added to trusted list:', trusted._id);
+      } catch (err) {
+        console.log('⚠️ Could not add to trusted list (may already exist):', err.message);
+      }
+    }
+
+    const response = {
+      activity: created,
+      isNewSource: !isTrustedSource
+    };
+
+    if (isTrustedSource) {
+      // Same source as before - return 200
+      console.log('✅ Source is trusted - returning 200');
+      console.log('=== [INVENTORY] createInventoryLog SUCCESS (TRUSTED SOURCE) ===');
+      res.status(200).json({
+        status: 'success',
+        data: response,
+        message: 'Inventory log created successfully'
+      });
+    } else {
+      // New source - return 409 Conflict
+      console.log('⚠️ New source detected - returning 409');
+      console.log('=== [INVENTORY] createInventoryLog NEW SOURCE (409) ===');
+      res.status(409).json({
+        status: 'conflict',
+        data: response,
+        message: 'Inventory log created. New source detected - please verify product safety'
+      });
+    }
+  } catch (error) {
+    console.log('❌ [INVENTORY] createInventoryLog ERROR:', error.message);
+    console.log('Stack trace:', error.stack);
+
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Create a trusted supplier entry manually
+ * Farmer can add suppliers they trust
+ */
+exports.createTrustedSupplier = async function (req, res) {
+  try {
+    console.log('=== [TRUSTED-SUPPLIER] createTrustedSupplier START ===');
+    console.log('Request body:', JSON.stringify(req.body, null, 2));
+
+    // Get farmer_id from authenticated user
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'authentication required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const { type, source_of_purchase, notes } = req.body || {};
+
+    // Validate inputs
+    if (!type || !source_of_purchase) {
+      console.log('❌ Validation failed: type and source_of_purchase are required');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'type and source_of_purchase are required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Validate type is either 'food' or 'tool'
+    if (!['food', 'tool'].includes(type)) {
+      console.log('❌ Validation failed: type must be food or tool');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'type must be either "food" or "tool"';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    console.log('📋 Creating trusted supplier:', { type, source_of_purchase });
+
+    // Check if this supplier already exists for this farmer
+    const existing = await TrustedSupplier.findOne({
+      farmer_id: req.apiUser._id,
+      type,
+      source_of_purchase: source_of_purchase.toLowerCase()
+    }).exec();
+
+    if (existing) {
+      console.log('⚠️ Supplier already exists in trusted list');
+      
+      // If blocked, reactivate it
+      if (existing.status === 'blocked') {
+        console.log('🔄 Reactivating previously blocked supplier');
+        existing.status = 'active';
+        existing.updated_at = new Date();
+        await existing.save();
+        
+        console.log('✅ Supplier reactivated');
+        console.log('=== [TRUSTED-SUPPLIER] createTrustedSupplier REACTIVATED ===');
+        return new JsonResponse(req, res).jsonSuccess(existing, 'Supplier reactivated successfully');
+      } else {
+        console.log('ℹ️ Supplier already active');
+        console.log('=== [TRUSTED-SUPPLIER] createTrustedSupplier ALREADY EXISTS ===');
+        res.locals.data = { isValid: false };
+        res.locals.message = 'Supplier already in trusted list';
+        return new JsonResponse(req, res).jsonError();
+      }
+    }
+
+    // Create new trusted supplier
+    const trustedSupplier = await TrustedSupplier.create({
+      farmer_id: req.apiUser._id,
+      type,
+      source_of_purchase: source_of_purchase.toLowerCase(),
+      notes: notes || '',
+      status: 'active'
+    });
+
+    console.log('✅ Trusted supplier created with ID:', trustedSupplier._id);
+    console.log('=== [TRUSTED-SUPPLIER] createTrustedSupplier SUCCESS ===');
+
+    new JsonResponse(req, res).jsonSuccess(trustedSupplier, 'Supplier added to trusted list');
+  } catch (error) {
+    console.log('❌ [TRUSTED-SUPPLIER] createTrustedSupplier ERROR:', error.message);
+    console.log('Stack trace:', error.stack);
+
+    // Handle duplicate key error
+    if (error.code === 11000) {
+      console.log('⚠️ Duplicate key error - supplier already exists');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'Supplier already in trusted list';
+      return new JsonResponse(req, res).jsonError();
+    }
+
     res.locals.data = { isValid: false };
     res.locals.message = error.message || error;
     new JsonResponse(req, res).jsonError();

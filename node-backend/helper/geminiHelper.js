@@ -434,6 +434,14 @@ async function normalizeActivityData(activity_type, value, preExtractedData = nu
         "note": "string - free text",
         "date": "YYYY-MM-DD",
         "time": "HH:MM:SS"
+      }`,
+
+      inventory_log: `{
+        "type": "enum: food | tool",
+        "source_of_purchase": "string - vendor/supplier name",
+        "date_of_purchase": "YYYY-MM-DD",
+        "name_of_product": "string - product name",
+        "quantity_of_purchase": "string - quantity with units (e.g., '50 kg', '100 bags')"
       }`
     };
 
@@ -483,6 +491,17 @@ async function normalizeActivityData(activity_type, value, preExtractedData = nu
       specificGuidelines += `
 - mortality_percent: Calculate as (count / 100) * 100 if total population = 100
 - disposal_method: Describe how the dead birds were disposed (e.g., "deep burial", "composting", "vendor pickup")`;
+    }
+
+    // Special handling for inventory_log
+    if (activity_type === 'inventory_log') {
+      specificGuidelines += `
+- type: MUST be either "food" or "tool" - infer from context
+- source_of_purchase: Extract vendor/supplier name (e.g., "ABC Suppliers", "Local Market", "Rajesh Feeds")
+- date_of_purchase: Extract date in YYYY-MM-DD format
+- name_of_product: Extract product name (e.g., "Poultry Feed", "Cleaning Brush", "Disinfectant")
+- quantity_of_purchase: Extract quantity with units (e.g., "50 kg", "100 pieces", "10 bags")
+- IMPORTANT: Never use null for these fields - always extract or infer from user input`;
     }
 
     const prompt = `You are an expert farm activity analyzer. Parse the following farm activity and extract structured data.

@@ -70,4 +70,23 @@ router.post('/expert-system', (req, res, next) => {
   upload.any()(req, res, next);
 }, AuthHelper.verifyToken, new TryCatch(activityController.getComplianceReport).tryCatchGlobe());
 
+// Create inventory log (protected) - supports both JSON and form-data
+router.post('/create-inventory-log', (req, res, next) => {
+  // If Content-Type is application/json, skip multer
+  if (req.is('application/json')) {
+    return next();
+  }
+  // Otherwise use multer for form-data/file uploads
+  upload.any()(req, res, next);
+}, AuthHelper.verifyToken, new TryCatch(activityController.createInventoryLog).tryCatchGlobe());
+
+// Create trusted supplier (protected)
+router.post('/create-trusted-supplier', (req, res, next) => {
+  // If Content-Type is application/json, skip multer
+  if (req.is('application/json')) {
+    return next();
+  }
+  upload.any()(req, res, next);
+}, AuthHelper.verifyToken, new TryCatch(activityController.createTrustedSupplier).tryCatchGlobe());
+
 module.exports = router;

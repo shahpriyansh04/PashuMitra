@@ -18,7 +18,8 @@ const ActivityLogSchema = new mongoose.Schema({
       'morbidity',
       'egg_production',
       'feed_check',
-      'general_note'
+      'general_note',
+      'inventory_log'
     ],
     required: true
   },
