@@ -15,7 +15,7 @@ import { Send, Mic, Volume2, AlertTriangle, Cloud, Droplets, Wind, Eye } from 'l
 import { ChatMessage } from '@/types';
 import { Language, useLanguage } from '@/context/LanguageContext';
 
-const API_BASE_URL = 'http://172.16.211.2:8001';
+const API_BASE_URL = 'http://172.16.211.2:8000';
 
 interface WeatherData {
   type: 'weather';

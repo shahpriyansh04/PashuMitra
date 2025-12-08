@@ -3,7 +3,7 @@
     "farm_type": "poultry",
     "distance_km": 7.0,
     "days_back": 30,
-    "timestamp": "2025-12-08T16:07:21.694302",
+    "timestamp": "2025-12-09T00:46:13.397047",
     "total_alerts": 18,
     "alerts": [
         {
@@ -16,7 +16,7 @@
             "lat": 19.2073474,
             "long": 72.8386002,
             "distance_km": 0.0,
-            "days_ago": 0,
+            "days_ago": 1,
             "_id": "69366cb0e96e509a5e27705f"
         },
         {
@@ -29,7 +29,7 @@
             "lat": 19.2073474,
             "long": 72.8386002,
             "distance_km": 0.0,
-            "days_ago": 0,
+            "days_ago": 1,
             "_id": "69369fa79ab68c97ba5ebd33"
         },
         {
@@ -42,7 +42,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 1,
+            "days_ago": 2,
             "_id": "69351bbc6db2f2d7e3d14209"
         },
         {
@@ -55,7 +55,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 1,
+            "days_ago": 2,
             "_id": "69352b7d466d6ec6bc2255df"
         },
         {
@@ -68,7 +68,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 1,
+            "days_ago": 2,
             "_id": "69352ba4466d6ec6bc2255e0"
         },
         {
@@ -81,7 +81,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 1,
+            "days_ago": 2,
             "_id": "69352dcb9bd87ab22e695042"
         },
         {
@@ -94,7 +94,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 1,
+            "days_ago": 2,
             "_id": "69352f2f9bd87ab22e695043"
         },
         {
@@ -107,7 +107,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 1,
+            "days_ago": 2,
             "_id": "6935313a9bd87ab22e695044"
         },
         {
@@ -120,7 +120,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 0,
+            "days_ago": 1,
             "_id": "693666953a7bc0c533d0b4eb"
         },
         {
@@ -133,7 +133,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 0,
+            "days_ago": 1,
             "_id": "693677ee2bdb1cfd8bd8c20f"
         },
         {
@@ -146,7 +146,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 0,
+            "days_ago": 1,
             "_id": "693679592005844b0dae8178"
         },
         {
@@ -159,7 +159,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 0,
+            "days_ago": 1,
             "_id": "69367b082005844b0dae8179"
         },
         {
@@ -172,7 +172,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 0,
+            "days_ago": 1,
             "_id": "6936838a2005844b0dae817a"
         },
         {
@@ -185,7 +185,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 0,
+            "days_ago": 1,
             "_id": "693683fa2005844b0dae817b"
         },
         {
@@ -198,7 +198,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 0,
+            "days_ago": 1,
             "_id": "693684782005844b0dae817c"
         },
         {
@@ -211,7 +211,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 0,
+            "days_ago": 1,
             "_id": "693684d22005844b0dae817d"
         },
         {
@@ -224,7 +224,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 0,
+            "days_ago": 1,
             "_id": "69368eaf2005844b0dae817e"
         },
         {
@@ -237,7 +237,7 @@
             "lat": 19.2278227,
             "long": 72.8625836,
             "distance_km": 3.39,
-            "days_ago": 0,
+            "days_ago": 1,
             "_id": "6936a2f39ab68c97ba5ebd38"
         }
     ]
