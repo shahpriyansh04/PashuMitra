@@ -10,14 +10,31 @@ import numpy as np
 import tensorflow as tf
 
 app = FastAPI(title="Disease prediction API")
-
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
+import json
+import os
+from pathlib import Path
 PIG_WEIGHTS = os.environ.get("PIG_WEIGHTS", "pig.h5")
 PIG_CLASSES_JSON = os.environ.get("PIG_CLASSES_JSON", "class_indices.json")
 CHICKEN_WEIGHTS = os.environ.get("CHICKEN_WEIGHTS", "chicken.h5")
 CHICKEN_TRAIN_CSV = os.environ.get("CHICKEN_TRAIN_CSV", "train_predictions.csv")
 
 IMG_SIZE = (224, 224)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
+# File paths
+OUTPUT_VIDEO = "output_simple.mp4"
+OUTPUT_JSON = "analysis_results.json"
+
+analysis_data = None
 
 def load_class_names_from_json(path: str):
     if not os.path.exists(path):
@@ -221,3 +238,209 @@ def root():
     }
     return info
 
+
+
+@app.on_event("startup")
+async def load_analysis_results():
+    """Load pre-processed analysis results on startup"""
+    global analysis_data
+    
+    if not os.path.exists(OUTPUT_JSON):
+        print(f"⚠ Warning: {OUTPUT_JSON} not found!")
+        print("Please run 'process_video.py' first to generate analysis results.")
+        return
+    
+    if not os.path.exists(OUTPUT_VIDEO):
+        print(f"⚠ Warning: {OUTPUT_VIDEO} not found!")
+        print("Please run 'process_video.py' first to generate output video.")
+        return
+    
+    with open(OUTPUT_JSON, 'r') as f:
+        analysis_data = json.load(f)
+    
+    print("✓ Analysis results loaded successfully")
+    print(f"  - Huddle events: {len(analysis_data['huddle_events'])}")
+    print(f"  - Chickens tracked: {len(analysis_data['movement_tracking'])}")
+
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    if not analysis_data:
+        raise HTTPException(
+            status_code=503,
+            detail="Analysis results not available. Please run 'process_video.py' first."
+        )
+    return {
+        "status": "healthy",
+        "data_available": True,
+        "video_available": os.path.exists(OUTPUT_VIDEO)
+    }
+
+
+@app.get("/analysis")
+async def get_full_analysis():
+    """Get complete analysis results including huddle events and movement tracking"""
+    if not analysis_data:
+        raise HTTPException(
+            status_code=503,
+            detail="Analysis results not available. Please run 'process_video.py' first."
+        )
+    
+    return {
+        "status": "success",
+        "data": analysis_data
+    }
+
+
+@app.get("/huddle-events")
+async def get_huddle_events():
+    """Get only huddle detection events with timestamps"""
+    if not analysis_data:
+        raise HTTPException(
+            status_code=503,
+            detail="Analysis results not available. Please run 'process_video.py' first."
+        )
+    
+    return {
+        "status": "success",
+        "huddle_events": analysis_data['huddle_events'],
+        "total_events": len(analysis_data['huddle_events']),
+        "video_info": analysis_data['video_info']
+    }
+
+
+@app.get("/movement/{track_id}")
+async def get_movement_tracking(track_id: int):
+    """Get movement tracking data for a specific chicken ID"""
+    if not analysis_data:
+        raise HTTPException(
+            status_code=503,
+            detail="Analysis results not available. Please run 'process_video.py' first."
+        )
+    
+    track_id_str = str(track_id)
+    
+    if track_id_str not in analysis_data['movement_tracking']:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Track ID {track_id} not found in analysis results"
+        )
+    
+    movement_data = analysis_data['movement_tracking'][track_id_str]
+    
+    # Calculate movement statistics
+    total_frames = len(movement_data)
+    moving_frames = sum(1 for m in movement_data if m['is_moving'])
+    stationary_frames = total_frames - moving_frames
+    
+    return {
+        "status": "success",
+        "track_id": track_id,
+        "movement_data": movement_data,
+        "statistics": {
+            "total_frames_tracked": total_frames,
+            "frames_moving": moving_frames,
+            "frames_stationary": stationary_frames,
+            "percent_moving": round((moving_frames / total_frames * 100), 2) if total_frames > 0 else 0
+        }
+    }
+
+
+@app.get("/movement")
+async def get_all_movement_tracking():
+    """Get movement tracking data for all chickens"""
+    if not analysis_data:
+        raise HTTPException(
+            status_code=503,
+            detail="Analysis results not available. Please run 'process_video.py' first."
+        )
+    
+    # Calculate statistics for each track
+    movement_summary = {}
+    for track_id, movement_data in analysis_data['movement_tracking'].items():
+        total_frames = len(movement_data)
+        moving_frames = sum(1 for m in movement_data if m['is_moving'])
+        
+        movement_summary[track_id] = {
+            "total_frames_tracked": total_frames,
+            "frames_moving": moving_frames,
+            "frames_stationary": total_frames - moving_frames,
+            "percent_moving": round((moving_frames / total_frames * 100), 2) if total_frames > 0 else 0
+        }
+    
+    return {
+        "status": "success",
+        "movement_tracking": analysis_data['movement_tracking'],
+        "summary": movement_summary,
+        "total_chickens": len(movement_summary)
+    }
+
+
+@app.get("/video")
+async def download_video():
+    """Download the annotated output video"""
+    if not os.path.exists(OUTPUT_VIDEO):
+        raise HTTPException(
+            status_code=404,
+            detail="Output video not found. Please run 'process_video.py' first."
+        )
+    
+    return FileResponse(
+        OUTPUT_VIDEO,
+        media_type="video/mp4",
+        filename="chicken_analysis.mp4"
+    )
+
+
+@app.get("/video/stream")
+async def stream_video():
+    """Stream the output video"""
+    if not os.path.exists(OUTPUT_VIDEO):
+        raise HTTPException(
+            status_code=404,
+            detail="Output video not found. Please run 'process_video.py' first."
+        )
+    
+    def iterfile():
+        with open(OUTPUT_VIDEO, mode="rb") as file:
+            yield from file
+    
+    return StreamingResponse(
+        iterfile(),
+        media_type="video/mp4"
+    )
+
+
+@app.get("/summary")
+async def get_summary():
+    """Get a quick summary of the analysis"""
+    if not analysis_data:
+        raise HTTPException(
+            status_code=503,
+            detail="Analysis results not available. Please run 'process_video.py' first."
+        )
+    
+    # Calculate overall statistics
+    total_chickens = len(analysis_data['movement_tracking'])
+    total_huddle_events = len(analysis_data['huddle_events'])
+    
+    # Calculate total huddling time
+    total_huddle_time = sum(
+        event['end_time'] - event['start_time']
+        for event in analysis_data['huddle_events']
+    )
+    
+    return {
+        "status": "success",
+        "summary": {
+            "total_chickens_tracked": total_chickens,
+            "total_huddle_events": total_huddle_events,
+            "total_huddle_time_seconds": round(total_huddle_time, 2),
+            "video_duration_seconds": analysis_data['video_info']['duration_seconds'],
+            "huddle_percentage": round(
+                (total_huddle_time / analysis_data['video_info']['duration_seconds'] * 100), 2
+            ) if analysis_data['video_info']['duration_seconds'] > 0 else 0
+        },
+        "processing_info": analysis_data['processing_info']
+    }
