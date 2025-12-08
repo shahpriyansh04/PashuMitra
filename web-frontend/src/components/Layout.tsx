@@ -21,6 +21,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { mockAlerts } from '../data/mockData';
 import { cn } from '../lib/utils';
+import LanguageSelector from './LanguageSelector';
 
 interface LayoutProps {
   children: ReactNode;
@@ -245,6 +246,9 @@ const Layout = ({ children }: LayoutProps) => {
               <Phone className="h-5 w-5" />
             )}
           </button>
+
+          {/* Language Selector */}
+          <LanguageSelector />
 
           {/* Profile */}
           <div className="relative">
