@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Brain,
   Calendar,
@@ -21,11 +21,15 @@ import {
   Clock,
   Zap,
   AlertCircle,
+  Syringe,
+  CalendarCheck,
+  MapPin,
 } from 'lucide-react';
 import { GlowCard } from '../components/ui/glow-card';
 import { GradientText } from '../components/ui/sparkles-text';
 import { cn } from '../lib/utils';
 import api from '../services/api';
+import axios from 'axios';
 import toast, { Toaster } from 'react-hot-toast';
 
 // Types based on API response
@@ -106,6 +110,32 @@ interface ExpertSystemResponse {
   message?: string;
 }
 
+interface VaccineRoadmapItem {
+  disease_name: string;
+  vaccine_name: string;
+  brief: string;
+  week1: string[];
+  week2: string[];
+  week3: string[];
+  week4: string[];
+}
+
+interface VaccineRoadmapResponse {
+  success?: boolean;
+  message?: string;
+  data?: {
+    farmer_id: string;
+    state: string;
+    district: string;
+    farm_type: string;
+    month: string;
+    total_diseases_forecasted: number;
+    unique_diseases: number;
+    predicted_diseases: string[];
+    vaccine_roadmap: VaccineRoadmapItem[];
+  };
+}
+
 const ExpertSystem = () => {
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
@@ -117,7 +147,10 @@ const ExpertSystem = () => {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [data, setData] = useState<ExpertSystemResponse | null>(null);
-  const [activeSection, setActiveSection] = useState<'overview' | 'analysis'>('analysis');
+  const [activeSection, setActiveSection] = useState<'forecast' | 'expert'>('forecast');
+  const [expertSubTab, setExpertSubTab] = useState<'analysis' | 'data'>('analysis');
+  const [vaccineRoadmap, setVaccineRoadmap] = useState<VaccineRoadmapResponse | null>(null);
+  const [isLoadingForecast, setIsLoadingForecast] = useState(false);
 
   // Hardcoded demo data
   const DEMO_DATA: ExpertSystemResponse = {
@@ -343,9 +376,78 @@ const ExpertSystem = () => {
     setTimeout(() => {
       toast.success('Analysis complete!', { id: 'demo-data' });
       setData(DEMO_DATA);
-      setActiveSection('analysis');
+      setActiveSection('expert');
+      setExpertSubTab('analysis');
       setIsLoading(false);
     }, 5000);
+  };
+
+  const fetchVaccineRoadmap = async () => {
+    try {
+      setIsLoadingForecast(true);
+      toast.loading('Fetching vaccine roadmap...', { id: 'vaccine-roadmap' });
+
+      // Get farmer ID from localStorage
+      let farmerId = null;
+      
+      // Try 'farmer' key (this is what AuthContext uses)
+      const farmerStr = localStorage.getItem('farmer');
+      if (farmerStr) {
+        try {
+          const farmer = JSON.parse(farmerStr);
+          farmerId = farmer.id || farmer._id || farmer.farmer_id || farmer.farmerId;
+        } catch (e) {
+          console.error('Error parsing farmer from localStorage:', e);
+        }
+      }
+
+      // Fallback: Try 'user' key
+      if (!farmerId) {
+        const userStr = localStorage.getItem('user');
+        if (userStr) {
+          try {
+            const user = JSON.parse(userStr);
+            farmerId = user._id || user.id || user.farmer_id || user.farmerId;
+          } catch (e) {
+            console.error('Error parsing user from localStorage:', e);
+          }
+        }
+      }
+
+      // Try direct keys
+      if (!farmerId) {
+        farmerId = localStorage.getItem('farmerId') || localStorage.getItem('farmer_id') || 
+                   localStorage.getItem('userId') || localStorage.getItem('user_id');
+      }
+
+      console.log('Farmer ID found:', farmerId);
+      console.log('All localStorage keys:', Object.keys(localStorage));
+
+      if (!farmerId) {
+        throw new Error('Farmer ID not found in localStorage. Please ensure you are logged in.');
+      }
+
+      // Use Python backend URL for vaccine roadmap endpoint
+      const pythonBackendUrl = 'http://localhost:8000';
+      const response = await axios.post(`${pythonBackendUrl}/vaccine_roadmap_before_forecast`, {
+        id: farmerId,
+        farmer_id: farmerId,
+      });
+
+      console.log('Vaccine Roadmap Response:', response.data);
+
+      setVaccineRoadmap(response.data);
+      toast.success('Vaccine roadmap loaded!', { id: 'vaccine-roadmap' });
+    } catch (error: any) {
+      console.error('Error fetching vaccine roadmap:', error);
+      toast.error(error.response?.data?.message || error.message || 'Failed to fetch vaccine roadmap', { 
+        id: 'vaccine-roadmap', 
+        duration: 5000 
+      });
+      setVaccineRoadmap(null);
+    } finally {
+      setIsLoadingForecast(false);
+    }
   };
 
   const fetchExpertAnalysis = async () => {
@@ -431,6 +533,11 @@ const ExpertSystem = () => {
     return 'text-red-600';
   };
 
+  // Fetch vaccine roadmap on component mount
+  useEffect(() => {
+    fetchVaccineRoadmap();
+  }, []);
+
   // Derived, safe-access helpers
   const compliance = data?.data?.compliance_data;
   const riskAnalysis = data?.data?.disease_risk_analysis;
@@ -454,10 +561,10 @@ const ExpertSystem = () => {
             </div>
             <div>
               <h1 className="text-3xl font-bold text-slate-800 tracking-tight">
-                <GradientText>Expert System Analysis</GradientText>
+                <GradientText>Disease Analysis</GradientText>
               </h1>
               <p className="text-slate-500 mt-1">
-                AI-powered disease risk analysis and compliance monitoring
+                AI-powered disease risk analysis, forecasting & vaccination roadmap
               </p>
             </div>
           </div>
@@ -569,40 +676,77 @@ const ExpertSystem = () => {
         {/* Results */}
         {data && !isLoading && (
           <>
-            {/* Tab Switcher */}
+            {/* Main Tab Switcher - Forecasted Disease first, then Expert System */}
             <div className="flex items-center gap-2 p-1 bg-slate-100 rounded-xl w-fit">
               <button
-                onClick={() => setActiveSection('analysis')}
+                onClick={() => setActiveSection('forecast')}
                 className={cn(
                   'px-6 py-2.5 rounded-lg font-medium text-sm transition-all',
-                  activeSection === 'analysis'
+                  activeSection === 'forecast'
+                    ? 'bg-white text-purple-700 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-800'
+                )}
+              >
+                <div className="flex items-center gap-2">
+                  <Syringe className="w-4 h-4" />
+                  Forecasted Diseases
+                </div>
+              </button>
+              <button
+                onClick={() => setActiveSection('expert')}
+                className={cn(
+                  'px-6 py-2.5 rounded-lg font-medium text-sm transition-all',
+                  activeSection === 'expert'
                     ? 'bg-white text-red-700 shadow-sm'
                     : 'text-slate-600 hover:text-slate-800'
                 )}
               >
                 <div className="flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4" />
-                  Disease Risk Analysis
-                </div>
-              </button>
-              <button
-                onClick={() => setActiveSection('overview')}
-                className={cn(
-                  'px-6 py-2.5 rounded-lg font-medium text-sm transition-all',
-                  activeSection === 'overview'
-                    ? 'bg-white text-blue-700 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-800'
-                )}
-              >
-                <div className="flex items-center gap-2">
-                  <Activity className="w-4 h-4" />
-                  Data Used
+                  <Brain className="w-4 h-4" />
+                  Expert System
                 </div>
               </button>
             </div>
 
-            {/* Overview Section - Data Used */}
-            {activeSection === 'overview' && compliance && (
+            {/* Sub-tabs for Expert System */}
+            {activeSection === 'expert' && (
+              <div className="flex items-center gap-2 p-1 bg-slate-50 rounded-xl w-fit border border-slate-200">
+                <button
+                  onClick={() => setExpertSubTab('analysis')}
+                  className={cn(
+                    'px-5 py-2 rounded-lg font-medium text-sm transition-all',
+                    expertSubTab === 'analysis'
+                      ? 'bg-white text-red-700 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-800'
+                  )}
+                >
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4" />
+                    Analysis
+                  </div>
+                </button>
+                <button
+                  onClick={() => setExpertSubTab('data')}
+                  className={cn(
+                    'px-5 py-2 rounded-lg font-medium text-sm transition-all',
+                    expertSubTab === 'data'
+                      ? 'bg-white text-blue-700 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-800'
+                  )}
+                >
+                  <div className="flex items-center gap-2">
+                    <Activity className="w-4 h-4" />
+                    Data Used
+                  </div>
+                </button>
+              </div>
+            )}
+
+            {/* Expert System Section */}
+            {activeSection === 'expert' && (
+              <>
+                {/* Data Used Sub-tab */}
+                {expertSubTab === 'data' && compliance && (
               <div className="space-y-6">
                 {/* Section Header */}
                 <div className="bg-gradient-to-r from-slate-50 to-slate-100 border border-slate-200 rounded-2xl p-6 shadow-sm">
@@ -892,9 +1036,220 @@ const ExpertSystem = () => {
                 </div>
               </div>
             )}
+            </>
+            )}
 
-            {/* Analysis Section */}
-            {activeSection === 'analysis' && (
+            {/* Forecast Section - Vaccine Roadmap */}
+            {activeSection === 'forecast' && (
+              <div className="space-y-6">
+                {isLoadingForecast ? (
+                  <div className="flex flex-col items-center justify-center py-20">
+                    <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-500 to-violet-600 flex items-center justify-center shadow-xl shadow-purple-500/30 mb-6">
+                      <Syringe className="w-10 h-10 text-white animate-pulse" />
+                    </div>
+                    <h3 className="text-xl font-bold text-slate-800 mb-2">Loading Vaccine Roadmap</h3>
+                    <p className="text-slate-500 text-center max-w-md">
+                      Fetching forecasted diseases and vaccination schedule...
+                    </p>
+                  </div>
+                ) : vaccineRoadmap?.data ? (
+                  <>
+                    {/* Header Summary */}
+                    <GlowCard glowColor="purple">
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500 to-violet-600 flex items-center justify-center shadow-lg shadow-purple-500/30">
+                            <Syringe className="w-7 h-7 text-white" />
+                          </div>
+                          <div>
+                            <h2 className="text-2xl font-bold text-slate-800">Vaccine Roadmap for {vaccineRoadmap.data.month.toUpperCase()}</h2>
+                            <div className="flex items-center gap-4 mt-2 text-sm text-slate-600">
+                              <div className="flex items-center gap-1.5">
+                                <MapPin className="w-4 h-4" />
+                                <span>{vaccineRoadmap.data.district}, {vaccineRoadmap.data.state}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <Shield className="w-4 h-4" />
+                                <span className="capitalize">{vaccineRoadmap.data.farm_type}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="px-4 py-2 rounded-xl bg-purple-50 border border-purple-200 mb-2">
+                            <div className="text-2xl font-bold text-purple-700">{vaccineRoadmap.data.unique_diseases}</div>
+                            <div className="text-xs text-purple-600">Unique Diseases</div>
+                          </div>
+                          <div className="px-4 py-2 rounded-xl bg-violet-50 border border-violet-200">
+                            <div className="text-2xl font-bold text-violet-700">{vaccineRoadmap.data.total_diseases_forecasted}</div>
+                            <div className="text-xs text-violet-600">Total Forecasted</div>
+                          </div>
+                        </div>
+                      </div>
+                    </GlowCard>
+
+                    {/* Predicted Diseases */}
+                    <GlowCard glowColor="orange">
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center shadow-lg">
+                          <AlertTriangle className="w-5 h-5 text-white" />
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-slate-800">Predicted Diseases</h3>
+                          <p className="text-xs text-slate-500">Forecasted for this period</p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-3">
+                        {vaccineRoadmap.data.predicted_diseases.map((disease, idx) => (
+                          <div key={idx} className="px-4 py-2.5 rounded-xl bg-gradient-to-br from-orange-50 to-amber-50 border-2 border-orange-200 shadow-sm">
+                            <span className="font-bold text-orange-700">{disease}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </GlowCard>
+
+                    {/* Vaccine Roadmap Timeline */}
+                    <div className="space-y-8">
+                      {vaccineRoadmap.data.vaccine_roadmap.map((roadmap, idx) => (
+                        <GlowCard key={idx} glowColor="blue">
+                          <div className="space-y-6">
+                            {/* Disease & Vaccine Header */}
+                            <div className="flex items-start justify-between pb-6 border-b-2 border-slate-200">
+                              <div>
+                                <div className="flex items-center gap-3 mb-3">
+                                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg">
+                                    <AlertTriangle className="w-6 h-6 text-white" />
+                                  </div>
+                                  <div>
+                                    <h3 className="text-2xl font-bold text-slate-800">{roadmap.disease_name}</h3>
+                                    <p className="text-sm text-slate-600 mt-1">{roadmap.brief}</p>
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <div className="px-4 py-2 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-200">
+                                  <div className="flex items-center gap-2 text-emerald-700">
+                                    <Syringe className="w-4 h-4" />
+                                    <span className="font-bold text-sm">{roadmap.vaccine_name}</span>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* 4-Week Timeline */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                              {/* Week 1 */}
+                              <div className="relative">
+                                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-400 to-blue-500 rounded-full"></div>
+                                <div className="pt-6">
+                                  <div className="flex items-center gap-2 mb-4">
+                                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shadow-md">
+                                      <span className="text-white text-xs font-bold">1</span>
+                                    </div>
+                                    <h4 className="font-bold text-slate-800">Week 1</h4>
+                                  </div>
+                                  <div className="space-y-2">
+                                    {roadmap.week1.map((task, tidx) => (
+                                      <div key={tidx} className="flex items-start gap-2 p-3 rounded-lg bg-blue-50 border border-blue-200">
+                                        <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
+                                        <p className="text-xs text-slate-700 leading-relaxed">{task}</p>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Week 2 */}
+                              <div className="relative">
+                                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-400 to-emerald-500 rounded-full"></div>
+                                <div className="pt-6">
+                                  <div className="flex items-center gap-2 mb-4">
+                                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center shadow-md">
+                                      <span className="text-white text-xs font-bold">2</span>
+                                    </div>
+                                    <h4 className="font-bold text-slate-800">Week 2</h4>
+                                  </div>
+                                  <div className="space-y-2">
+                                    {roadmap.week2.map((task, tidx) => (
+                                      <div key={tidx} className="flex items-start gap-2 p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+                                        <Syringe className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                                        <p className="text-xs text-slate-700 leading-relaxed">{task}</p>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Week 3 */}
+                              <div className="relative">
+                                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-400 to-amber-500 rounded-full"></div>
+                                <div className="pt-6">
+                                  <div className="flex items-center gap-2 mb-4">
+                                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shadow-md">
+                                      <span className="text-white text-xs font-bold">3</span>
+                                    </div>
+                                    <h4 className="font-bold text-slate-800">Week 3</h4>
+                                  </div>
+                                  <div className="space-y-2">
+                                    {roadmap.week3.map((task, tidx) => (
+                                      <div key={tidx} className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200">
+                                        <Activity className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                                        <p className="text-xs text-slate-700 leading-relaxed">{task}</p>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Week 4 */}
+                              <div className="relative">
+                                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-purple-400 to-purple-500 rounded-full"></div>
+                                <div className="pt-6">
+                                  <div className="flex items-center gap-2 mb-4">
+                                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center shadow-md">
+                                      <span className="text-white text-xs font-bold">4</span>
+                                    </div>
+                                    <h4 className="font-bold text-slate-800">Week 4</h4>
+                                  </div>
+                                  <div className="space-y-2">
+                                    {roadmap.week4.map((task, tidx) => (
+                                      <div key={tidx} className="flex items-start gap-2 p-3 rounded-lg bg-purple-50 border border-purple-200">
+                                        <CalendarCheck className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />
+                                        <p className="text-xs text-slate-700 leading-relaxed">{task}</p>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </GlowCard>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-20">
+                    <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center mb-6">
+                      <Syringe className="w-12 h-12 text-slate-400" />
+                    </div>
+                    <h3 className="text-xl font-bold text-slate-600 mb-2">No Forecast Data Available</h3>
+                    <p className="text-slate-500 text-center max-w-md mb-6">
+                      Unable to load vaccine roadmap. Please ensure you are logged in and try refreshing the page.
+                    </p>
+                    <button
+                      onClick={fetchVaccineRoadmap}
+                      className="flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-purple-500 to-violet-600 hover:shadow-lg hover:shadow-purple-500/30 transition-all"
+                    >
+                      <Syringe className="w-4 h-4" />
+                      Retry Loading
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Expert System - Analysis Sub-tab */}
+            {activeSection === 'expert' && expertSubTab === 'analysis' && (
               <div className="space-y-6">
                 {/* Disease Risk Cards - Professional Grid */}
                 {riskAnalysis?.diseases_at_risk?.length ? (

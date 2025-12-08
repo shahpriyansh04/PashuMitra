@@ -2,7 +2,9 @@ import os
 import io
 import json
 from typing import Optional
-
+os.environ['CUDA_VISIBLE_DEVICES'] = '-1'
+os.environ['TF_XLA_FLAGS'] = '--tf_xla_enable_xla_devices=false'
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'  # suppress TF info/warning logs
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.responses import JSONResponse
 from PIL import Image

@@ -162,25 +162,3 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-@app.get("/")
-async def health_check():
-    return {"message":"Server seems to be healthy and running"}
-
-@app.post("/chat")
-async def chat(request:Request):
-    try:
-        body = await request.json()
-        farmer_id = body.get("farmer_id")
-        language = body.get("language")
-        query = body.get("query")
-        pincode_body = requests.get(url=f'http://localhost:3000/farmer/get-by-id/{farmer_id}')
-        pincode_body = pincode_body.json()
-        pincode = pincode_body.get("data").get("location").get("pincode")
-        farm_type = pincode_body.get("data").get("species").get("species_type")
-        print(language)
-        res = router.route_query(user_query=query,language=language,farm_type=farm_type,pincode=pincode)
-        return res
-        
-    except Exception as e:
-        print(e)
-        raise e 

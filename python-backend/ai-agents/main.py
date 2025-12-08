@@ -1,4 +1,7 @@
-from fastapi import FastAPI, HTTPException, Body
+# from urllib.request import Request
+from fastapi import FastAPI, HTTPException, Body, Request
+from fastapi.middleware.cors import CORSMiddleware
+import requests
 from pydantic import BaseModel
 from typing import Optional
 import uvicorn
@@ -9,8 +12,18 @@ from vaccine_prediction import (
     get_predicted_diseases,
     get_disease_info_via_llm
 )
+from main_router import QueryRouter
 
 app = FastAPI(title="Vaccine Roadmap & Disease Forecast API")
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://localhost:3000"],  # React dev server and Node backend
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 class ForecastRequest(BaseModel):
     farmer_id: Optional[str] = "692ad38336ce3cb17f5ff7c1"
@@ -19,6 +32,8 @@ class ForecastRequest(BaseModel):
 class VaccineRoadmapRequest(BaseModel):
     farmer_id: Optional[str] = "692ad38336ce3cb17f5ff7c1"
     month: Optional[str] = "jan"
+
+router = QueryRouter(api_base_url="http://localhost:3000")
 
 @app.get("/")
 def read_root():
@@ -133,7 +148,7 @@ async def vaccine_roadmap_before_forecast(request: VaccineRoadmapRequest = Body(
         
         # Get LLM-generated vaccine roadmap
         llm_response = get_disease_info_via_llm(predicted_disease_names, current_farmer_context)
-        vaccine_roadmap = llm_response.content
+        vaccine_roadmap = llm_response.model_dump()  # Convert Pydantic model to dict
         
         return {
             "success": True,
@@ -147,15 +162,39 @@ async def vaccine_roadmap_before_forecast(request: VaccineRoadmapRequest = Body(
                 "total_diseases_forecasted": len(filtered_diseases),
                 "unique_diseases": len(predicted_disease_names),
                 "predicted_diseases": predicted_disease_names,
-                "vaccine_roadmap": vaccine_roadmap
+                "vaccine_roadmap": vaccine_roadmap["vaccine_roadmap"]  # Extract the list from the model
             }
         }
         
     except HTTPException as he:
         raise he
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+  
+      raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
+
+# @app.get("/")
+# async def health_check():
+#     return {"message":"Server seems to be healthy and running"}
+
+@app.post("/chat")
+async def chat(request:Request):
+    try:
+        body = await request.json()
+        farmer_id = body.get("farmer_id")
+        language = body.get("language")
+        query = body.get("query")
+        pincode_body = requests.get(url=f'http://localhost:3000/farmer/get-by-id/{farmer_id}')
+        pincode_body = pincode_body.json()
+        pincode = pincode_body.get("data").get("location").get("pincode")
+        farm_type = pincode_body.get("data").get("species").get("species_type")
+        print(language)
+        res = router.route_query(user_query=query,language=language,farm_type=farm_type,pincode=pincode)
+        return res
+        
+    except Exception as e:
+        print(e)
+        raise e 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
 
