@@ -685,6 +685,7 @@ const Logs = () => {
 
       const response = await api.get('/activity/compliance-analysis/', {
         params: { farmer_id: farmerId },
+        timeout: 30000,
       });
 
       const payload =
@@ -1188,7 +1189,7 @@ const Logs = () => {
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen pt-5">
       <Toaster position="top-right" />
 
       {/* Header */}

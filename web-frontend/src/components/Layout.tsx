@@ -117,11 +117,7 @@ const Layout = ({ children }: LayoutProps) => {
       link: '/education',
       icon: <GraduationCap className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
-    // {
-    //   name: 'AR/VR',
-    //   link: '/gamification',
-    //   icon: <Gamepad2 className="h-4 w-4 text-neutral-500 dark:text-white" />
-    // },
+
     {
       name: 'Gov Schemes',
       link: '/schemes',
@@ -142,11 +138,11 @@ const Layout = ({ children }: LayoutProps) => {
   const unreadAlerts = mockAlerts.filter(alert => !alert.read);
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 ">
       {/* Floating Navigation */}
       <div
         className={cn(
-          "flex max-w-5xl fixed top-10 inset-x-0 mx-auto border border-transparent rounded-full bg-white shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.1),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.08)] z-[5000] px-4 py-3 items-center justify-between space-x-2"
+          "flex max-w-6xl fixed top-10 inset-x-0 mx-auto border border-transparent rounded-full bg-white shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.1),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.08)] z-[5000] px-4 py-3 items-center justify-between space-x-2"
         )}
       >
         {/* Logo */}

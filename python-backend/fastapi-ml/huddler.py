@@ -13,7 +13,7 @@ from collections import defaultdict
 # Config
 # -----------------------
 YOLO_MODEL = "best.pt"
-INPUT_VIDEO = "videoplayback.mp4"
+INPUT_VIDEO = "input.mp4"
 OUTPUT_VIDEO = "output_simple.mp4"
 OUTPUT_JSON = "analysis_results.json"
 DETECT_CONF = 0.25

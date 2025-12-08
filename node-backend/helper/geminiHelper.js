@@ -6,7 +6,7 @@ async function extractAadharFields(filePath) {
     const imageBuffer = fs.readFileSync(filePath);
     const imageBase64 = imageBuffer.toString("base64");
 
-  const prompt = `Extract Aadhaar card details from this image.
+    const prompt = `Extract Aadhaar card details from this image.
 Return ONLY a JSON object with no markdown formatting, no code blocks, no explanation.
 Format:
 {"name":"","aadhaar_number":"","phone":"","district":"","state":"","pincode":""}`;
@@ -209,7 +209,7 @@ async function inferActivityFromText(text) {
     // Clean and reduce to single word
     const cleaned = out.replace(/[^a-zA-Z_\s]/g, '').split(/\s+/)[0];
     const candidate = cleaned && cleaned.toLowerCase();
-    const allowed = new Set(['cleaning','feed_check','water_check','visitor_entry','footbath_change','waste_disposal','vaccination','disease_report','temperature_check','general_note']);
+    const allowed = new Set(['cleaning', 'feed_check', 'water_check', 'visitor_entry', 'footbath_change', 'waste_disposal', 'vaccination', 'disease_report', 'temperature_check', 'general_note']);
     return allowed.has(candidate) ? candidate : 'general_note';
   } catch (error) {
     // on failure fallback to general_note
@@ -244,13 +244,13 @@ ${text}`;
     const responseText = (result.text || result.output_text || '').trim();
     // Extract JSON from response (remove markdown code blocks if present)
     const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-    
+
     if (!jsonMatch) {
       return { entryDate: null, entryTime: null, exitDate: null, exitTime: null };
     }
 
     const parsed = JSON.parse(jsonMatch[0]);
-    
+
     return {
       entryDate: parsed.entryDate || null,
       entryTime: parsed.entryTime || null,
@@ -300,16 +300,16 @@ ${text}`;
     });
 
     const responseText = (result.text || result.output_text || '').trim();
-    
+
     // Extract JSON array from response
     const jsonMatch = responseText.match(/\[[\s\S]*\]/);
-    
+
     if (!jsonMatch) {
       return [];
     }
 
     const parsed = JSON.parse(jsonMatch[0]);
-    
+
     // Validate and sanitize the array
     if (!Array.isArray(parsed)) {
       return [];
@@ -352,7 +352,7 @@ async function normalizeActivityData(activity_type, value, preExtractedData = nu
         "exit_date": "YYYY-MM-DD",
         "exit_time": "HH:MM:SS"
       }`,
-      
+
       vehicle_entry: `{
         "vehicle_number": "string",
         "purpose": "string - any purpose description",
@@ -362,41 +362,41 @@ async function normalizeActivityData(activity_type, value, preExtractedData = nu
         "exit_date": "YYYY-MM-DD",
         "exit_time": "HH:MM:SS"
       }`,
-      
+
       vaccination: `{
         "vaccination_name": "string",
         "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
         "date": "YYYY-MM-DD",
         "time": "HH:MM:SS"
       }`,
-      
+
       mortality: `{
         "date": "YYYY-MM-DD",
         "count": "number",
         "disposal_method": "string - how disposed",
         "mortality_percent": "number 0-100"
       }`,
-      
+
       footbath_disinfection: `{
         "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
         "status": "enum: yes | no",
         "date": "YYYY-MM-DD",
         "time": "HH:MM:SS"
       }`,
-      
+
       shed_disinfection: `{
         "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
         "status": "enum: yes | no",
         "date": "YYYY-MM-DD",
         "time": "HH:MM:SS"
       }`,
-      
+
       water_disinfection: `{
         "date": "YYYY-MM-DD",
         "time": "HH:MM:SS",
         "chlorine_added": "enum: yes | no"
       }`,
-      
+
       waste_disposal: `{
         "waste_type": "enum: litter | manure | plastic | feed_waste",
         "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
@@ -404,23 +404,23 @@ async function normalizeActivityData(activity_type, value, preExtractedData = nu
         "date": "YYYY-MM-DD",
         "time": "HH:MM:SS"
       }`,
-      
+
       disease_report: `{
         "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
         "disease_name": "string",
         "date": "YYYY-MM-DD",
         "time": "HH:MM:SS"
       }`,
-      
+
       morbidity: `{
         "morbidity_reported": "array of strings describing symptoms or observations"
       }`,
-      
+
       egg_production: `{
         "count_status": "enum: low | medium | high",
         "defect_noticed": "boolean - true if defects noticed, false otherwise"
       }`,
-      
+
       feed_check: `{
         "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
         "feed_given_percent": "number 0-100",
@@ -428,7 +428,7 @@ async function normalizeActivityData(activity_type, value, preExtractedData = nu
         "date": "YYYY-MM-DD",
         "time": "HH:MM:SS"
       }`,
-      
+
       general_note: `{
         "location": "enum: poultry_shed_1 | poultry_shed_2 | pig_pen_1 | pig_pen_2",
         "note": "string - free text",
@@ -548,14 +548,14 @@ ${specificGuidelines}`;
     }
 
     const parsed = JSON.parse(jsonMatch[0]);
-    
+
     // Post-process activity_json to fill null dates/times with pre-extracted data or current date/time
     const activity_json = parsed.activity_json || getDefaultSchema(activity_type);
     const now = new Date();
     const defaultDate = now.toISOString().split('T')[0]; // YYYY-MM-DD
-    const defaultTime = String(now.getHours()).padStart(2, '0') + ':' + 
-                        String(now.getMinutes()).padStart(2, '0') + ':' + 
-                        String(now.getSeconds()).padStart(2, '0'); // HH:MM:SS
+    const defaultTime = String(now.getHours()).padStart(2, '0') + ':' +
+      String(now.getMinutes()).padStart(2, '0') + ':' +
+      String(now.getSeconds()).padStart(2, '0'); // HH:MM:SS
 
     // Use pre-extracted dates if provided, otherwise use defaults
     const dateToUse = preExtractedData?.date || defaultDate;
@@ -572,7 +572,7 @@ ${specificGuidelines}`;
     if ('time' in activity_json && activity_json.time === null) {
       activity_json.time = timeToUse;
     }
-    
+
     // Special handling for visitor_entry which has entry_date/entry_time and exit_date/exit_time
     if ('entry_date' in activity_json && activity_json.entry_date === null) {
       activity_json.entry_date = entryDateToUse;
@@ -600,10 +600,10 @@ ${specificGuidelines}`;
     const defaultSchema = getDefaultSchema(activity_type);
     const now = new Date();
     const defaultDate = now.toISOString().split('T')[0];
-    const defaultTime = String(now.getHours()).padStart(2, '0') + ':' + 
-                        String(now.getMinutes()).padStart(2, '0') + ':' + 
-                        String(now.getSeconds()).padStart(2, '0');
-    
+    const defaultTime = String(now.getHours()).padStart(2, '0') + ':' +
+      String(now.getMinutes()).padStart(2, '0') + ':' +
+      String(now.getSeconds()).padStart(2, '0');
+
     // Use pre-extracted dates if provided
     const dateToUse = preExtractedData?.date || defaultDate;
     const timeToUse = preExtractedData?.time || defaultTime;
@@ -611,7 +611,7 @@ ${specificGuidelines}`;
     const entryTimeToUse = preExtractedData?.entryTime || timeToUse;
     const exitDateToUse = preExtractedData?.exitDate || dateToUse;
     const exitTimeToUse = preExtractedData?.exitTime || timeToUse;
-    
+
     // Fill date/time with appropriate values
     if ('date' in defaultSchema) defaultSchema.date = dateToUse;
     if ('time' in defaultSchema) defaultSchema.time = timeToUse;
@@ -619,7 +619,7 @@ ${specificGuidelines}`;
     if ('entry_time' in defaultSchema) defaultSchema.entry_time = entryTimeToUse;
     if ('exit_date' in defaultSchema) defaultSchema.exit_date = exitDateToUse;
     if ('exit_time' in defaultSchema) defaultSchema.exit_time = exitTimeToUse;
-    
+
     return {
       activity_json: defaultSchema,
       description: value,
@@ -718,4 +718,108 @@ Return ONLY valid JSON array, no markdown, no explanation. Example structure:
   }
 }
 
-module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData, generateComplianceRecommendations };
+async function analyzeComplianceWithGemini(reportData) {
+  try {
+    const prompt = `You are an expert veterinary epidemiology assistant for poultry and pigs.
+
+The farm will send you 3–7 days of logs in JSON format.  
+These logs can contain:
+- sensor_data (temperature, humidity, water intake),
+- mortality logs,
+- morbidity observations (free-text, including Hindi-English mix),
+- egg production defects,
+- CCTV activity,
+- microphone respiratory audio.
+
+Your job is to strictly analyze risk ONLY among these 8 diseases:
+
+Poultry:
+1. Avian Influenza
+2. Newcastle Disease
+3. Chronic Respiratory Disease
+4. Coccidiosis
+
+Pigs:
+5. African Swine Fever
+6. Classical Swine Fever
+7. Foot and Mouth Disease
+8. PRRS
+
+The JSON sent by the farmer contains animal_type: ${reportData.animal_type || 'unknown'}.
+Analyze only diseases relevant to that animal type.
+
+CRITICAL INSTRUCTIONS:
+- Do NOT diagnose anything outside the 8 diseases.
+- If multiple diseases match, explain differential diagnosis.
+- Treat Hindi-English morbidity observations normally.
+- Be extremely detailed in your reasoning.
+- Provide actionable, step-by-step recommendations.
+
+Return ONLY valid JSON with NO markdown, NO code blocks, NO explanations:
+
+{
+  "diseases_at_risk": [
+    {
+      "disease_name": "string",
+      "confidence_level": "high | medium | low",
+      "disease_details": "detail about what the disease is"
+    }
+  ],
+  
+  "detailed_reasons": [
+    "bullet point reason 1 of why this disease was diagnosed",
+    reason 2,3... so on as many needed
+  ],
+
+  "implications_for_farmer": "A detailed paragraph explaining severity, mortality risk, spread potential, production loss, urgency, and why action is needed.",
+
+  "immediate_action_plan": [
+    "Step 1: ...",
+    and so on as many needed
+  ],
+
+  "next_steps_1_to_7_days": [
+    "Day 1–2: ...",
+    "Day 3–4: ...",
+    "Day 5–7: ...",
+    "Diagnostic plan: ...",
+    "Biosecurity upgrades: ...",
+    "Monitoring plan: ...",
+    "Record-keeping: ...",
+    "Prevention recommendations: ..."
+  ]
+}
+
+Now analyze the following farm log:
+
+${JSON.stringify(reportData, null, 2)}`;
+
+    const result = await models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: [{ parts: [{ text: prompt }] }]
+    });
+
+    const responseText = (result.text || result.output_text || '').trim();
+
+    // Extract JSON from response
+    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+
+    if (!jsonMatch) {
+      throw new Error('No valid JSON found in Gemini response');
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]);
+
+    return {
+      diseases_at_risk: parsed.diseases_at_risk || [],
+      detailed_reasons: parsed.detailed_reasons || [],
+      implications_for_farmer: parsed.implications_for_farmer || '',
+      immediate_action_plan: parsed.immediate_action_plan || [],
+      next_steps_1_to_7_days: parsed.next_steps_1_to_7_days || []
+    };
+  } catch (error) {
+    throw new Error(`Disease risk analysis failed: ${error.message}`);
+  }
+}
+
+module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData, generateComplianceRecommendations, analyzeComplianceWithGemini };

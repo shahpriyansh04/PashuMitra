@@ -4,7 +4,7 @@ const DailyChecklist = require('../models/DailyChecklist');
 const TrustedSupplier = require('../models/TrustedSupplier');
 const Messages = require('../constants/Message');
 const mongoose = require('mongoose');
-const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData } = require('../helper/geminiHelper');
+const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData, analyzeComplianceWithGemini } = require('../helper/geminiHelper');
 
 // Helper function to get current time in HH:MM:SS format
 function getCurrentTimeString() {
@@ -38,7 +38,7 @@ async function updateDailyChecklist(farmer_id, activity_type, activity_id, anima
 
   // Check if this activity type is required for daily checklist
   const requiredForType = REQUIRED_ACTIVITIES[animal_type] || REQUIRED_ACTIVITIES.poultry;
-  
+
   if (!requiredForType.includes(activity_type)) {
     return null; // Not a required activity
   }
@@ -211,7 +211,7 @@ function calculateMetricsFromActivityJson(activity_type, activity_json) {
 exports.createLog = async function (req, res) {
   try {
     let { activity_type, value, activity_json, entryDate, entryTime, exitDate, exitTime } = req.body || {};
-    
+
     // Parse activity_json if it's a string (from form-data)
     if (typeof activity_json === 'string') {
       try {
@@ -339,8 +339,8 @@ exports.createFromNote = async function (req, res) {
 
     // Try to detect if this is tabular data (contains multiple rows with dates/times)
     // Heuristic: if text contains multiple date/time patterns or line breaks with structure
-    const isTabular = /(\d{1,2}[\/\-]\d{1,2}|\d{1,2}:\d{2}|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|may|june|july|august|september|october|november|december)\b)/gi.test(extractedText) && 
-                      extractedText.split('\n').length > 3;
+    const isTabular = /(\d{1,2}[\/\-]\d{1,2}|\d{1,2}:\d{2}|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|may|june|july|august|september|october|november|december)\b)/gi.test(extractedText) &&
+      extractedText.split('\n').length > 3;
 
     let createdActivities = [];
 
@@ -420,20 +420,20 @@ exports.createFromNote = async function (req, res) {
     const extractedTimes = await extractEntryExitTimes(extractedText);
 
     // Priority: AI-extracted times from note > user-provided times > defaults
-    const entryDate = req.body?.entryDate 
-      ? new Date(req.body.entryDate) 
+    const entryDate = req.body?.entryDate
+      ? new Date(req.body.entryDate)
       : (extractedTimes.entryDate ? new Date(extractedTimes.entryDate) : new Date());
-    
-    const entryTime = req.body?.entryTime 
-      ? req.body.entryTime 
+
+    const entryTime = req.body?.entryTime
+      ? req.body.entryTime
       : (extractedTimes.entryTime || getCurrentTimeString());
-    
-    const exitDate = req.body?.exitDate 
-      ? new Date(req.body.exitDate) 
+
+    const exitDate = req.body?.exitDate
+      ? new Date(req.body.exitDate)
       : (extractedTimes.exitDate ? new Date(extractedTimes.exitDate) : null);
-    
-    const exitTime = req.body?.exitTime 
-      ? req.body.exitTime 
+
+    const exitTime = req.body?.exitTime
+      ? req.body.exitTime
       : (extractedTimes.exitTime || '');
 
     const doc = {
@@ -505,15 +505,15 @@ exports.updateById = async function (req, res) {
     const updateData = { ...req.body };
     if (updateData.activity_json) {
       try {
-        updateData.activity_json = typeof updateData.activity_json === 'string' 
-          ? JSON.parse(updateData.activity_json) 
+        updateData.activity_json = typeof updateData.activity_json === 'string'
+          ? JSON.parse(updateData.activity_json)
           : updateData.activity_json;
       } catch (parseError) {
         console.warn('Failed to parse activity_json in update:', parseError);
         // Keep original value if parsing fails
       }
     }
-    
+
     const updated = await ActivityLog.findByIdAndUpdate(req.params.id, { $set: updateData }, { new: true }).exec();
     new JsonResponse(req, res).jsonSuccess(updated, new Messages().SUCCESSFULLY_UPDATED);
   } catch (error) {
@@ -646,7 +646,7 @@ exports.getComplianceReport = async function (req, res) {
     // Calculate days
     const days = Math.floor((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
 
-    // Build response
+    // Build compliance report data
     const report = {
       animal_type,
       data_period: {
@@ -663,7 +663,16 @@ exports.getComplianceReport = async function (req, res) {
       microphone_audio
     };
 
-    new JsonResponse(req, res).jsonSuccess(report, 'Compliance report generated');
+    // Send report to Gemini for disease risk analysis
+    const diseaseAnalysis = await analyzeComplianceWithGemini(report);
+
+    // Build final response with both data and analysis
+    const finalResponse = {
+      compliance_data: report,
+      disease_risk_analysis: diseaseAnalysis
+    };
+
+    new JsonResponse(req, res).jsonSuccess(finalResponse, 'Compliance report generated with disease risk analysis');
   } catch (error) {
     res.locals.data = { isValid: false };
     res.locals.message = error.message || error;
@@ -916,7 +925,7 @@ exports.getTodayChecklist = async function (req, res) {
         total_completed: 0,
         completion_percentage: 0,
         checklist_completed: false,
-        pending_activities: animal_type === 'pig' 
+        pending_activities: animal_type === 'pig'
           ? ['mortality', 'morbidity', 'footbath_disinfection', 'feed_check']
           : ['mortality', 'morbidity', 'footbath_disinfection', 'feed_check', 'egg_production'],
         completed_activities: [],
@@ -1199,7 +1208,7 @@ exports.createInventoryLog = async function (req, res) {
     // FLOW 2: If activity_json is provided, use structured data
     else if (activity_json) {
       console.log('📋 Using structured data mode');
-      
+
       // Validate required fields in activity_json
       const requiredFields = ['type', 'source_of_purchase', 'date_of_purchase', 'name_of_product', 'quantity_of_purchase'];
       const missingFields = requiredFields.filter(field => !activity_json[field]);
@@ -1221,7 +1230,7 @@ exports.createInventoryLog = async function (req, res) {
 
       // Generate description from activity_json
       const description = `Purchased ${activity_json.quantity_of_purchase} of ${activity_json.name_of_product} from ${activity_json.source_of_purchase} on ${activity_json.date_of_purchase}`;
-      
+
       normalized = {
         activity_json,
         description,
@@ -1230,7 +1239,7 @@ exports.createInventoryLog = async function (req, res) {
         confidence: 0.95
       };
       generatedValue = description;
-    } 
+    }
     // Neither value nor activity_json provided
     else {
       console.log('❌ Validation failed: Either value or activity_json must be provided');
@@ -1384,14 +1393,14 @@ exports.createTrustedSupplier = async function (req, res) {
 
     if (existing) {
       console.log('⚠️ Supplier already exists in trusted list');
-      
+
       // If blocked, reactivate it
       if (existing.status === 'blocked') {
         console.log('🔄 Reactivating previously blocked supplier');
         existing.status = 'active';
         existing.updated_at = new Date();
         await existing.save();
-        
+
         console.log('✅ Supplier reactivated');
         console.log('=== [TRUSTED-SUPPLIER] createTrustedSupplier REACTIVATED ===');
         return new JsonResponse(req, res).jsonSuccess(existing, 'Supplier reactivated successfully');

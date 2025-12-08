@@ -64,7 +64,7 @@ const AIVet = () => {
   const KNOWLEDGE_BASE_ID = '342288c56d7d491495fa9936abcefac6'; // From the original embed URL
 
   // TODO: Get pincode from database
-  const pincode = '462022'; // Random pincode for now, will come from database
+  const pincode = '466022'; // Random pincode for now, will come from database
 
   // Transform API vet data to UI Vet format
   const transformVetData = (apiVet: ApiVet): Vet => {
@@ -737,7 +737,7 @@ const AIVet = () => {
           </div>
         </div>
       ) : (
-        <div className="min-h-screen">
+        <div className="min-h-screen pt-5">
           <div className="space-y-8 pb-8">
             {/* Header */}
             <div className="flex items-start justify-between">

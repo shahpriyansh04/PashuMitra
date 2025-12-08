@@ -18,7 +18,7 @@ export default function DashboardScreen() {
   const isFarmer = user?.role === 'farmer';
   const isNonFarmer = user && ['vet', 'auditor', 'cleaner'].includes(user.role);
 
-  const totalAnimals = farmDetails?.poultryFlockSize || farmDetails?.pigHerdSize || 0;
+  const totalAnimals = farmDetails?.poultryFlockSize || farmDetails?.pigHerdSize || 20;
   const unreadAlerts = mockAlerts.filter((a) => !a.isRead);
   const completedTasks = tasks.filter((t) => t.isCompleted).length;
   const latestWeather = mockWeatherData[mockWeatherData.length - 1];

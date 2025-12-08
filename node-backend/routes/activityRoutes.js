@@ -64,6 +64,10 @@ router.get('/daily-checklist-summary/:year/:month', AuthHelper.verifyToken, new 
 
 // Get expert system report (protected)
 router.post('/expert-system', (req, res, next) => {
+  // Set timeout to 30 seconds for this endpoint
+  req.setTimeout(45000);
+  res.setTimeout(45000);
+
   // If Content-Type is application/json, skip multer
   if (req.is('application/json')) {
     return next();

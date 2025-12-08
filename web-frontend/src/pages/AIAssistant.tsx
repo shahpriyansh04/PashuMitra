@@ -359,7 +359,7 @@ const AIAssistant = () => {
   );
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen pt-5">
       <div className="space-y-8 pb-8">
         {/* Header */}
         <div className="flex items-start justify-between">
