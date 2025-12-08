@@ -1434,3 +1434,98 @@ exports.createTrustedSupplier = async function (req, res) {
     new JsonResponse(req, res).jsonError();
   }
 };
+
+/**
+ * Check inventory for a specific product (by type and name)
+ * Returns total quantity from last 30 days
+ * Returns 0 if product not found
+ */
+exports.checkInventoryProduct = async function (req, res) {
+  try {
+    console.log('=== [INVENTORY-CHECK] checkInventoryProduct START ===');
+    console.log('Request params:', req.params);
+
+    // Get farmer_id from authenticated user
+    if (!req.apiUser || !req.apiUser._id) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'authentication required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const { type, product_name } = req.params;
+
+    // Validate inputs
+    if (!type || !product_name) {
+      console.log('❌ Validation failed: type and product_name are required');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'type and product_name are required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Validate type is either 'food' or 'tool'
+    if (!['food', 'tool'].includes(type)) {
+      console.log('❌ Validation failed: type must be food or tool');
+      res.locals.data = { isValid: false };
+      res.locals.message = 'type must be either "food" or "tool"';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    console.log('🔍 Searching for product:', { type, product_name });
+
+    // Calculate date 30 days ago
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    console.log('📅 Searching in last 30 days from:', thirtyDaysAgo);
+
+    // Query for inventory logs matching type and product name in last 30 days
+    const inventoryLogs = await ActivityLog.find({
+      farmer_id: req.apiUser._id,
+      activity_type: 'inventory_log',
+      entryDate: { $gte: thirtyDaysAgo },
+      'activity_json.type': type,
+      'activity_json.name_of_product': { $regex: product_name, $options: 'i' } // case-insensitive search
+    }).exec();
+
+    console.log('📊 Found', inventoryLogs.length, 'matching inventory logs');
+
+    let totalQuantity = 0;
+    let quantityFound = false;
+
+    // Sum up quantities from all matching logs
+    inventoryLogs.forEach(log => {
+      const quantityStr = log.activity_json?.quantity_of_purchase || '0';
+      console.log('📦 Log quantity string:', quantityStr);
+
+      // Extract numeric value from quantity string (e.g., "50 kg" -> 50)
+      const quantityMatch = quantityStr.match(/\d+\.?\d*/);
+      if (quantityMatch) {
+        const quantity = parseFloat(quantityMatch[0]);
+        totalQuantity += quantity;
+        quantityFound = true;
+        console.log('✅ Extracted quantity:', quantity, '| Running total:', totalQuantity);
+      }
+    });
+
+    console.log('✅ Total quantity calculated:', totalQuantity);
+    console.log('=== [INVENTORY-CHECK] checkInventoryProduct SUCCESS ===');
+
+    const response = {
+      found: quantityFound,
+      type: type,
+      product_name: product_name,
+      quantity: totalQuantity,
+      period_days: 30,
+      logs_count: inventoryLogs.length
+    };
+
+    new JsonResponse(req, res).jsonSuccess(response, 'Inventory check completed');
+  } catch (error) {
+    console.log('❌ [INVENTORY-CHECK] checkInventoryProduct ERROR:', error.message);
+    console.log('Stack trace:', error.stack);
+
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};

@@ -89,4 +89,7 @@ router.post('/create-trusted-supplier', (req, res, next) => {
   upload.any()(req, res, next);
 }, AuthHelper.verifyToken, new TryCatch(activityController.createTrustedSupplier).tryCatchGlobe());
 
+// Check inventory for a specific product (protected)
+router.get('/check-inventory-product/:type/:product_name', AuthHelper.verifyToken, new TryCatch(activityController.checkInventoryProduct).tryCatchGlobe());
+
 module.exports = router;
