@@ -35,3 +35,13 @@ exports.deleteById = async function (req, res) {
 await diseaseconcern.deleteById()
 new JsonResponse(req, res).jsonSuccess(true, new Messages().SUCCESSFULLY_DELETED)
 }
+
+exports.getDiseaseConcernRealTime = async function (req, res) {
+  let diseaseconcern = new DiseaseConcern();
+  let allConcerns = await diseaseconcern.getAllDiseaseConcerns();
+
+  //fetch all concerns that were posted within 1 minute ago
+  let oneMinuteAgo = new Date(Date.now() - 1 * 60 * 1000);
+  allConcerns = allConcerns.filter((concern) => new Date(concern.createdAt) > oneMinuteAgo);
+  new JsonResponse(req, res).jsonSuccess(allConcerns, new Messages().SUCCESSFULLY_RECEIVED);
+}

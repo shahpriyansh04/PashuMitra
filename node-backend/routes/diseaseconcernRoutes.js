@@ -16,6 +16,8 @@ router.get('/get-by-id/:id', AuthHelper.verifyToken, new TryCatch(diseaseconcern
 router.get('/get-all', AuthHelper.verifyToken, new TryCatch(diseaseconcernController.getAllDiseaseConcerns).tryCatchGlobe());
 router.delete('/delete-by-id/:id', AuthHelper.verifyToken, new TryCatch(diseaseconcernController.deleteById).tryCatchGlobe());
 router.post("/update-by-id/:id", AuthHelper.verifyToken, new TryCatch(diseaseconcernController.updateById).tryCatchGlobe());
+router.get("/get-disease-concern-real-time", AuthHelper.verifyToken, new TryCatch(diseaseconcernController.getDiseaseConcernRealTime).tryCatchGlobe());
+
 //Entity - DiseaseConcern - End
 
 module.exports = router;
