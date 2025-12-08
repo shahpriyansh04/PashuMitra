@@ -146,3 +146,6 @@ https://nivedi.res.in/Nadres_v2/all_disease_forecast_state_wise/get_records.php
 Parameters:
 - `state`: State ID (1-36)
 - `month`: Month number (1-12)
+
+
+{'success': True, 'data': {'_id': '692ad38336ce3cb17f5ff7c1', 'personal_details': {'name': 'Vedica Naduvallappil Mrudul', 'phone': '8828250125', 'email': '', 'gender': 'female', 'category': 'OBC', 'annual_income': None}, 'aadhar_fields': {'aadhaar_number': '', 'aadhar_name': 'Vedica Naduvallappil Mrudul', 'aadhar_phone': '8828250125', 'aadhar_district': 'Mumbai', 'aadhar_state': 'Maharashtra', 'aadhar_pincode': '400066'}, 'location': {'land_size_acres': 0, 'village': 'Borivali', 'district': 'Mumbai', 'state': 'Maharashtra', 'pincode': '400066'}, 'species': {'species_type': 'poultry', 'poultry_details': {'production_type': 'broilers', 'flock_size': 1000, 'housing_type': 'open', 'batching_system': 'all-in-all-out'}, 'pig_details': {'production_type': None, 'herd_size': None, 'housing_type': None}}, 'monitoring': {'sensors': [], 'monitoring_equipment': []}, 'financial_profile': {'has_loan': False, 'has_insurance': False, 'loan_type': None, 'insurance_type': None}, 'password': '$2b$10$EbAnOLfjHBLCp4kpIWEkrutEsxAAAxbGdvgu6G9IjTRNFixUGiaoq', 'role': 'farmer', 'createdAt': '2025-11-29T11:05:39.713Z', '__v': 0}, 'message': 'Successfully received.'}

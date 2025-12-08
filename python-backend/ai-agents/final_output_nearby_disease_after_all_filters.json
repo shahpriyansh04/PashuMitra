@@ -1,0 +1,88 @@
+{
+    "pincode": "400066",
+    "farm_type": "poultry",
+    "distance_km": 7.0,
+    "days_back": 30,
+    "timestamp": "2025-12-08T10:38:49.621276",
+    "total_alerts": 6,
+    "alerts": [
+        {
+            "user_id": "692ad38336ce3cb17f5ff7c1",
+            "farm_type": "poultry",
+            "pincode": "400066",
+            "problem_reported": "Foot and Mouth Disease",
+            "reported_date": "2025-12-07",
+            "severity": "low",
+            "lat": 19.2278227,
+            "long": 72.8625836,
+            "distance_km": 0.0,
+            "days_ago": 1,
+            "_id": "69351bbc6db2f2d7e3d14209"
+        },
+        {
+            "user_id": "692ad38336ce3cb17f5ff7c1",
+            "farm_type": "poultry",
+            "pincode": "400066",
+            "problem_reported": "Respiratory Infection",
+            "reported_date": "2025-12-07",
+            "severity": "medium",
+            "lat": 19.2278227,
+            "long": 72.8625836,
+            "distance_km": 0.0,
+            "days_ago": 1,
+            "_id": "69352b7d466d6ec6bc2255df"
+        },
+        {
+            "user_id": "692ad38336ce3cb17f5ff7c1",
+            "farm_type": "poultry",
+            "pincode": "400066",
+            "problem_reported": "Parasitic Infection",
+            "reported_date": "2025-12-07",
+            "severity": "high",
+            "lat": 19.2278227,
+            "long": 72.8625836,
+            "distance_km": 0.0,
+            "days_ago": 1,
+            "_id": "69352ba4466d6ec6bc2255e0"
+        },
+        {
+            "user_id": "692ad38336ce3cb17f5ff7c1",
+            "farm_type": "poultry",
+            "pincode": "400066",
+            "problem_reported": "Respiratory Infection",
+            "reported_date": "2025-12-07",
+            "severity": "medium",
+            "lat": 19.2278227,
+            "long": 72.8625836,
+            "distance_km": 0.0,
+            "days_ago": 1,
+            "_id": "69352dcb9bd87ab22e695042"
+        },
+        {
+            "user_id": "692ad38336ce3cb17f5ff7c1",
+            "farm_type": "poultry",
+            "pincode": "400066",
+            "problem_reported": "Digestive Disorder",
+            "reported_date": "2025-12-07",
+            "severity": "critical",
+            "lat": 19.2278227,
+            "long": 72.8625836,
+            "distance_km": 0.0,
+            "days_ago": 1,
+            "_id": "69352f2f9bd87ab22e695043"
+        },
+        {
+            "user_id": "692ad38336ce3cb17f5ff7c1",
+            "farm_type": "poultry",
+            "pincode": "400066",
+            "problem_reported": "Respiratory Infection",
+            "reported_date": "2025-12-07",
+            "severity": "low",
+            "lat": 19.2278227,
+            "long": 72.8625836,
+            "distance_km": 0.0,
+            "days_ago": 1,
+            "_id": "6935313a9bd87ab22e695044"
+        }
+    ]
+}

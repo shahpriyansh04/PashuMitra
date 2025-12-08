@@ -2,6 +2,7 @@ import json
 import math
 import requests
 from datetime import datetime, timedelta
+import re
 
 
 def load_alerts_db(filename: str = "nearby_disease_alerts_mockdb_input.json"):
@@ -85,6 +86,33 @@ def calculate_distances_and_save(current_farmer, db_records):
     return results
 
 
+def parse_date(date_string):
+    """
+    Parse date string in various formats (ISO 8601, YYYY-MM-DD, etc.)
+    Handles formats like:
+    - '2025-12-07' (simple date)
+    - '2025-12-07T06:16:28.669Z' (ISO 8601 with timezone)
+    - '2025-12-07T06:16:28' (ISO 8601 without timezone)
+    Returns datetime object with time set to 00:00:00
+    """
+    if not date_string:
+        return None
+    
+    try:
+        # Extract just the date part (YYYY-MM-DD) from ISO 8601 format
+        # Handles formats like: '2025-12-07T06:16:28.669Z' or '2025-12-07'
+        date_match = re.match(r'(\d{4}-\d{2}-\d{2})', str(date_string))
+        if date_match:
+            date_part = date_match.group(1)
+            return datetime.strptime(date_part, '%Y-%m-%d')
+        
+        # If regex doesn't match, try direct parsing
+        return datetime.strptime(str(date_string), '%Y-%m-%d')
+    except Exception as e:
+        print(f"⚠️ Warning: Could not parse date '{date_string}': {e}")
+        return None
+
+
 def filter_records(intermediate_data, current_farmer, days_back=30):
     """Filter records by distance (7km), date (30 days), and farm type"""
     cutoff_date = datetime.now() - timedelta(days=days_back)
@@ -98,7 +126,11 @@ def filter_records(intermediate_data, current_farmer, days_back=30):
             continue
         
         # Filter: within last 30 days
-        report_date = datetime.strptime(record['reported_date'], '%Y-%m-%d')
+        report_date = parse_date(record['reported_date'])
+        if report_date is None:
+            print(f"⚠️ Skipping record with invalid date: {record.get('reported_date', 'N/A')}")
+            continue
+        
         if report_date < cutoff_date:
             continue
         

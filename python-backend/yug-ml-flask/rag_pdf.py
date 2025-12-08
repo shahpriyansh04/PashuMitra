@@ -28,10 +28,25 @@ class ResponseWithReferences(BaseModel):
     response: str = Field(description="The answer to the user's question")
     references: List[Reference] = Field(description="List of source references used")
 
-embeddings = HuggingFaceEmbeddings(
-    model_name="sentence-transformers/all-MiniLM-L6-v2",
-    model_kwargs={'device': 'cpu'}
-)
+# Lazy-loaded embeddings to avoid network calls at import time
+_embeddings_cache = None
+
+def get_embeddings():
+    """Get or create embeddings instance (lazy initialization)"""
+    global _embeddings_cache
+    if _embeddings_cache is None:
+        try:
+            print("🔗 Initializing HuggingFace embeddings...")
+            _embeddings_cache = HuggingFaceEmbeddings(
+                model_name="sentence-transformers/all-MiniLM-L6-v2",
+                model_kwargs={'device': 'cpu'}
+            )
+            print("✅ Embeddings initialized successfully")
+        except Exception as e:
+            print(f"❌ Error initializing embeddings: {e}")
+            print("⚠️ Make sure you have internet connection or the model is cached locally")
+            raise
+    return _embeddings_cache 
 
 text_splitter = RecursiveCharacterTextSplitter(
     chunk_size=1500,
@@ -132,7 +147,7 @@ def create_chroma_db(documents):
     print(f"🗃️ Creating Chroma DB with {len(documents)} documents...")
     vector_store = Chroma.from_documents(
         documents=documents,
-        embedding=embeddings,
+        embedding=get_embeddings(),
         persist_directory="./chroma_db"
     )
     print("✅ Chroma DB created successfully")
@@ -145,6 +160,19 @@ def load_existing_chroma_db():
             print("⚠️ No existing Chroma DB found")
             return None
         print("📂 Loading existing Chroma DB...")
+        
+        # Try to get embeddings (may fail if no internet and model not cached)
+        try:
+            embeddings = get_embeddings()
+        except Exception as emb_error:
+            print(f"⚠️ Warning: Could not initialize embeddings: {emb_error}")
+            print("⚠️ Chroma DB loading skipped - embeddings required")
+            print("💡 Solutions:")
+            print("   1. Check internet connection")
+            print("   2. Ensure the model is cached locally")
+            print("   3. Create embeddings first via /create_embeddings endpoint")
+            return None
+        
         vector_store = Chroma(
             persist_directory="./chroma_db",
             embedding_function=embeddings

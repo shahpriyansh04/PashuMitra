@@ -1,343 +1,491 @@
-import os
+"""
+LangChain Agent Workflow for Nearby Disease Alerts
+Uses chains and output parsers - no tool calling
+"""
+
 import json
-from datetime import datetime
+import math
+import requests
+from datetime import datetime, timedelta
+import re
+from typing import List, Dict, Optional
+
+from langchain_openai import ChatOpenAI
+from langchain_core.prompts import PromptTemplate, ChatPromptTemplate
+from langchain_classic.chains i
+from langchain_core.output_parsers import PydanticOutputParser, ResponseSchema, StructuredOutputParser
+from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 load_dotenv()
+import os 
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
-os.environ["GOOGLE_API_KEY"] = os.getenv("GOOGLE_API_KEY")
-os.environ["OPENAI_API_KEY"] = os.getenv("OPENAI_API_KEY")
-os.environ["WEATHER_API_KEY"] = os.getenv("WEATHER_API_KEY")
+# ============================================================================
+# Configuration
+# ============================================================================
 
-from langchain.agents import create_agent
-from langchain.tools import tool
-from langchain.chat_models import init_chat_model
-
-# Import disease agent and its helper function
-from disease_agent import disease_agent, get_disease_response
-
-# Import weather agent
-from weather_agent import weather_agent
-
-# Import news agent
-from news_agent import news_agent
-
-model = init_chat_model("gpt-4o-mini")
+OPENAI_API_KEY = OPENAI_API_KEY
+_nodejs_api_base_url = "http://localhost:3000/api"  # Update with your API base URL
 
 
-@tool
-def call_weather_agent(user_query: str) -> str:
-    """Call the weather agent to get weather information for a location.
+# ============================================================================
+# Pydantic Models for Output Parsing
+# ============================================================================
+
+class FarmerAnalysis(BaseModel):
+    """Analysis of farmer's current situation"""
+    farm_type: str = Field(description="Type of farm (e.g., pigs, poultry, cattle)")
+    pincode: str = Field(description="Farmer's pincode")
+    risk_level: str = Field(description="Overall risk assessment (low/medium/high)")
+    analysis: str = Field(description="Brief analysis of farmer's situation")
+
+
+class AlertSummary(BaseModel):
+    """Summary of a disease alert"""
+    pincode: str = Field(description="Alert location pincode")
+    distance_km: float = Field(description="Distance from farmer in kilometers")
+    severity: str = Field(description="Severity level of the alert")
+    problem: str = Field(description="Disease or problem reported")
+    days_ago: int = Field(description="Days since the alert was reported")
+    risk_assessment: str = Field(description="Assessment of risk to farmer")
+
+
+class FinalReport(BaseModel):
+    """Final comprehensive report"""
+    total_alerts: int = Field(description="Total number of nearby alerts")
+    critical_alerts: int = Field(description="Number of critical/high severity alerts")
+    overall_risk: str = Field(description="Overall risk level (low/medium/high/critical)")
+    key_recommendations: List[str] = Field(description="List of key recommendations")
+    summary: str = Field(description="Executive summary of the situation")
+
+
+# ============================================================================
+# Utility Functions
+# ============================================================================
+
+def load_alerts_db(filename: str = "nearby_disease_alerts_mockdb_input.json"):
+    """
+    Fetch disease alerts from Node.js API (sosdiseasealerts collection).
+    Falls back to loading from file if API is not available.
     
-    Use this tool when the user asks about:
-    - Weather conditions, temperature, humidity, rainfall
-    - Weather for a specific pincode or location
-    - Climate information
-    - Weather alerts or forecasts
-    
-    Args:
-        user_query: The user's weather-related question
-        
     Returns:
-        Weather information as a formatted string response
+        List of disease alert records, or empty list if error
     """
-    print("\n" + "="*60)
-    print("[SUPERVISOR] >> CALLING WEATHER AGENT")
-    print(f"[SUPERVISOR] >> Query: {user_query}")
-    print("="*60)
+    try:
+        # TODO: Add Node.js API endpoint for disease alerts
+        url = f"{_nodejs_api_base_url}/disease-alerts/get-all"
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
+        print(response.json())
+        return response.json()
     
-    final_messages = []
-    for step in weather_agent.stream({"messages": [{"role": "user", "content": user_query}]}):
-        for update in step.values():
-            for message in update.get("messages", []):
-                if hasattr(message, 'tool_calls') and message.tool_calls:
-                    for tc in message.tool_calls:
-                        print(f"    [WEATHER AGENT] 🔧 Tool: {tc['name']}")
-                        print(f"    [WEATHER AGENT] 📋 Args: {tc['args']}")
-                
-                if message.type == "ai" and isinstance(message.content, str):
-                    final_messages.append(message.content)
-    
-    print(f"[SUPERVISOR] << Weather Agent Completed\n")
-    
-    # Return the final AI response
-    if final_messages:
-        return final_messages[-1]
-    else:
-        return "Error: No response from weather agent"
+    except FileNotFoundError:
+        try:
+            print("📊 Trying alternative filename...")
+            db_records = load_alerts_db("nearby_disease_alerts_mockdb_input.json")
+            print(f"✅ Loaded {len(db_records) if db_records else 0} alert records")
+            return db_records if db_records else []
+        except FileNotFoundError:
+            print(f"⚠️ Warning: Could not find alerts database file")
+            return []
+    except Exception as e:
+        print(f"⚠️ Error loading disease alerts: {str(e)}")
+        return []
 
 
-@tool
-def call_disease_agent(user_query: str) -> str:
-    """Call the disease agent to get information about pig and poultry diseases, symptoms, diagnosis, treatment, and biosecurity.
-    
-    Use this tool when the user asks about:
-    - Pig diseases (African Swine Fever, Foot and Mouth Disease, Classical Swine Fever, PRRS, etc.)
-    - Poultry diseases (Avian Influenza, Newcastle Disease, Coccidiosis, etc.)
-    - Disease symptoms, diagnosis, treatment
-    - Biosecurity protocols and measures
-    - Disease prevention and control
-    - Farm hygiene and quarantine procedures
-    
-    Args:
-        user_query: The user's disease-related question
-        
-    Returns:
-        JSON string with complete disease information including response and references
-    """
-    print("\n" + "="*60)
-    print("[SUPERVISOR] >> CALLING DISEASE AGENT")
-    print(f"[SUPERVISOR] >> Query: {user_query}")
-    print("="*60)
-    
-    # Use the helper function to get the JSON response directly
-    json_response = get_disease_response(user_query)
-    
-    print(f"[SUPERVISOR] << Disease Agent Completed\n")
-    
-    return json_response
-
-
-@tool
-def call_news_agent(user_query: str) -> str:
-    """Call the news agent to get disease alerts, community reports, and disease forecasts.
-    
-    Use this tool when the user asks about:
-    - Disease news, alerts, or updates
-    - Nearby disease reports or community logs
-    - Recent disease outbreaks in the area
-    - Disease forecasts or predictions
-    - Future disease risks
-    - Disease forewarning
-    - Past disease reports vs future predictions
-    
-    Args:
-        user_query: The user's news/alerts/forecast-related question
-        
-    Returns:
-        Formatted response with disease alerts and/or forecasts
-    """
-    print("\n" + "="*60)
-    print("[SUPERVISOR] >> CALLING NEWS AGENT")
-    print(f"[SUPERVISOR] >> Query: {user_query}")
-    print("="*60)
-    
-    final_messages = []
-    for step in news_agent.stream({"messages": [{"role": "user", "content": user_query}]}):
-        for update in step.values():
-            for message in update.get("messages", []):
-                if hasattr(message, 'tool_calls') and message.tool_calls:
-                    for tc in message.tool_calls:
-                        print(f"    [NEWS AGENT] 🔧 Tool: {tc['name']}")
-                        print(f"    [NEWS AGENT] 📋 Args: {tc['args']}")
-                
-                if message.type == "ai" and isinstance(message.content, str):
-                    final_messages.append(message.content)
-    
-    print(f"[SUPERVISOR] << News Agent Completed\n")
-    
-    # Return the final AI response
-    if final_messages:
-        return final_messages[-1]
-    else:
-        return "Error: No response from news agent"
-
-
-SUPERVISOR_AGENT_PROMPT = (
-    "You are a Central Supervisor Agent that routes user queries to specialized agents.\n\n"
-    "Your job is to:\n"
-    "1. Analyze the user's query to understand what information they need\n"
-    "2. Route to the appropriate specialized agent:\n"
-    "   - Use 'call_weather_agent' for: weather, temperature, climate, humidity, rainfall, pincode weather, weather alerts, forecasts\n"
-    "   - Use 'call_disease_agent' for: diseases, symptoms, diagnosis, treatment, biosecurity, farm hygiene, quarantine, disease prevention, pig diseases, poultry diseases, avian influenza, african swine fever, health protocols\n"
-    "   - Use 'call_news_agent' for: disease news, alerts, nearby disease reports, community logs, disease forecasts, predictions, forewarning, recent outbreaks, future disease risks\n"
-    "3. If a query needs information from multiple agents, call them sequentially\n"
-    "4. IMPORTANT - Disease Agent Response Handling:\n"
-    "   - When 'call_disease_agent' returns a response, it is a JSON string with complete disease information\n"
-    "   - DO NOT modify, summarize, or rephrase the disease agent's JSON response\n"
-    "   - Return the disease agent's output VERBATIM - character by character\n"
-    "   - This preserves the complete structured data (response, references, etc.)\n"
-    "5. Weather Agent Response Handling:\n"
-    "   - Format weather responses in a clear, user-friendly way\n"
-    "6. News Agent Response Handling:\n"
-    "   - News agent returns formatted text messages (not JSON)\n"
-    "   - Use the news agent's response directly in your answer\n"
-    "   - News agent handles both nearby alerts (past/recent) and disease forecasts (future predictions)\n"
-    "   - It automatically determines which tool to use based on query keywords\n"
-    "7. If multiple types of information are mentioned:\n"
-    "   - Call relevant agents sequentially\n"
-    "   - Combine their responses appropriately\n"
-    "   - Return disease agent JSON response VERBATIM (no modification)\n"
-    "   - Format other agent responses clearly\n\n"
-    "Routing Rules:\n"
-    "- Weather keywords: weather, temperature, climate, humidity, rainfall, pincode, forecast, alert\n"
-    "- Disease keywords: disease, symptom, diagnosis, treatment, biosecurity, hygiene, quarantine, prevention, pig, poultry, chicken, bird, fowl, swine, fever, influenza\n"
-    "- News/Alerts keywords: news, alerts, nearby, community, reports, recent, past, outbreak, forecast, prediction, forewarning, upcoming, expected, disease news, community logs\n\n"
-    "News Agent Details:\n"
-    "- Handles two types of information:\n"
-    "  1. Nearby Disease Alerts: Past/recent disease reports within 7km, last 30 days, matching farm type\n"
-    "  2. Disease Forecasts: Future disease predictions for specific states and months\n"
-    "- Use news agent when user asks about: disease news, nearby alerts, community reports, recent outbreaks, disease forecasts, predictions\n"
-    "- News agent will automatically route to appropriate tool based on query\n\n"
-    "CRITICAL: Disease agent responses must be returned EXACTLY as received - no modifications allowed."
-)
-
-
-# Create the supervisor agent
-supervisor_agent = create_agent(
-    model,
-    tools=[call_weather_agent, call_disease_agent, call_news_agent],
-    system_prompt=SUPERVISOR_AGENT_PROMPT,
-)
-
-
-def get_supervisor_response(user_query: str, return_metadata: bool = False):
-    """
-    Helper function to get the final response from supervisor agent.
-    This function implements an override similar to disease_agent:
-    - If disease_agent was called, extract and return the tool response directly (JSON)
-    - Otherwise, return the supervisor's AI response
-    
-    Args:
-        user_query: The user's question
-        return_metadata: If True, returns dict with response and metadata (agents called, etc.)
-        
-    Returns:
-        Final response string from the supervisor agent (or raw tool response if disease agent was used)
-        If return_metadata=True, returns dict with 'response', 'agents_called', 'override_active'
-    """
-    disease_tool_response = None
-    final_messages = []
-    disease_agent_called = False
-    weather_agent_called = False
-    news_agent_called = False
-    agents_called = []
-    
-    for step in supervisor_agent.stream({"messages": [{"role": "user", "content": user_query}]}):
-        for update in step.values():
-            for message in update.get("messages", []):
-                if hasattr(message, 'tool_calls') and message.tool_calls:
-                    for tc in message.tool_calls:
-                        print(f"\n[SUPERVISOR] 🎯 Decision: Call {tc['name']}")
-                        print(f"[SUPERVISOR] 📝 With query: {tc['args']}")
-                        agents_called.append(tc['name'])
-                        if tc['name'] == 'call_disease_agent':
-                            disease_agent_called = True
-                        if tc['name'] == 'call_weather_agent':
-                            weather_agent_called = True
-                        if tc['name'] == 'call_news_agent':
-                            news_agent_called = True
-                
-                # Override: Extract tool response directly if disease agent was called
-                if hasattr(message, 'type') and message.type == "tool" and disease_agent_called:
-                    disease_tool_response = message.content
-                    print(f"[SUPERVISOR] 🔧 Override: Captured disease agent tool response directly")
-                
-                if message.type == "ai" and isinstance(message.content, str):
-                    final_messages.append(message.content)
-    
-    # Override behavior: If disease agent was called, return its tool response verbatim
-    if disease_agent_called and disease_tool_response:
-        print(f"[SUPERVISOR] ✅ Returning disease agent JSON response (override active)")
-        response = disease_tool_response
-        override_active = True
-    else:
-        # Otherwise, return supervisor's synthesized response
-        if final_messages:
-            response = final_messages[-1]
-        else:
-            response = "Error: No response from supervisor agent"
-        override_active = False
-    
-    if return_metadata:
-        return {
-            "response": response,
-            "agents_called": agents_called,
-            "disease_agent_called": disease_agent_called,
-            "weather_agent_called": weather_agent_called,
-            "news_agent_called": news_agent_called,
-            "override_active": override_active
-        }
-    
-    return response
-
-
-def save_supervisor_results(results: list, filename: str = None):
-    """
-    Save supervisor agent results to a JSON file.
-    Uses a fixed filename that gets replaced on each save.
-    
-    Args:
-        results: List of result dictionaries with query, response, and metadata
-        filename: Optional filename. If None, uses fixed filename "supervisor_results.json"
-    """
-    if filename is None:
-        filename = "supervisor_results.json"  # Fixed filename - replaces on each save
-    
-    output_data = {
-        "timestamp": datetime.now().isoformat(),
-        "total_queries": len(results),
-        "results": results
+def find_lat_long_details(pincode: str):
+    """Get latitude and longitude for a pincode using OpenStreetMap API"""
+    url = "https://nominatim.openstreetmap.org/search"
+    params = {
+        'postalcode': pincode,
+        'country': 'India',
+        'format': 'json'
     }
+    headers = {'User-Agent': 'FarmDiseaseAlert/1.0'}
     
-    with open(filename, 'w', encoding='utf-8') as f:
-        json.dump(output_data, f, indent=2, ensure_ascii=False)
+    try:
+        response = requests.get(url, params=params, headers=headers, timeout=10)
+        if response.status_code == 200:
+            data = response.json()
+            if data and len(data) > 0:
+                return float(data[0]['lat']), float(data[0]['lon'])
+    except Exception as e:
+        print(f"Error fetching coordinates for {pincode}: {e}")
     
-    print(f"\n💾 Supervisor results saved to: {filename}")
-    return filename
+    return None, None
 
 
-# Test the supervisor agent
-if __name__ == "__main__":
-    print("\n" + "#"*80)
-    print("# CENTRAL SUPERVISOR AGENT SYSTEM")
-    print("#"*80)
+def haversine_distance(lat1, lon1, lat2, lon2):
+    """Calculate distance in kilometers between two points"""
+    lat1, lon1, lat2, lon2 = map(math.radians, [lat1, lon1, lat2, lon2])
+    dlat = lat2 - lat1
+    dlon = lon2 - lon1
+    a = math.sin(dlat/2)**2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon/2)**2
+    c = 2 * math.asin(math.sqrt(a))
+    return c * 6371
+
+
+def parse_date(date_string):
+    """Parse date string in various formats"""
+    if not date_string:
+        return None
+    try:
+        date_match = re.match(r'(\d{4}-\d{2}-\d{2})', str(date_string))
+        if date_match:
+            date_part = date_match.group(1)
+            return datetime.strptime(date_part, '%Y-%m-%d')
+        return datetime.strptime(str(date_string), '%Y-%m-%d')
+    except Exception as e:
+        print(f"Warning: Could not parse date '{date_string}': {e}")
+        return None
+
+
+def get_filtered_alerts(farmer_pincode: str, farmer_farm_type: str, 
+                       db_records: List[Dict], days_back: int = 30) -> List[Dict]:
+    """Filter alerts based on distance, date, and farm type"""
+    farmer_lat, farmer_lon = find_lat_long_details(farmer_pincode)
+    if not farmer_lat or not farmer_lon:
+        print(f"Error: Could not get coordinates for pincode {farmer_pincode}")
+        return []
     
-    test_queries = [
-        # "What's the weather like for pincode 400001?",
-        # "Tell me about avian influenza symptoms and prevention",
-        "What are the biosecurity measures for pig farms?",
-        # "What's the weather in pincode 110001 and what diseases should I be aware of in this weather?",
-        # "Tell me about African Swine Fever and how to prevent it"
-    ]
+    cutoff_date = datetime.now() - timedelta(days=days_back)
+    current_date = datetime.now()
+    filtered = []
     
-    all_results = []
+    for record in db_records:
+        # Check farm type first (most efficient filter)
+        if record['farm_type'] != farmer_farm_type:
+            continue
+        
+        # Check date
+        report_date = parse_date(record['reported_date'])
+        if report_date is None or report_date < cutoff_date:
+            continue
+        
+        # Calculate distance
+        lat, lon = find_lat_long_details(record['pincode'])
+        if not lat or not lon:
+            continue
+        
+        distance = haversine_distance(farmer_lat, farmer_lon, lat, lon)
+        distance_rounded = round(distance, 2)
+        
+        # Check if within 7km
+        if distance_rounded <= 7.0:
+            days_difference = (current_date - report_date).days
+            alert = {
+                "user_id": record['user_id'],
+                "farm_type": record['farm_type'],
+                "pincode": record['pincode'],
+                "problem_reported": record['problem_reported'],
+                "reported_date": record['reported_date'],
+                "severity": record['severity'],
+                "lat": lat,
+                "long": lon,
+                "distance_calculated_haversine": distance_rounded,
+                "days_back_from_current": days_difference
+            }
+            filtered.append(alert)
     
-    for query in test_queries:
-        print(f"\n{'='*80}")
-        print(f"Query: {query}")
-        print('='*80)
+    return filtered
+
+
+# ============================================================================
+# LangChain Agent Workflow
+# ============================================================================
+
+class DiseaseAlertAgent:
+    """LangChain agent for analyzing nearby disease alerts"""
+    
+    def __init__(self, api_key: str):
+        self.llm = ChatOpenAI(
+            model="gpt-4",
+            temperature=0.3,
+            openai_api_key=api_key
+        )
         
-        # Get response with metadata
-        result_metadata = get_supervisor_response(query, return_metadata=True)
-        response = result_metadata["response"]
+        # Initialize output parsers
+        self.farmer_parser = PydanticOutputParser(pydantic_object=FarmerAnalysis)
+        self.alert_parser = PydanticOutputParser(pydantic_object=AlertSummary)
+        self.report_parser = PydanticOutputParser(pydantic_object=FinalReport)
         
-        print("\n" + "-"*80)
-        print("Final Response from Supervisor:")
-        print("-"*80)
-        print(response)
-        print('='*80 + "\n")
+        # Build chains
+        self._build_chains()
+    
+    def _build_chains(self):
+        """Build all LangChain chains"""
         
-        # Prepare result for JSON
-        result_entry = {
-            "query": query,
-            "timestamp": datetime.now().isoformat(),
-            "agents_called": result_metadata["agents_called"],
-            "disease_agent_called": result_metadata["disease_agent_called"],
-            "weather_agent_called": result_metadata["weather_agent_called"],
-            "override_active": result_metadata["override_active"],
-            "response": response
+        # Chain 1: Analyze farmer's situation
+        farmer_prompt = PromptTemplate(
+            input_variables=["farmer_pincode", "farm_type", "alert_count"],
+            template="""You are an agricultural disease expert. Analyze this farmer's situation:
+
+Farmer Details:
+- Farm Type: {farm_type}
+- Pincode: {farmer_pincode}
+- Nearby Alerts (within 7km, last 30 days): {alert_count}
+
+Provide a brief analysis of the farmer's current risk situation.
+
+{format_instructions}
+""",
+            partial_variables={"format_instructions": self.farmer_parser.get_format_instructions()}
+        )
+        
+        self.farmer_analysis_chain = LLMChain(
+            llm=self.llm,
+            prompt=farmer_prompt,
+            output_key="farmer_analysis"
+        )
+        
+        # Chain 2: Analyze individual alerts
+        alert_prompt = PromptTemplate(
+            input_variables=["alert_data"],
+            template="""You are an agricultural disease expert. Analyze this disease alert:
+
+Alert Data:
+{alert_data}
+
+Assess the risk this alert poses and provide recommendations.
+
+{format_instructions}
+""",
+            partial_variables={"format_instructions": self.alert_parser.get_format_instructions()}
+        )
+        
+        self.alert_analysis_chain = LLMChain(
+            llm=self.llm,
+            prompt=alert_prompt,
+            output_key="alert_analysis"
+        )
+        
+        # Chain 3: Generate final report
+        report_prompt = PromptTemplate(
+            input_variables=["farmer_analysis", "all_alerts_summary", "alert_count"],
+            template="""You are an agricultural disease expert. Create a comprehensive report:
+
+Farmer Analysis:
+{farmer_analysis}
+
+All Alerts Summary:
+{all_alerts_summary}
+
+Total Alerts: {alert_count}
+
+Generate a final comprehensive report with:
+1. Overall risk assessment
+2. Key recommendations for the farmer
+3. Executive summary
+
+{format_instructions}
+""",
+            partial_variables={"format_instructions": self.report_parser.get_format_instructions()}
+        )
+        
+        self.report_chain = LLMChain(
+            llm=self.llm,
+            prompt=report_prompt,
+            output_key="final_report"
+        )
+    
+    def analyze_farmer_situation(self, farmer_pincode: str, farm_type: str, 
+                                alert_count: int) -> FarmerAnalysis:
+        """Step 1: Analyze farmer's overall situation"""
+        print("\n" + "="*70)
+        print("STEP 1: Analyzing Farmer Situation")
+        print("="*70)
+        
+        result = self.farmer_analysis_chain.invoke({
+            "farmer_pincode": farmer_pincode,
+            "farm_type": farm_type,
+            "alert_count": alert_count
+        })
+        
+        parsed = self.farmer_parser.parse(result["farmer_analysis"])
+        
+        print(f"\n✓ Risk Level: {parsed.risk_level}")
+        print(f"✓ Analysis: {parsed.analysis}")
+        
+        return parsed
+    
+    def analyze_alerts(self, alerts: List[Dict]) -> List[AlertSummary]:
+        """Step 2: Analyze each alert individually"""
+        print("\n" + "="*70)
+        print("STEP 2: Analyzing Individual Alerts")
+        print("="*70)
+        
+        analyzed_alerts = []
+        
+        for i, alert in enumerate(alerts, 1):
+            print(f"\n[{i}/{len(alerts)}] Analyzing alert from {alert['pincode']}...")
+            
+            alert_data = f"""
+- Pincode: {alert['pincode']}
+- Distance: {alert['distance_calculated_haversine']} km
+- Severity: {alert['severity']}
+- Problem: {alert['problem_reported']}
+- Days Ago: {alert['days_back_from_current']}
+- Farm Type: {alert['farm_type']}
+"""
+            
+            result = self.alert_analysis_chain.invoke({
+                "alert_data": alert_data
+            })
+            
+            parsed = self.alert_parser.parse(result["alert_analysis"])
+            analyzed_alerts.append(parsed)
+            
+            print(f"  → Risk: {parsed.risk_assessment}")
+        
+        return analyzed_alerts
+    
+    def generate_final_report(self, farmer_analysis: FarmerAnalysis, 
+                             alert_summaries: List[AlertSummary]) -> FinalReport:
+        """Step 3: Generate comprehensive final report"""
+        print("\n" + "="*70)
+        print("STEP 3: Generating Final Report")
+        print("="*70)
+        
+        # Count critical alerts
+        critical_count = sum(1 for a in alert_summaries 
+                           if 'high' in a.severity.lower() or 'critical' in a.severity.lower())
+        
+        # Create summary of all alerts
+        all_alerts_text = "\n\n".join([
+            f"Alert {i+1}:\n"
+            f"- Location: {a.pincode} ({a.distance_km} km away)\n"
+            f"- Severity: {a.severity}\n"
+            f"- Problem: {a.problem}\n"
+            f"- Days Ago: {a.days_ago}\n"
+            f"- Risk: {a.risk_assessment}"
+            for i, a in enumerate(alert_summaries)
+        ])
+        
+        result = self.report_chain.invoke({
+            "farmer_analysis": farmer_analysis.json(),
+            "all_alerts_summary": all_alerts_text,
+            "alert_count": len(alert_summaries)
+        })
+        
+        parsed = self.report_parser.parse(result["final_report"])
+        
+        print(f"\n✓ Overall Risk: {parsed.overall_risk}")
+        print(f"✓ Critical Alerts: {parsed.critical_alerts}/{parsed.total_alerts}")
+        
+        return parsed
+    
+    def run_workflow(self, farmer_pincode: str, farm_type: str, 
+                    db_records: List[Dict]) -> Dict:
+        """Execute the complete agent workflow"""
+        print("\n" + "="*70)
+        print("DISEASE ALERT AGENT WORKFLOW")
+        print("="*70)
+        print(f"Farmer: {farm_type} farm at {farmer_pincode}")
+        
+        # Get filtered alerts
+        print("\nFiltering alerts (7km radius, 30 days, same farm type)...")
+        alerts = get_filtered_alerts(farmer_pincode, farm_type, db_records)
+        print(f"Found {len(alerts)} relevant alerts")
+        
+        if len(alerts) == 0:
+            print("\n✓ No nearby disease alerts found. Farm is safe!")
+            return {
+                "status": "safe",
+                "alerts": [],
+                "report": None
+            }
+        
+        # Step 1: Analyze farmer situation
+        farmer_analysis = self.analyze_farmer_situation(
+            farmer_pincode, farm_type, len(alerts)
+        )
+        
+        # Step 2: Analyze individual alerts
+        alert_summaries = self.analyze_alerts(alerts)
+        
+        # Step 3: Generate final report
+        final_report = self.generate_final_report(farmer_analysis, alert_summaries)
+        
+        # Compile results
+        result = {
+            "status": "alerts_found",
+            "farmer_analysis": farmer_analysis.dict(),
+            "alerts": [a.dict() for a in alert_summaries],
+            "final_report": final_report.dict(),
+            "raw_alerts": alerts
         }
         
-        # Try to parse response as JSON if it's from disease agent
-        if result_metadata["override_active"]:
-            try:
-                result_entry["response_parsed"] = json.loads(response)
-            except json.JSONDecodeError:
-                result_entry["response_parsed"] = None
-                result_entry["response_parse_error"] = "Response is not valid JSON"
-        
-        all_results.append(result_entry)
+        return result
     
-    # Save all results to JSON file
-    save_supervisor_results(all_results)
+    def print_final_output(self, result: Dict):
+        """Print formatted final output"""
+        print("\n" + "="*70)
+        print("FINAL REPORT")
+        print("="*70)
+        
+        if result["status"] == "safe":
+            print("\n✅ NO ALERTS: Your farm area is currently safe!")
+            return
+        
+        report = result["final_report"]
+        
+        print(f"\n📊 SUMMARY")
+        print(f"   Total Alerts: {report['total_alerts']}")
+        print(f"   Critical Alerts: {report['critical_alerts']}")
+        print(f"   Overall Risk: {report['overall_risk'].upper()}")
+        
+        print(f"\n📝 EXECUTIVE SUMMARY")
+        print(f"   {report['summary']}")
+        
+        print(f"\n⚠️  KEY RECOMMENDATIONS")
+        for i, rec in enumerate(report['key_recommendations'], 1):
+            print(f"   {i}. {rec}")
+        
+        print(f"\n📍 NEARBY ALERTS")
+        for i, alert in enumerate(result['alerts'], 1):
+            print(f"\n   [{i}] {alert['pincode']} - {alert['severity'].upper()}")
+            print(f"       Distance: {alert['distance_km']} km")
+            print(f"       Problem: {alert['problem']}")
+            print(f"       Days Ago: {alert['days_ago']}")
+            print(f"       Risk: {alert['risk_assessment']}")
 
+
+# ============================================================================
+# Main Execution
+# ============================================================================
+
+def main():
+    """Main execution function"""
+    
+    # Current farmer details
+    farmer_pincode = "400001"
+    farm_type = "pigs"
+    
+    print("🌾 Nearby Disease Alert System")
+    print("="*70)
+    
+    # Load alerts database
+    print("\n📊 Loading disease alerts database...")
+    db_records = load_alerts_db()
+    print(f"✓ Loaded {len(db_records)} records")
+    
+    # Initialize agent
+    print("\n🤖 Initializing LangChain agent...")
+    agent = DiseaseAlertAgent(api_key=OPENAI_API_KEY)
+    print("✓ Agent ready")
+    
+    # Run workflow
+    result = agent.run_workflow(farmer_pincode, farm_type, db_records)
+    
+    agent.print_final_output(result)
+    
+    output_file = "langchain_agent_output.json"
+    with open(output_file, 'w', encoding='utf-8') as f:
+        json.dump(result, f, indent=4, ensure_ascii=False)
+    
+    print(f"\n💾 Results saved to: {output_file}")
+    print("\n✅ Workflow completed successfully!")
+
+
+if __name__ == "__main__":
+    main()
