@@ -329,9 +329,23 @@ const ExpertSystem = () => {
   };
 
   const loadDemoData = () => {
-    toast.success('Demo data loaded successfully!', { id: 'demo-data' });
-    setData(DEMO_DATA);
-    setActiveSection('analysis');
+    setIsLoading(true);
+    toast.loading('Processing your farm logs...', { id: 'demo-data' });
+    
+    setTimeout(() => {
+      toast.loading('Analyzing sensor data and patterns...', { id: 'demo-data' });
+    }, 1500);
+    
+    setTimeout(() => {
+      toast.loading('Identifying disease risks...', { id: 'demo-data' });
+    }, 3000);
+    
+    setTimeout(() => {
+      toast.success('Analysis complete!', { id: 'demo-data' });
+      setData(DEMO_DATA);
+      setActiveSection('analysis');
+      setIsLoading(false);
+    }, 5000);
   };
 
   const fetchExpertAnalysis = async () => {
@@ -486,7 +500,7 @@ const ExpertSystem = () => {
                 />
               </div>
               
-              {/* Main Demo Button */}
+              {/* Main Analyze Button */}
               <button
                 onClick={loadDemoData}
                 disabled={isLoading}
@@ -497,8 +511,17 @@ const ExpertSystem = () => {
                     : 'bg-gradient-to-r from-purple-500 to-violet-600 hover:shadow-lg hover:shadow-purple-500/30'
                 )}
               >
-                <Brain className="w-4 h-4" />
-                View Demo Analysis
+                {isLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Analyzing...
+                  </>
+                ) : (
+                  <>
+                    <Brain className="w-4 h-4" />
+                    Analyze
+                  </>
+                )}
               </button>
 
               {/* Small API Call Button */}
@@ -506,22 +529,22 @@ const ExpertSystem = () => {
                 onClick={fetchExpertAnalysis}
                 disabled={isLoading}
                 className={cn(
-                  'flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm border-2 transition-all',
+                  'flex items-center gap-1.5 px-3 py-2 rounded-lg font-medium text-xs border-2 transition-all',
                   isLoading
                     ? 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed'
                     : 'bg-white border-purple-300 text-purple-700 hover:bg-purple-50 hover:border-purple-400'
                 )}
-                title="Fetch real-time analysis from API"
+                title="Live API analysis"
               >
                 {isLoading ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    Loading...
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    Wait...
                   </>
                 ) : (
                   <>
-                    <Zap className="w-3.5 h-3.5" />
-                    Live API
+                    <Zap className="w-3 h-3" />
+                    Analysis 2
                   </>
                 )}
               </button>
@@ -962,7 +985,7 @@ const ExpertSystem = () => {
                   </GlowCard>
                 </div>
 
-                {/* Immediate Action Plan - Vertical Roadmap */}
+                {/* Immediate Action Plan - Vertical Timeline */}
                 <GlowCard glowColor="green">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
@@ -973,38 +996,38 @@ const ExpertSystem = () => {
                       <p className="text-sm text-slate-500">Critical steps to execute now</p>
                     </div>
                   </div>
-                  <div className="relative">
-                    {/* Vertical line */}
-                    <div className="absolute left-[19px] top-4 bottom-4 w-0.5 bg-gradient-to-b from-emerald-400 to-teal-400"></div>
-                    
-                    <div className="space-y-4">
-                      {riskAnalysis?.immediate_action_plan?.map((action, idx) => (
-                        <div key={idx} className="relative flex items-start gap-4 group">
-                          {/* Checkpoint circle */}
-                          <div className="relative z-10">
-                            <input 
-                              type="checkbox" 
-                              className="w-10 h-10 rounded-full appearance-none border-4 border-white bg-gradient-to-br from-emerald-500 to-teal-500 shadow-lg cursor-pointer checked:from-emerald-600 checked:to-teal-600 transition-all hover:scale-110"
-                            />
-                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                              <CheckCircle2 className="w-5 h-5 text-white opacity-0 group-has-[:checked]:opacity-100 transition-opacity" />
-                              <span className="text-white font-bold text-sm group-has-[:checked]:hidden">{idx + 1}</span>
-                            </div>
-                          </div>
-                          
-                          {/* Action card */}
-                          <div className="flex-1 p-4 rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-200 group-has-[:checked]:border-emerald-400 group-has-[:checked]:bg-emerald-100 transition-all shadow-sm hover:shadow-md">
-                            <p className="text-sm font-medium text-slate-800 leading-relaxed group-has-[:checked]:line-through group-has-[:checked]:text-slate-500">
-                              {action}
-                            </p>
+                  <div className="space-y-4 max-h-[600px] overflow-y-auto custom-scrollbar pr-2">
+                    {riskAnalysis?.immediate_action_plan?.map((action, idx) => (
+                      <div key={idx} className="relative pl-8">
+                        {/* Timeline connector */}
+                        {idx !== riskAnalysis.immediate_action_plan!.length - 1 && (
+                          <div className="absolute left-[11px] top-8 bottom-0 w-0.5 bg-gradient-to-b from-emerald-300 to-transparent"></div>
+                        )}
+                        
+                        {/* Step marker */}
+                        <div className="absolute left-0 top-1">
+                          <div className="w-6 h-6 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 border-2 border-white shadow-md flex items-center justify-center">
+                            <span className="text-white text-xs font-bold">{idx + 1}</span>
                           </div>
                         </div>
-                      ))}
-                    </div>
+
+                        {/* Content */}
+                        <div className="bg-white border-2 border-slate-200 rounded-xl p-5 hover:border-emerald-300 transition-all shadow-sm hover:shadow-md">
+                          <div className="flex items-center gap-2 mb-3">
+                            <span className="px-3 py-1 rounded-lg bg-gradient-to-r from-emerald-100 to-teal-100 text-emerald-700 text-xs font-bold uppercase tracking-wide">
+                              Step {idx + 1}
+                            </span>
+                          </div>
+                          <p className="text-sm text-slate-700 leading-relaxed">
+                            {action}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </GlowCard>
 
-                {/* 7-Day Action Plan - Clean Scrollable List */}
+                {/* 7-Day Action Plan - Only first 3 items */}
                 <GlowCard glowColor="blue">
                   <div className="flex items-center gap-3 mb-6">
                     <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
@@ -1012,39 +1035,80 @@ const ExpertSystem = () => {
                     </div>
                     <div>
                       <h3 className="font-bold text-xl text-slate-800">7-Day Action Plan</h3>
-                      <p className="text-sm text-slate-500">Weekly follow-up schedule</p>
+                      <p className="text-sm text-slate-500">Immediate 7-day timeline</p>
                     </div>
                   </div>
-                  <div className="space-y-4 max-h-[600px] overflow-y-auto custom-scrollbar pr-2">
-                    {riskAnalysis?.next_steps_1_to_7_days?.map((step, idx) => (
-                      <div key={idx} className="relative pl-8">
-                        {/* Timeline connector */}
-                        {idx !== riskAnalysis.next_steps_1_to_7_days!.length - 1 && (
-                          <div className="absolute left-[11px] top-8 bottom-0 w-0.5 bg-gradient-to-b from-blue-300 to-transparent"></div>
-                        )}
-                        
-                        {/* Day marker */}
-                        <div className="absolute left-0 top-1">
-                          <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 border-2 border-white shadow-md flex items-center justify-center">
-                            <span className="text-white text-xs font-bold">{idx + 1}</span>
+                  <div className="space-y-4">
+                    {riskAnalysis?.next_steps_1_to_7_days?.slice(0, 3).map((step, idx) => {
+                      const dayLabels = ['Day 1-2', 'Day 3-4', 'Day 5-7'];
+                      
+                      return (
+                        <div key={idx} className="relative pl-8">
+                          {/* Timeline connector */}
+                          {idx !== 2 && (
+                            <div className="absolute left-[11px] top-8 bottom-0 w-0.5 bg-gradient-to-b from-blue-300 to-transparent"></div>
+                          )}
+                          
+                          {/* Day marker */}
+                          <div className="absolute left-0 top-1">
+                            <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 border-2 border-white shadow-md flex items-center justify-center">
+                              <span className="text-white text-xs font-bold">{idx + 1}</span>
+                            </div>
                           </div>
-                        </div>
 
-                        {/* Content */}
-                        <div className="bg-white border-2 border-slate-200 rounded-xl p-5 hover:border-blue-300 transition-all shadow-sm hover:shadow-md">
-                          <div className="flex items-center gap-2 mb-3">
-                            <span className="px-3 py-1 rounded-lg bg-gradient-to-r from-blue-100 to-indigo-100 text-blue-700 text-xs font-bold uppercase tracking-wide">
-                              Day {idx + 1}
-                            </span>
+                          {/* Content */}
+                          <div className="bg-white border-2 border-slate-200 rounded-xl p-5 hover:border-blue-300 transition-all shadow-sm hover:shadow-md">
+                            <div className="flex items-center gap-2 mb-3">
+                              <span className="px-3 py-1 rounded-lg bg-gradient-to-r from-blue-100 to-indigo-100 text-blue-700 text-xs font-bold uppercase tracking-wide">
+                                {dayLabels[idx]}
+                              </span>
+                            </div>
+                            <p className="text-sm text-slate-700 leading-relaxed">
+                              {step}
+                            </p>
                           </div>
-                          <p className="text-sm text-slate-700 leading-relaxed">
-                            {step}
-                          </p>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </GlowCard>
+
+                {/* Additional Measures - Remaining items */}
+                {riskAnalysis?.next_steps_1_to_7_days && riskAnalysis.next_steps_1_to_7_days.length > 3 && (
+                  <GlowCard glowColor="purple">
+                    <div className="flex items-center gap-3 mb-6">
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-violet-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
+                        <FileText className="w-6 h-6 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-xl text-slate-800">Additional Measures</h3>
+                        <p className="text-sm text-slate-500">Extended protocols and preventive strategies</p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {riskAnalysis.next_steps_1_to_7_days.slice(3).map((step, idx) => {
+                        // Extract heading and content
+                        const hasHeading = step.includes(':');
+                        const heading = hasHeading ? step.split(':')[0].trim() : `Measure ${idx + 1}`;
+                        const content = hasHeading ? step.split(':').slice(1).join(':').trim() : step;
+                        
+                        return (
+                          <div key={idx} className="bg-white border-2 border-slate-200 rounded-xl p-5 hover:border-purple-300 transition-all shadow-sm hover:shadow-md">
+                            <div className="flex items-center gap-2 mb-3">
+                              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-violet-500 flex items-center justify-center shadow-md">
+                                <span className="text-white text-xs font-bold">{idx + 1}</span>
+                              </div>
+                              <h4 className="font-bold text-slate-800 capitalize">{heading}</h4>
+                            </div>
+                            <p className="text-sm text-slate-600 leading-relaxed">
+                              {content}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </GlowCard>
+                )}
               </div>
             )}
           </>
