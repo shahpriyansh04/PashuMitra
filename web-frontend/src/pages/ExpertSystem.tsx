@@ -138,6 +138,7 @@ interface VaccineRoadmapResponse {
 
 // Cache key and expiry duration (1 day in milliseconds)
 const EXPERT_SYSTEM_CACHE_KEY = 'expertSystemData';
+const FORECAST_CACHE_KEY = 'forecastData';
 const CACHE_EXPIRY_MS = 24 * 60 * 60 * 1000; // 1 day
 
 interface CachedExpertData {
@@ -145,6 +146,11 @@ interface CachedExpertData {
   timestamp: number;
   startDate: string;
   endDate: string;
+}
+
+interface CachedForecastData {
+  data: VaccineRoadmapResponse;
+  timestamp: number;
 }
 
 const ExpertSystem = () => {
@@ -163,6 +169,7 @@ const ExpertSystem = () => {
   const [vaccineRoadmap, setVaccineRoadmap] = useState<VaccineRoadmapResponse | null>(null);
   const [isLoadingForecast, setIsLoadingForecast] = useState(false);
   const [cacheInfo, setCacheInfo] = useState<{ cached: boolean; timestamp?: Date } | null>(null);
+  const [forecastCacheInfo, setForecastCacheInfo] = useState<{ cached: boolean; timestamp?: Date } | null>(null);
 
   // Check if cached data is valid (less than 1 day old)
   const getCachedData = (): CachedExpertData | null => {
@@ -200,6 +207,43 @@ const ExpertSystem = () => {
       setCacheInfo({ cached: true, timestamp: new Date() });
     } catch (error) {
       console.error('Error saving to cache:', error);
+    }
+  };
+
+  // Check if cached forecast data is valid (less than 1 day old)
+  const getCachedForecastData = (): CachedForecastData | null => {
+    try {
+      const cached = localStorage.getItem(FORECAST_CACHE_KEY);
+      if (!cached) return null;
+
+      const parsed: CachedForecastData = JSON.parse(cached);
+      const now = Date.now();
+      const age = now - parsed.timestamp;
+
+      if (age < CACHE_EXPIRY_MS) {
+        return parsed;
+      } else {
+        // Cache expired, remove it
+        localStorage.removeItem(FORECAST_CACHE_KEY);
+        return null;
+      }
+    } catch (error) {
+      console.error('Error reading forecast cache:', error);
+      return null;
+    }
+  };
+
+  // Save forecast data to cache
+  const saveForecastToCache = (responseData: VaccineRoadmapResponse) => {
+    try {
+      const cacheData: CachedForecastData = {
+        data: responseData,
+        timestamp: Date.now(),
+      };
+      localStorage.setItem(FORECAST_CACHE_KEY, JSON.stringify(cacheData));
+      setForecastCacheInfo({ cached: true, timestamp: new Date() });
+    } catch (error) {
+      console.error('Error saving forecast to cache:', error);
     }
   };
 
@@ -427,7 +471,18 @@ const ExpertSystem = () => {
     }, 5000);
   };
 
-  const fetchVaccineRoadmap = async () => {
+  const fetchVaccineRoadmap = async (forceRefresh = false) => {
+    // If not forcing refresh, check cache first
+    if (!forceRefresh) {
+      const cached = getCachedForecastData();
+      if (cached) {
+        setVaccineRoadmap(cached.data);
+        setForecastCacheInfo({ cached: true, timestamp: new Date(cached.timestamp) });
+        toast.success('Loaded from cache', { id: 'vaccine-roadmap', duration: 2000 });
+        return;
+      }
+    }
+
     try {
       setIsLoadingForecast(true);
       toast.loading('Fetching vaccine roadmap...', { id: 'vaccine-roadmap' });
@@ -482,6 +537,10 @@ const ExpertSystem = () => {
       console.log('Vaccine Roadmap Response:', response.data);
 
       setVaccineRoadmap(response.data);
+
+      // Save to cache
+      saveForecastToCache(response.data);
+
       toast.success('Vaccine roadmap loaded!', { id: 'vaccine-roadmap' });
     } catch (error: any) {
       console.error('Error fetching vaccine roadmap:', error);
@@ -714,29 +773,41 @@ const ExpertSystem = () => {
 
           {/* Refresh for Forecast */}
           {activeSection === 'forecast' && (
-            <button
-              onClick={fetchVaccineRoadmap}
-              disabled={isLoadingForecast}
-              className={cn(
-                'flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm border-2 transition-all',
-                isLoadingForecast
-                  ? 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed'
-                  : 'bg-white border-purple-300 text-purple-700 hover:bg-purple-50 hover:border-purple-400'
+            <div className="flex items-center gap-3">
+              {forecastCacheInfo && (
+                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200">
+                  <Clock className="w-3.5 h-3.5 text-slate-500" />
+                  <span className="text-xs text-slate-600">
+                    {forecastCacheInfo.cached
+                      ? `Cached: ${forecastCacheInfo.timestamp?.toLocaleString() || 'Recently'}`
+                      : 'Live data'}
+                  </span>
+                </div>
               )}
-              title="Refresh forecast"
-            >
-              {isLoadingForecast ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Loading...
-                </>
-              ) : (
-                <>
-                  <Zap className="w-4 h-4" />
-                  Refresh Forecast
-                </>
-              )}
-            </button>
+              <button
+                onClick={() => fetchVaccineRoadmap(true)}
+                disabled={isLoadingForecast}
+                className={cn(
+                  'flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm border-2 transition-all',
+                  isLoadingForecast
+                    ? 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed'
+                    : 'bg-white border-purple-300 text-purple-700 hover:bg-purple-50 hover:border-purple-400'
+                )}
+                title="Refresh forecast"
+              >
+                {isLoadingForecast ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Loading...
+                  </>
+                ) : (
+                  <>
+                    <Zap className="w-4 h-4" />
+                    Refresh Forecast
+                  </>
+                )}
+              </button>
+            </div>
           )}
         </div>
 
@@ -1333,7 +1404,7 @@ const ExpertSystem = () => {
                   Unable to load vaccine roadmap. Please ensure you are logged in and try refreshing the page.
                 </p>
                 <button
-                  onClick={fetchVaccineRoadmap}
+                  onClick={() => fetchVaccineRoadmap(true)}
                   className="flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-purple-500 to-violet-600 hover:shadow-lg hover:shadow-purple-500/30 transition-all"
                 >
                   <Syringe className="w-4 h-4" />
