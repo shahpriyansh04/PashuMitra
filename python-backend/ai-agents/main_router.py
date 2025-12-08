@@ -109,7 +109,7 @@ Respond with ONLY one word: ALERTS, WEATHER, or RAG"""),
 if __name__ == "__main__":
     # Initialize router with API URL
     # Option 1: Default localhost
-    router = QueryRouter(api_base_url="http://localhost:3000/api")
+    router = QueryRouter(api_base_url="http://localhost:3000")
 
     handler = RAGHandler(pdf_files=[
         "docs_for_rag/all_diseases.pdf",
@@ -138,8 +138,29 @@ if __name__ == "__main__":
     print("="*80)
     
     for query in test_queries:
-        response = router.route_query(query, pincode="400066", farm_type="poultry")
+        response = router.route_query(query, pincode="400066", farm_type="poultry",language = "Bengali")
         print(f"\n✅ Response:\n{response}\n")
     
     # Uncomment to run interactive mode
     # router.interactive_mode()
+
+from fastapi import FastAPI, Request
+
+app = FastAPI()
+router = QueryRouter(api_base_url="http://localhost:3000")
+
+@app.get("/")
+async def health_check():
+    return {"message":"Server seems to be healthy and running"}
+
+@app.post("/chat")
+async def chat(request:Request):
+    try:
+        body = await request.json()
+        farmer_id = body.get("farmer_id")
+        language = body.get("language")
+        pincode = body.get("pincode")
+
+        
+    except Exception as e:
+        raise e 

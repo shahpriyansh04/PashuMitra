@@ -13,6 +13,9 @@ router.post('/call', upload.none(), new TryCatch(vapiController.callAgent).tryCa
 // Start a therapy call via VAPI
 router.post('/therapy-call', upload.none(), new TryCatch(vapiController.startTherapyCall).tryCatchGlobe());
 
+// Make a squad call - bilingual support (English + Hindi)
+router.post('/make-squad-call', upload.none(), new TryCatch(vapiController.makeSquadCall).tryCatchGlobe());
+
 // Lookup a user by phone (public)
 router.post('/lookup-by-phone', upload.none(), new TryCatch(vapiController.getUserByPhone).tryCatchGlobe());
 
@@ -21,5 +24,13 @@ router.post('/create-log', upload.none(), new TryCatch(vapiController.createLogR
 
 // Get weather and news by pincode
 router.post('/weather-news', upload.none(), new TryCatch(vapiController.getWeatherAndNews).tryCatchGlobe());
+
+// ==================== HINDI ROUTES ====================
+
+// Lookup a user by phone - Hindi Version
+router.post('/lookup-by-phone-hi', upload.none(), new TryCatch(vapiController.getUserByPhoneHindi).tryCatchGlobe());
+
+// Create a log synchronously during a call - Hindi Version
+router.post('/create-log-hi', upload.none(), new TryCatch(vapiController.createLogRealtimeHindi).tryCatchGlobe());
 
 module.exports = router;

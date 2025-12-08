@@ -158,7 +158,7 @@ class RAGHandler:
         
         return all_documents
     
-    def handle(self, query: str, metadata_filter: Dict = None, **kwargs) -> str:
+    def handle(self, query: str, metadata_filter: Dict = None, language:str="English",**kwargs) -> str:
         """Main handler for RAG queries"""
         if not self.vector_store:
             return ("❌ RAG system not initialized. No document database available.\n"
@@ -175,7 +175,7 @@ class RAGHandler:
             relevant_docs = self._fetch_relevant_docs(query, metadata_filter)
             
             # Generate response
-            ai_response = self._generate_response(query, relevant_docs)
+            ai_response = self._generate_response(query, relevant_docs,language)
             
             # Convert to dict and add to history
             response_dict = {
@@ -214,7 +214,7 @@ class RAGHandler:
         relevant_docs.sort(key=lambda x: x["similarity_score"], reverse=False)
         return relevant_docs
     
-    def _generate_response(self, query: str, context_docs: List[Dict]):
+    def _generate_response(self, query: str, context_docs: List[Dict],language : str):
         """Generate AI response with references"""
         llm = ChatOpenAI(
             model_name="gpt-4o-mini",
@@ -240,6 +240,8 @@ Context:
 Conversation History:
 {history}
 
+The language in which you need to response {language}
+
 Provide your response with the answer and list of references."""
         
         # Format history
@@ -260,7 +262,8 @@ Provide your response with the answer and list of references."""
         
         formatted_prompt = system_prompt.format(
             context=context,
-            history=history_text
+            history=history_text,
+            language = language
         )
         
         messages = [
@@ -314,6 +317,6 @@ if __name__ == "__main__":
     for query in test_queries:
         print(f"\n📝 Query: {query}")
         print("-"*80)
-        response = handler.handle(query)
+        response = handler.handle(query,language="bengali")
         print(response)
         print("="*80)
