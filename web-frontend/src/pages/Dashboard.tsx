@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Thermometer,
   Droplets,
@@ -68,7 +68,10 @@ const Dashboard = () => {
   const [isSubmittingTask, setIsSubmittingTask] = useState(false);
   const [sensorTemps, setSensorTemps] = useState<{ time: string; temperature: number }[]>([]);
   const [isLoadingTemps, setIsLoadingTemps] = useState(false);
-
+  const [movementData, setMovementData] = useState<any>(null);
+  const [isLoadingMovement, setIsLoadingMovement] = useState(false);
+  const [currentVideoTime, setCurrentVideoTime] = useState(0);
+  const [cctvVideoRef] = useState(useRef<HTMLVideoElement>(null));
   // Fetch daily checklist from API
   const fetchDailyChecklist = async () => {
     try {
@@ -283,10 +286,67 @@ const Dashboard = () => {
       setIsLoadingTemps(false);
     }
   };
+  // Fetch movement tracking data
+  const fetchMovementData = async () => {
+    try {
+      setIsLoadingMovement(true);
+      const response = await fetch('http://localhost:8001/movement');
+      const data = await response.json();
+      if (data.status === 'success') {
+        setMovementData(data);
+      }
+    } catch (error: any) {
+      console.error('Error fetching movement data:', error);
+      toast.error('Failed to load movement tracking data');
+    } finally {
+      setIsLoadingMovement(false);
+    }
+  };
+
+  // Get stationary animals at current timestamp
+  const getStationaryAnimals = () => {
+    if (!movementData || !movementData.movement_tracking) return [];
+    
+    const stationaryAnimals: any[] = [];
+    
+    Object.entries(movementData.movement_tracking).forEach(([trackId, movements]: [string, any]) => {
+      // Find the closest frame to current video time (assuming 8 FPS)
+      const currentFrame = Math.floor(currentVideoTime * 8);
+      
+      // Find movement data for current frame or closest frame
+      const closestMovement = movements.reduce((prev: any, curr: any) => {
+        return Math.abs(curr.frame - currentFrame) < Math.abs(prev.frame - currentFrame) ? curr : prev;
+      });
+      
+      if (closestMovement && !closestMovement.is_moving) {
+        stationaryAnimals.push({
+          id: trackId,
+          frame: closestMovement.frame,
+          timestamp: closestMovement.timestamp,
+        });
+      }
+    });
+    
+    return stationaryAnimals;
+  };
+
+  useEffect(() => {
+    const video = cctvVideoRef.current;
+    if (!video) return;
+
+    const handleTimeUpdate = () => {
+      setCurrentVideoTime(video.currentTime);
+    };
+
+    video.addEventListener('timeupdate', handleTimeUpdate);
+    return () => video.removeEventListener('timeupdate', handleTimeUpdate);
+  }, []);
 
   useEffect(() => {
     fetchSensorTemps();
+    fetchMovementData();
   }, []);
+
 
   return (
     <div className="min-h-screen">
@@ -522,11 +582,12 @@ const Dashboard = () => {
 
               <div className="relative rounded-xl overflow-hidden mb-4 group">
                 <video
+                ref={cctvVideoRef}
                   className="w-full h-64 object-cover rounded-xl"
                   autoPlay
                   muted
                   loop
-                  src="/cctvvideo.mov"
+                  src="/output_simple.webm"
                 />
                 {/* Overlay */}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
@@ -542,7 +603,7 @@ const Dashboard = () => {
               </div>
 
               {/* Analysis Results */}
-              <div className="grid grid-cols-2 gap-4">
+              {/* <div className="grid grid-cols-2 gap-4">
                 <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100">
                   <div className="flex items-start gap-3">
                     <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
@@ -565,7 +626,132 @@ const Dashboard = () => {
                     </div>
                   </div>
                 </div>
+              </div> */}
+              {/* Analysis Results */}
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100">
+                  <div className="flex items-start gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-emerald-800 text-sm">Live Analysis</p>
+                      <p className="text-xs text-emerald-700 mt-1">
+                        {movementData ? `${movementData.total_chickens} animals detected` : 'Loading...'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div className="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-100">
+                  <div className="flex items-start gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
+                      <Users className="w-4 h-4 text-blue-600" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-blue-800 text-sm">Video Time</p>
+                      <p className="text-xs text-blue-700 mt-1">{currentVideoTime.toFixed(2)}s</p>
+                    </div>
+                  </div>
+                </div>
               </div>
+
+              {/* Movement Tracking - Stationary Animals */}
+              {isLoadingMovement ? (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="flex items-center justify-center gap-2 text-slate-500">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span className="text-sm">Loading movement data...</span>
+                  </div>
+                </div>
+              ) : movementData ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-slate-800">Movement Status</h3>
+                    <button
+                      onClick={fetchMovementData}
+                      className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+                  
+                  {getStationaryAnimals().length > 0 ? (
+                    <div className="p-4 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200">
+                      <div className="flex items-start gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
+                          <AlertTriangle className="w-4 h-4 text-amber-600" />
+                        </div>
+                        <div className="flex-1">
+                          <p className="font-medium text-amber-800 text-sm">Stationary Animals Detected</p>
+                          <p className="text-xs text-amber-700 mt-1">
+                            {getStationaryAnimals().length} animal(s) not moving at current timestamp
+                          </p>
+                          <div className="flex flex-wrap gap-2 mt-3">
+                            {getStationaryAnimals().map((animal) => (
+                              <div
+                                key={animal.id}
+                                className="px-3 py-1.5 rounded-lg bg-white/60 border border-amber-200"
+                              >
+                                <span className="text-xs font-medium text-amber-800">
+                                  Animal #{animal.id}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200">
+                      <div className="flex items-start gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                          <Activity className="w-4 h-4 text-emerald-600" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-emerald-800 text-sm">All Animals Active</p>
+                          <p className="text-xs text-emerald-700 mt-1">
+                            No stationary animals detected at current timestamp
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Movement Summary */}
+                  {movementData.summary && (
+                    <div className="grid grid-cols-2 gap-2 mt-3">
+                      {Object.entries(movementData.summary).slice(0, 4).map(([id, data]: [string, any]) => (
+                        <div
+                          key={id}
+                          className="p-3 rounded-lg bg-slate-50 border border-slate-200"
+                        >
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-xs font-semibold text-slate-700">Animal #{id}</span>
+                            <span className={cn(
+                              "text-xs font-bold",
+                              data.percent_moving > 50 ? "text-emerald-600" : "text-amber-600"
+                            )}>
+                              {data.percent_moving}%
+                            </span>
+                          </div>
+                          <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                            <div
+                              className={cn(
+                                "h-full rounded-full transition-all",
+                                data.percent_moving > 50 ? "bg-emerald-500" : "bg-amber-500"
+                              )}
+                              style={{ width: `${data.percent_moving}%` }}
+                            />
+                          </div>
+                          <p className="text-xs text-slate-500 mt-1">
+                            {data.frames_moving}/{data.total_frames_tracked} frames active
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : null}
             </GlowCard>
 
             {/* Activity Logs */}
