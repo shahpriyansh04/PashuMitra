@@ -26,7 +26,7 @@ router.post('/onboard/upload-aadhar', upload.single('aadhar'), new TryCatch(farm
 router.post('/does-phone-exist', upload.none(), AuthHelper.verifyToken, new TryCatch(farmerController.doesPhoneExist).tryCatchGlobe());
 
 // CRUD
-router.get('/get-by-id/:id', AuthHelper.verifyToken, new TryCatch(farmerController.getById).tryCatchGlobe());
+router.get('/get-by-id/:id', new TryCatch(farmerController.getById).tryCatchGlobe());
 router.get('/get-all', AuthHelper.verifyToken, new TryCatch(farmerController.getAllFarmers).tryCatchGlobe());
 router.post('/update-by-id/:id', upload.none(), AuthHelper.verifyToken, new TryCatch(farmerController.updateById).tryCatchGlobe());
 router.delete('/delete-by-id/:id', AuthHelper.verifyToken, new TryCatch(farmerController.deleteById).tryCatchGlobe());
