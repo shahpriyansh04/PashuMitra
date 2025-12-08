@@ -1,5 +1,21 @@
-import { useState, useRef } from 'react';
-import { Send, Mic, MessageSquare, Cloud, Activity, Newspaper, Shield, Lightbulb, Bot, CheckCircle2, Circle, FileText } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Send,
+  Mic,
+  MessageSquare,
+  Cloud,
+  Activity,
+  Newspaper,
+  Shield,
+  Lightbulb,
+  Bot,
+  Volume2,
+  AlertTriangle,
+  Droplets,
+  Wind,
+  Eye,
+  FileText,
+} from 'lucide-react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { ChatMessage } from '../types';
@@ -11,19 +27,69 @@ import 'react-pdf/dist/Page/TextLayer.css';
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorker;
 
 const AIAssistant = () => {
-  type AnalysisStatus = 'pending' | 'in_progress' | 'done';
-  type AnalysisIcon = 'cloud' | 'activity' | 'shield' | 'file' | 'news' | 'lightbulb' | 'message';
-  interface AnalysisStep {
-    id: string;
-    label: string;
-    status: AnalysisStatus;
-    icon: AnalysisIcon;
-  }
-  const [messages, setMessages] = useState<ChatMessage[]>([
+  const API_BASE_URL = 'http://localhost:8000';
+  const FARMER_ID = '6931e9d27dfdee2a44375e15';
+
+  type WeatherData = {
+    type: 'weather';
+    main: {
+      temp: number;
+      feels_like: number;
+      humidity: number;
+      pressure: number;
+    };
+    weather: Array<{ description: string; main: string }>;
+    wind: { speed: number };
+    visibility: number;
+    name: string;
+  };
+
+  type WeatherWeeklyData = {
+    type: 'weather_weekly';
+    [date: string]:
+    | Array<{
+      time: string;
+      temp: number;
+      description: string;
+      humidity: number;
+    }>
+    | 'weather_weekly';
+  };
+
+  type RAGResponse = {
+    type: 'RAG';
+    response: string;
+    references: Array<{
+      filename: string;
+      page_number: number;
+      line_number: number;
+      keyword: string;
+    }>;
+  };
+
+  type AlertsResponse = {
+    type: 'alerts';
+    count: number;
+    message: string;
+    alerts: Array<{
+      problem_reported: string;
+      reported_date: string;
+      severity: 'low' | 'medium' | 'high' | 'critical';
+      distance_km: number;
+      days_ago: number;
+      pincode: string;
+    }>;
+  };
+
+  type APIResponse = WeatherData | WeatherWeeklyData | RAGResponse | AlertsResponse;
+  type ChatMessageWithData = ChatMessage & { data?: APIResponse };
+
+  const [messages, setMessages] = useState<ChatMessageWithData[]>([
     {
       id: '1',
       role: 'assistant',
-      content: 'Hello! I\'m your PashuMitra AI Assistant. I can help you with weather monitoring, animal health analysis, biosecurity compliance, and farm management. What would you like to know?',
+      content:
+        "Hello! I'm your AI farm assistant. I can help you with weather alerts, animal health monitoring, biosecurity compliance, and farm management. How can I assist you today?",
       agentType: 'context',
       timestamp: new Date().toISOString(),
     },
@@ -32,8 +98,6 @@ const AIAssistant = () => {
   const [isRecording, setIsRecording] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('english');
   const [isLoading, setIsLoading] = useState(false);
-  const [currentAnalyzingAgent, setCurrentAnalyzingAgent] = useState<string>('');
-  const [analysisSteps, setAnalysisSteps] = useState<AnalysisStep[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pdfUrl = new URL('../../test.pdf', import.meta.url).href;
   const highlightTerms = ['Head of the Information Technology Department', 'Leading a team'];
@@ -58,150 +122,241 @@ const AIAssistant = () => {
     'Show me the latest livestock news',
   ];
 
-  const handleSendMessage = () => {
-    if (!inputText.trim()) return;
+  const renderWeatherCard = (data: WeatherData) => (
+    <div className="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm p-4 max-w-xl">
+      <div className="flex items-center gap-3 mb-4">
+        <div className="w-10 h-10 rounded-lg bg-sky-100 flex items-center justify-center">
+          <Cloud className="w-5 h-5 text-sky-600" />
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-slate-800">{data.name}</p>
+          <p className="text-xs text-slate-500">Current conditions</p>
+        </div>
+      </div>
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <p className="text-4xl font-bold text-slate-800">{Math.round(data.main.temp)}°C</p>
+          <p className="text-sm capitalize text-slate-500">{data.weather[0]?.description}</p>
+        </div>
+        <div className="flex gap-4 text-sm text-slate-600">
+          <div className="flex items-center gap-2">
+            <Droplets className="w-4 h-4 text-slate-500" />
+            <span>{data.main.humidity}%</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Wind className="w-4 h-4 text-slate-500" />
+            <span>{data.wind.speed} m/s</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Eye className="w-4 h-4 text-slate-500" />
+            <span>{data.visibility}m</span>
+          </div>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 text-sm text-slate-600">
+        <div className="rounded-lg bg-slate-50 p-3">
+          <p className="text-xs text-slate-500">Feels like</p>
+          <p className="font-semibold text-slate-800">{Math.round(data.main.feels_like)}°C</p>
+        </div>
+        <div className="rounded-lg bg-slate-50 p-3">
+          <p className="text-xs text-slate-500">Pressure</p>
+          <p className="font-semibold text-slate-800">{data.main.pressure} hPa</p>
+        </div>
+      </div>
+    </div>
+  );
 
-    const userMessage: ChatMessage = {
+  const renderWeeklyCard = (data: WeatherWeeklyData) => {
+    const dates = Object.keys(data).filter((k) => k !== 'type');
+    return (
+      <div className="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm p-4 max-w-4xl">
+        <div className="flex items-center gap-2 mb-3">
+          <Cloud className="w-4 h-4 text-sky-600" />
+          <p className="text-sm font-semibold text-slate-800">Weekly forecast</p>
+        </div>
+        <div className="grid gap-4">
+          {dates.map((date) => (
+            <div key={date} className="rounded-lg border border-slate-100 p-3">
+              <p className="text-xs font-semibold text-slate-600 mb-2">
+                {new Date(date).toLocaleDateString('en-US', {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                })}
+              </p>
+              {Array.isArray(data[date]) && (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  {data[date].map((slot, idx) => (
+                    <div key={`${date}-${idx}`} className="rounded-lg bg-slate-50 p-3">
+                      <p className="text-xs text-slate-500">{slot.time}</p>
+                      <p className="text-lg font-semibold text-slate-800">{Math.round(slot.temp)}°C</p>
+                      <p className="text-xs text-slate-500 capitalize">{slot.description}</p>
+                      <p className="text-[11px] text-slate-400 mt-1">Humidity {slot.humidity}%</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const renderRAGCard = (data: RAGResponse) => (
+    <div className="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm p-4 max-w-3xl">
+      <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">{data.response}</p>
+      {data.references.length > 0 && (
+        <div className="mt-3 border-t border-slate-100 pt-2">
+          <p className="text-xs font-semibold text-slate-500 mb-1">References</p>
+          <ul className="space-y-1">
+            {data.references.map((ref, idx) => (
+              <li key={`${ref.filename}-${idx}`} className="text-xs text-slate-600">
+                • {ref.filename} (Page {ref.page_number})
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderAlertsCard = (data: AlertsResponse) => {
+    const severityColor = (severity: string) => {
+      switch (severity) {
+        case 'critical':
+          return 'bg-red-100 text-red-700 border-red-200';
+        case 'high':
+          return 'bg-orange-100 text-orange-700 border-orange-200';
+        case 'medium':
+          return 'bg-amber-100 text-amber-700 border-amber-200';
+        default:
+          return 'bg-emerald-100 text-emerald-700 border-emerald-200';
+      }
+    };
+
+    return (
+      <div className="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm p-4 max-w-4xl">
+        <div className="flex items-center gap-2 mb-3">
+          <AlertTriangle className="w-4 h-4 text-amber-600" />
+          <p className="text-sm font-semibold text-slate-800">{data.message}</p>
+          <span className="text-xs text-slate-500">({data.count} alerts)</span>
+        </div>
+        <div className="grid gap-3">
+          {data.alerts.slice(0, 10).map((alert, idx) => (
+            <div key={`${alert.pincode}-${idx}`} className="rounded-lg border border-slate-100 p-3 bg-slate-50">
+              <div className="flex items-center justify-between mb-1">
+                <span className={`px-2 py-1 rounded-md border text-[11px] font-semibold ${severityColor(alert.severity)}`}>
+                  {alert.severity.toUpperCase()}
+                </span>
+                <span className="text-xs text-slate-500">{alert.distance_km}km away</span>
+              </div>
+              <p className="text-sm font-semibold text-slate-800">{alert.problem_reported}</p>
+              <div className="flex items-center justify-between text-xs text-slate-500 mt-1">
+                <span>Pincode: {alert.pincode}</span>
+                <span>{alert.days_ago === 0 ? 'Today' : `${alert.days_ago} days ago`}</span>
+              </div>
+            </div>
+          ))}
+          {data.count > 10 && (
+            <p className="text-xs text-emerald-600 font-semibold">+ {data.count - 10} more alerts</p>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const handleSendMessage = async () => {
+    if (!inputText.trim() || isLoading) return;
+
+    const userMessage: ChatMessageWithData = {
       id: Date.now().toString(),
       role: 'user',
       content: inputText,
       timestamp: new Date().toISOString(),
     };
 
+    const query = inputText;
     setMessages((prev) => [...prev, userMessage]);
     setInputText('');
     setIsLoading(true);
 
-    // Determine which agent to use based on input
-    let agentType: string;
-    let agentLabel: string;
+    try {
+      const response = await fetch(`${API_BASE_URL}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          farmer_id: FARMER_ID,
+          language: selectedLanguage,
+          query,
+        }),
+      });
 
-    if (inputText.toLowerCase().includes('weather')) {
-      agentType = 'weather';
-      agentLabel = 'Weather Agent';
-    } else if (inputText.toLowerCase().includes('health') || inputText.toLowerCase().includes('illness')) {
-      agentType = 'health';
-      agentLabel = 'Health Agent';
-    } else if (inputText.toLowerCase().includes('biosecurity') || inputText.toLowerCase().includes('protocol')) {
-      agentType = 'compliance';
-      agentLabel = 'Compliance Agent';
-    } else if (inputText.toLowerCase().includes('what if') || inputText.toLowerCase().includes('temperature')) {
-      agentType = 'digital_twin';
-      agentLabel = 'What-If Agent';
-    } else if (inputText.toLowerCase().includes('news')) {
-      agentType = 'news';
-      agentLabel = 'News Agent';
-    } else {
-      agentType = 'context';
-      agentLabel = 'Context Agent';
-    }
-
-    setCurrentAnalyzingAgent(agentLabel);
-    const buildSteps = (type: string): AnalysisStep[] => {
-      const base = (items: Array<{ label: string; icon: AnalysisIcon }>) =>
-        items.map((it, idx) => ({ id: `${Date.now()}-${idx}`, label: it.label, status: 'pending' as AnalysisStatus, icon: it.icon }));
-      if (type === 'weather') {
-        return base([
-          { label: 'Fetching localized weather data', icon: 'cloud' },
-          { label: 'Analyzing heat–humidity index', icon: 'activity' },
-          { label: 'Assessing shed ventilation needs', icon: 'file' },
-          { label: 'Checking rainfall impact on operations', icon: 'cloud' },
-          { label: 'Compiling recommendations', icon: 'message' },
-        ]);
-      }
-      if (type === 'health') {
-        return base([
-          { label: 'Aggregating ear-tag sensor readings', icon: 'activity' },
-          { label: 'Detecting anomalies and trends', icon: 'activity' },
-          { label: 'Cross-referencing recent health alerts', icon: 'file' },
-          { label: 'Prioritizing animals needing attention', icon: 'file' },
-          { label: 'Drafting veterinary actions', icon: 'message' },
-        ]);
-      }
-      if (type === 'compliance') {
-        return base([
-          { label: 'Checking visitor & vehicle logs', icon: 'shield' },
-          { label: 'Verifying disinfection & isolation', icon: 'shield' },
-          { label: 'Reviewing vaccination & tasks', icon: 'file' },
-          { label: 'Computing compliance score', icon: 'shield' },
-          { label: 'Preparing action checklist', icon: 'message' },
-        ]);
-      }
-      if (type === 'digital_twin') {
-        return base([
-          { label: 'Loading current farm baseline', icon: 'lightbulb' },
-          { label: 'Applying temperature delta scenario', icon: 'lightbulb' },
-          { label: 'Estimating heat-stress risk', icon: 'activity' },
-          { label: 'Projecting feed/water impacts', icon: 'file' },
-          { label: 'Generating mitigation plan', icon: 'message' },
-        ]);
-      }
-      if (type === 'news') {
-        return base([
-          { label: 'Fetching latest livestock updates', icon: 'news' },
-          { label: 'Filtering poultry/pig relevance', icon: 'file' },
-          { label: 'Summarizing key developments', icon: 'news' },
-          { label: 'Highlighting actionable alerts', icon: 'message' },
-        ]);
-      }
-      // context
-      return base([
-        { label: 'Compiling farm overview', icon: 'file' },
-        { label: 'Checking pending tasks', icon: 'file' },
-        { label: 'Reviewing recent activity logs', icon: 'file' },
-        { label: 'Summarizing current risks', icon: 'message' },
-      ]);
-    };
-
-    const steps = buildSteps(agentType);
-    setAnalysisSteps(steps);
-
-    const stepDurationMs = 600;
-    steps.forEach((_, idx) => {
-      setTimeout(() => {
-        setAnalysisSteps(prev => prev.map((s, i) => {
-          if (i < idx) return { ...s, status: 'done' };
-          if (i === idx) return { ...s, status: 'in_progress' };
-          return { ...s, status: 'pending' };
-        }));
-      }, idx * stepDurationMs);
-    });
-
-    const finalizeAt = steps.length * stepDurationMs + 400;
-    setTimeout(() => {
-      setAnalysisSteps(prev => prev.map(s => ({ ...s, status: 'done' })));
-      let response = '';
-      if (agentType === 'weather') {
-        response = 'Based on the Weather Agent analysis: Current temperature is 29°C with 66% humidity. Forecast shows mild conditions for the next 3 days, ideal for poultry. Heat stress risk is low. Recommend maintaining adequate ventilation in sheds.';
-      } else if (agentType === 'health') {
-        response = 'Health Agent Alert: Animal ET-003 shows abnormal vitals - temperature at 38.5°C (below normal range) and significantly reduced activity. Recommend immediate veterinary inspection. ET-002 also showing slightly reduced activity levels - monitor closely for next 24 hours.';
-      } else if (agentType === 'compliance') {
-        response = 'Compliance Agent: Key biosecurity protocols - 1) All visitors must scan QR code at entry, 2) Vehicle disinfection mandatory before entry, 3) Maintain 24-hour gap between farm visits, 4) Weekly health inspections required, 5) Vaccination records must be up to date. Current compliance: 87%. Review missed tasks in Logs section.';
-      } else if (agentType === 'digital_twin') {
-        response = 'Digital Twin Simulation: If temperature rises by 3°C (to 32°C), heat stress risk increases significantly for your poultry flock. Recommendations: 1) Increase ventilation by 30%, 2) Provide additional water stations, 3) Consider misting systems for cooling, 4) Monitor birds every 2 hours for panting/lethargy. Estimated impact: 15-20% reduction in feed intake, potential 5% increase in mortality if unmanaged.';
-      } else if (agentType === 'news') {
-        response = 'News Agent Update: Latest in Kerala livestock sector - 1) New subsidy scheme announced for poultry farmers, 2) Avian influenza outbreak reported in neighboring state - heighten biosecurity, 3) Feed prices stable this quarter, 4) Government launching digital health tracking initiative.';
-      } else {
-        response = 'Context Agent: Your farm currently has 3 animals being monitored. 1 is in critical condition, 1 shows warning signs, and 1 is healthy. You have 2 tasks pending for today. Recent activity: Feed delivery logged 2 hours ago, Vet visit completed yesterday. Weather is favorable with no immediate risks. Recommend addressing the critical health alert for ET-003 immediately.';
+      if (!response.ok) {
+        throw new Error('Failed to get response from server');
       }
 
-      const aiMessage: ChatMessage = {
+      const data: APIResponse = await response.json();
+      let content = '';
+      if (data.type === 'weather') {
+        content = `Current weather in ${data.name}`;
+      } else if (data.type === 'weather_weekly') {
+        content = "Here's your weekly weather forecast";
+      } else if (data.type === 'alerts') {
+        content = `Found ${data.count} disease alerts nearby`;
+      } else if (data.type === 'RAG') {
+        content = '';
+      }
+
+      const assistantMessage: ChatMessageWithData = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: response,
-        agentType: agentType as any,
+        content,
         timestamp: new Date().toISOString(),
+        data,
       };
 
-      setMessages((prev) => [...prev, aiMessage]);
+      setMessages((prev) => [...prev, assistantMessage]);
+    } catch (error) {
+      console.error('Chat error', error);
+      const assistantMessage: ChatMessageWithData = {
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: 'Sorry, I encountered an error. Please try again.',
+        timestamp: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, assistantMessage]);
+    } finally {
       setIsLoading(false);
-      setCurrentAnalyzingAgent('');
-    }, finalizeAt);
+    }
   };
 
   const handleQuestionClick = (question: string) => {
     setInputText(question);
   };
+
+  // useEffect(() => {
+  //   messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  // }, [messages]);
+
+  const handleSpeak = (text: string) => {
+    if (!window?.speechSynthesis || !text) return;
+    const utterance = new SpeechSynthesisUtterance(text);
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const languageOptions = useMemo(
+    () => [
+      { value: 'english', label: '🇺🇸 English' },
+      { value: 'hindi', label: '🇮🇳 Hindi' },
+      { value: 'malayalam', label: '🇮🇳 Malayalam' },
+      { value: 'punjabi', label: '🇮🇳 Punjabi' },
+      { value: 'tamil', label: '🇮🇳 Tamil' },
+      { value: 'telugu', label: '🇮🇳 Telugu' },
+    ],
+    []
+  );
 
   return (
     <div className="min-h-screen">
@@ -249,11 +404,11 @@ const AIAssistant = () => {
                       onChange={(e) => setSelectedLanguage(e.target.value)}
                       className="px-4 py-2 border-2 border-slate-200 rounded-xl text-sm font-medium text-slate-700 bg-white focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all cursor-pointer"
                     >
-                      <option value="english">🇺🇸 English</option>
-                      <option value="hindi">🇮🇳 Hindi</option>
-                      <option value="malayalam">🇮🇳 Malayalam</option>
-                      <option value="punjabi">🇮🇳 Punjabi</option>
-                      <option value="tamil">🇮🇳 Tamil</option>
+                      {languageOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -273,38 +428,28 @@ const AIAssistant = () => {
                             : 'bg-white text-slate-800 border border-slate-200 rounded-bl-md'
                         )}
                       >
-                        {message.role === 'assistant' && message.agentType && (
-                          <div className="flex items-center gap-2 mb-2 pb-2 border-b border-slate-100">
-                            <div className={cn(
-                              'w-6 h-6 rounded-lg flex items-center justify-center',
-                              message.agentType === 'weather' && 'bg-sky-100',
-                              message.agentType === 'health' && 'bg-rose-100',
-                              message.agentType === 'news' && 'bg-emerald-100',
-                              message.agentType === 'compliance' && 'bg-purple-100',
-                              message.agentType === 'context' && 'bg-teal-100',
-                              message.agentType === 'digital_twin' && 'bg-amber-100'
-                            )}>
-                              {message.agentType === 'weather' && <Cloud className="w-3.5 h-3.5 text-sky-600" />}
-                              {message.agentType === 'health' && <Activity className="w-3.5 h-3.5 text-rose-600" />}
-                              {message.agentType === 'news' && <Newspaper className="w-3.5 h-3.5 text-emerald-600" />}
-                              {message.agentType === 'compliance' && <Shield className="w-3.5 h-3.5 text-purple-600" />}
-                              {message.agentType === 'context' && <MessageSquare className="w-3.5 h-3.5 text-teal-600" />}
-                              {message.agentType === 'digital_twin' && <Lightbulb className="w-3.5 h-3.5 text-amber-600" />}
-                            </div>
-                            <span className={cn(
-                              'text-xs font-semibold',
-                              message.agentType === 'weather' && 'text-sky-600',
-                              message.agentType === 'health' && 'text-rose-600',
-                              message.agentType === 'news' && 'text-emerald-600',
-                              message.agentType === 'compliance' && 'text-purple-600',
-                              message.agentType === 'context' && 'text-teal-600',
-                              message.agentType === 'digital_twin' && 'text-amber-600'
-                            )}>
-                              {agentInfo.find(a => a.type === message.agentType)?.label}
-                            </span>
+                        {message.content && (
+                          <div className="flex items-start gap-2">
+                            <p className="text-sm whitespace-pre-line leading-relaxed flex-1">{message.content}</p>
+                            {message.role === 'assistant' && message.content && (
+                              <button
+                                className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-600 flex items-center justify-center"
+                                onClick={() => handleSpeak(message.content)}
+                                aria-label="Read message aloud"
+                              >
+                                <Volume2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         )}
-                        <p className="text-sm whitespace-pre-line leading-relaxed">{message.content}</p>
+                        {message.role === 'assistant' && message.data && (
+                          <div className="pt-3 border-t border-slate-100">
+                            {message.data.type === 'weather' && renderWeatherCard(message.data)}
+                            {message.data.type === 'weather_weekly' && renderWeeklyCard(message.data)}
+                            {message.data.type === 'RAG' && renderRAGCard(message.data)}
+                            {message.data.type === 'alerts' && renderAlertsCard(message.data)}
+                          </div>
+                        )}
                         <p className={cn(
                           'text-xs mt-3',
                           message.role === 'user' ? 'text-emerald-200' : 'text-slate-400'
@@ -315,42 +460,16 @@ const AIAssistant = () => {
                     </div>
                   ))}
 
-                  {/* Loading State */}
                   {isLoading && (
                     <div className="flex justify-start">
-                      <div className="max-w-[85%] rounded-2xl p-5 bg-white border border-slate-200 shadow-sm w-full">
-                        <div className="flex items-center gap-3 mb-4">
-                          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center">
-                            <Bot className="w-4 h-4 text-white animate-pulse" />
-                          </div>
-                          <div>
-                            <p className="text-sm font-semibold text-slate-800">{currentAnalyzingAgent}</p>
-                            <p className="text-xs text-slate-500">Analyzing your query...</p>
-                          </div>
+                      <div className="max-w-[85%] rounded-2xl p-5 bg-white border border-slate-200 shadow-sm w-full flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center">
+                          <Bot className="w-4 h-4 text-white animate-pulse" />
                         </div>
-                        {analysisSteps.length > 0 && (
-                          <div className="space-y-2">
-                            {analysisSteps.map((step) => (
-                              <div key={step.id} className="flex items-center gap-3">
-                                {step.status === 'done' ? (
-                                  <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                                ) : step.status === 'in_progress' ? (
-                                  <div className="w-4 h-4 border-2 border-emerald-200 border-t-emerald-500 rounded-full animate-spin flex-shrink-0" />
-                                ) : (
-                                  <Circle className="w-4 h-4 text-slate-300 flex-shrink-0" />
-                                )}
-                                <span className={cn(
-                                  'text-sm',
-                                  step.status === 'done' && 'text-emerald-700',
-                                  step.status === 'in_progress' && 'text-slate-700 font-medium',
-                                  step.status === 'pending' && 'text-slate-400'
-                                )}>
-                                  {step.label}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        <div>
+                          <p className="text-sm font-semibold text-slate-800">Assistant is thinking...</p>
+                          <p className="text-xs text-slate-500">Fetching data from agents</p>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -396,7 +515,7 @@ const AIAssistant = () => {
                       type="text"
                       value={inputText}
                       onChange={(e) => setInputText(e.target.value)}
-                      onKeyPress={(e) => e.key === 'Enter' && !isLoading && handleSendMessage()}
+                      onKeyDown={(e) => e.key === 'Enter' && !isLoading && handleSendMessage()}
                       placeholder={isLoading ? "AI is analyzing..." : "Ask anything about your farm..."}
                       disabled={isLoading}
                       className={cn(
