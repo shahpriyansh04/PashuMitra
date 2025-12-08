@@ -18,6 +18,7 @@ severity: this.data.severity,
 notes: this.data.notes,
 shed: this.data.shed,
 count: this.data.count,
+symptoms: this.data.symptoms,
 
                 //predfined start
                     createdAt: new Date(),
