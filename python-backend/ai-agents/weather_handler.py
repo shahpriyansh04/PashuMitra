@@ -131,17 +131,17 @@ class WeatherHandler:
         description = data["weather"][0]["description"]
         wind_speed = data["wind"]["speed"]
 
-        response = f"🌤️ Current Weather in {location}:\n\n"
-        response += f"🌡️ Temperature: {temp}°C (Feels like {feels_like}°C)\n"
-        response += f"☁️ Conditions: {description.title()}\n"
-        response += f"💧 Humidity: {humidity}%\n"
-        response += f"💨 Wind Speed: {wind_speed} m/s\n"
+        # response = f"🌤️ Current Weather in {location}:\n\n"
+        # response += f"🌡️ Temperature: {temp}°C (Feels like {feels_like}°C)\n"
+        # response += f"☁️ Conditions: {description.title()}\n"
+        # response += f"💧 Humidity: {humidity}%\n"
+        # response += f"💨 Wind Speed: {wind_speed} m/s\n"
 
-        # Add farming advice
-        if temp > 35:
-            response += "\n⚠️ High temperature alert: Ensure animals have adequate water and shade"
-        if humidity > 80:
-            response += "\n⚠️ High humidity: Monitor for respiratory issues in livestock"
+        # # Add farming advice
+        # if temp > 35:
+        #     response += "\n⚠️ High temperature alert: Ensure animals have adequate water and shade"
+        # if humidity > 80:
+        #     response += "\n⚠️ High humidity: Monitor for respiratory issues in livestock"
 
         return response
 
@@ -171,15 +171,8 @@ class WeatherHandler:
                 }
             )
 
-        for date, items in list(daily_data.items())[:2]:
-            response += f"📆 {date}:\n"
-            for item in items[:4]:  # First 4 readings
-                response += (
-                    f"  🕐 {item['time']}: {item['temp']}°C, {item['description']}\n"
-                )
-            response += "\n"
 
-        return response
+        return daily_data
 
     def _mock_weather_response(self, location: str) -> str:
         """Return mock weather data when API is not available"""

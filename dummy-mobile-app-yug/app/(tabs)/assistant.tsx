@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Send, Mic, Volume2 } from 'lucide-react-native';
 import { ChatMessage } from '@/types';
+import { Language, useLanguage } from '@/context/LanguageContext';
 
 const systemMessages = [
   "Hello! I'm your AI farm assistant. I can help you with weather alerts, animal health monitoring, biosecurity compliance, and farm management. How can I assist you today?",
@@ -32,7 +33,7 @@ export default function AssistantScreen() {
   ]);
   const [inputText, setInputText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
-  const [selectedLanguage, setSelectedLanguage] = useState('English');
+  const { currentLanguage, setLanguage } = useLanguage();
   const scrollViewRef = useRef<ScrollView>(null);
 
   const languages = ['English', 'Hindi', 'Malayalam', 'Tamil', 'Telugu'];
@@ -69,7 +70,7 @@ export default function AssistantScreen() {
   const handleVoiceInput = () => {
     setIsRecording(!isRecording);
     if (!isRecording) {
-      Alert.alert('Recording', `Voice input in ${selectedLanguage} started`);
+      Alert.alert('Recording', `Voice input in ${currentLanguage} started`);
       setTimeout(() => {
         setIsRecording(false);
         setInputText('What is the health status of my animals?');
@@ -78,7 +79,7 @@ export default function AssistantScreen() {
   };
 
   const handleTextToSpeech = (text: string) => {
-    Alert.alert('Speaking', `Reading message aloud in ${selectedLanguage}`);
+    Alert.alert('Speaking', `Reading message aloud in ${currentLanguage}`);
   };
 
   return (
@@ -98,12 +99,12 @@ export default function AssistantScreen() {
                 'Choose your preferred language',
                 languages.map((lang) => ({
                   text: lang,
-                  onPress: () => setSelectedLanguage(lang),
+                  onPress: () => setLanguage(lang as any as Language),
                 }))
               );
             }}
           >
-            <Text style={styles.languageValue}>{selectedLanguage}</Text>
+            <Text style={styles.languageValue}>{currentLanguage}</Text>
           </TouchableOpacity>
         </View>
       </View>

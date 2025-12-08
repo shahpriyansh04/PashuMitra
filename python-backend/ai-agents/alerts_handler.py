@@ -302,34 +302,34 @@ class AlertsHandler:
     
     def _format_response(self, alerts: List[Dict], pincode: str,
                         farm_type: str, days_back: int) -> str:
-        """Format alerts as user-friendly text"""
-        if len(alerts) == 0:
-            return (f"✅ Good news! No disease alerts found within {self.distance_km}km of pincode {pincode} "
-                   f"for {farm_type} farms in the last {days_back} days.")
+        # """Format alerts as user-friendly text"""
+        # if len(alerts) == 0:
+        #     return (f"✅ Good news! No disease alerts found within {self.distance_km}km of pincode {pincode} "
+        #            f"for {farm_type} farms in the last {days_back} days.")
         
-        response = (f"⚠️ Found {len(alerts)} disease alert(s) within {self.distance_km}km of pincode {pincode} "
-                   f"for {farm_type} farms:\n\n")
+        # response = (f"⚠️ Found {len(alerts)} disease alert(s) within {self.distance_km}km of pincode {pincode} "
+        #            f"for {farm_type} farms:\n\n")
         
-        for i, alert in enumerate(alerts, 1):
-            # Handle different severity values (including 'critical')
-            severity_emoji = {
-                "critical": "🔴",
-                "high": "🔴",
-                "medium": "🟡",
-                "low": "🟢"
-            }.get(alert['severity'].lower(), "⚪")
+        # for i, alert in enumerate(alerts, 1):
+        #     # Handle different severity values (including 'critical')
+        #     severity_emoji = {
+        #         "critical": "🔴",
+        #         "high": "🔴",
+        #         "medium": "🟡",
+        #         "low": "🟢"
+        #     }.get(alert['severity'].lower(), "⚪")
             
-            response += f"{severity_emoji} Alert {i}:\n"
-            response += f"  📍 Location: Pincode {alert['pincode']} ({alert['distance_km']} km away)\n"
-            response += f"  📅 Date: {alert['reported_date']} ({alert['days_ago']} days ago)\n"
-            response += f"  ⚠️ Severity: {alert['severity'].upper()}\n"
-            response += f"  🦠 Problem: {alert['problem_reported']}\n"
-            response += f"  🏭 Farm Type: {alert['farm_type']}\n"
-            if alert.get('_id'):
-                response += f"  🔖 Alert ID: {alert['_id']}\n"
-            response += "\n"
+        #     response += f"{severity_emoji} Alert {i}:\n"
+        #     response += f"  📍 Location: Pincode {alert['pincode']} ({alert['distance_km']} km away)\n"
+        #     response += f"  📅 Date: {alert['reported_date']} ({alert['days_ago']} days ago)\n"
+        #     response += f"  ⚠️ Severity: {alert['severity'].upper()}\n"
+        #     response += f"  🦠 Problem: {alert['problem_reported']}\n"
+        #     response += f"  🏭 Farm Type: {alert['farm_type']}\n"
+        #     if alert.get('_id'):
+        #         response += f"  🔖 Alert ID: {alert['_id']}\n"
+        #     response += "\n"
         
-        response += f"💾 Detailed results saved to: {self.output_file}"
+        # response += f"💾 Detailed results saved to: {self.output_file}"
         return response
 
 

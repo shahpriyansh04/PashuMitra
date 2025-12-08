@@ -1,52 +1,61 @@
 import React, { useState } from 'react';
 import { Tabs } from 'expo-router';
-import { View, TouchableOpacity, StyleSheet, Text, Alert, Modal, FlatList, Platform } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Text, Alert, Modal, FlatList, Platform, Dimensions } from 'react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage, Language } from '@/context/LanguageContext';
 import { router } from 'expo-router';
 import { Hop as Home, FileText, MessageCircle, Users, GraduationCap, Scan, FileCheck, Bell, Phone, LogOut, Plus, Globe, Stethoscope, User } from 'lucide-react-native';
 import { mockAlerts } from '@/data/mockData';
 
+const { height: screenHeight } = Dimensions.get('window');
+const headerHeight = screenHeight < 700 ? 90 : screenHeight < 800 ? 100 : 100;
+
+function HeaderLeft() {
+  const { logout } = useAuth();
+  
+  return (
+    <View style={styles.headerLeft}>
+      <TouchableOpacity
+        style={styles.iconButton}
+        onPress={() => {
+          Alert.alert(
+            'Sign Out',
+            'Are you sure you want to sign out?',
+            [
+              {
+                text: 'Cancel',
+                style: 'cancel',
+              },
+              {
+                text: 'Sign Out',
+                style: 'destructive',
+                onPress: () => {
+                  logout();
+                  router.replace('/login');
+                },
+              },
+            ]
+          );
+        }}
+      >
+        <LogOut size={20} color="#ffffff" />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 function HeaderRight() {
-  const { logout, user } = useAuth();
+  const { user } = useAuth();
   const { currentLanguage, setLanguage } = useLanguage();
   const [showLanguageModal, setShowLanguageModal] = useState(false);
-  const unreadAlerts = mockAlerts.filter((a) => !a.isRead).length;
+  // const unreadAlerts = mockAlerts.filter((a) => !a.isRead).length;
 
   // Only show header icons for farmers
   const isFarmer = user?.role === 'farmer';
   
-  // For non-farmers, show only logout button
+  // For non-farmers, show minimal header
   if (!isFarmer) {
-    return (
-      <View style={styles.headerRight}>
-        <TouchableOpacity
-          style={styles.iconButton}
-          onPress={() => {
-            Alert.alert(
-              'Sign Out',
-              'Are you sure you want to sign out?',
-              [
-                {
-                  text: 'Cancel',
-                  style: 'cancel',
-                },
-                {
-                  text: 'Sign Out',
-                  style: 'destructive',
-                  onPress: () => {
-                    logout();
-                    router.replace('/login');
-                  },
-                },
-              ]
-            );
-          }}
-        >
-          <LogOut size={Platform.OS === 'ios' ? 22 : 24} color="#ffffff" />
-        </TouchableOpacity>
-      </View>
-    );
+    return <View style={styles.headerRight} />;
   }
 
   const languages: Language[] = ['English', 'Hindi', 'Marathi', 'Punjabi', 'Malayalam', 'Bengali'];
@@ -87,43 +96,35 @@ function HeaderRight() {
         style={styles.iconButton}
         onPress={() => router.push('/assistant')}
       >
-        <MessageCircle size={Platform.OS === 'ios' ? 22 : 24} color="#ffffff" />
+        <MessageCircle size={20} color="#ffffff" />
       </TouchableOpacity>
 
       <TouchableOpacity
         style={styles.iconButton}
         onPress={() => setShowLanguageModal(true)}
       >
-        <Globe size={Platform.OS === 'ios' ? 22 : 24} color="#ffffff" />
+        <Globe size={20} color="#ffffff" />
       </TouchableOpacity>
 
+      {/* Notifications - Commented out as requested
       <TouchableOpacity
         style={styles.iconButton}
         onPress={() => router.push('/notifications')}
       >
-        <Bell size={Platform.OS === 'ios' ? 22 : 24} color="#ffffff" />
+        <Bell size={20} color="#ffffff" />
         {unreadAlerts > 0 && (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{unreadAlerts}</Text>
           </View>
         )}
       </TouchableOpacity>
+      */}
 
       <TouchableOpacity
         style={styles.iconButton}
         onPress={handleTherapyCall}
       >
-        <Phone size={Platform.OS === 'ios' ? 22 : 24} color="#ffffff" />
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.iconButton}
-        onPress={() => {
-          logout();
-          router.replace('/login');
-        }}
-      >
-        <LogOut size={Platform.OS === 'ios' ? 22 : 24} color="#ffffff" />
+        <Phone size={20} color="#ffffff" />
       </TouchableOpacity>
 
       {/* Language Selection Modal */}
@@ -196,20 +197,26 @@ export default function TabLayout() {
         },
         headerStyle: {
           backgroundColor: '#2563eb',
+          elevation: 0,
+          shadowOpacity: 0,
+          height: headerHeight,
         },
         headerTintColor: '#ffffff',
+        // Remove the title from header
+        headerTitle: '',
         headerTitleStyle: {
           fontWeight: '700',
-          fontSize: Platform.OS === 'ios' ? 17 : 18,
+          fontSize: 0,
         },
         headerTitleAlign: 'center',
-        headerTitleContainerStyle: {
-          paddingHorizontal: Platform.OS === 'ios' ? (isFarmer ? 60 : 0) : 0,
-        },
-        headerBackTitleVisible: false,
+        // headerBackTitleVisible: false,
+        headerLeft: () => <HeaderLeft />,
         headerRight: () => <HeaderRight />,
+        headerLeftContainerStyle: {
+          paddingLeft: Platform.OS === 'ios' ? 16 : 16,
+        },
         headerRightContainerStyle: {
-          paddingRight: Platform.OS === 'ios' ? 8 : 16,
+          paddingRight: Platform.OS === 'ios' ? 16 : 16,
         },
       }}
     >
@@ -305,26 +312,33 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginRight: Platform.OS === 'ios' ? 4 : 16,
-    gap: Platform.OS === 'ios' ? 8 : 16,
+    gap: Platform.OS === 'ios' ? 4 : 8,
   },
   iconButton: {
     position: 'relative',
+    padding: 4,
+    borderRadius: 8,
   },
   badge: {
     position: 'absolute',
-    top: -4,
-    right: -4,
+    top: 4,
+    right: 4,
     backgroundColor: '#ef4444',
     borderRadius: 10,
-    minWidth: 20,
-    height: 20,
+    minWidth: 18,
+    height: 18,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 4,
+    borderWidth: 2,
+    borderColor: '#000000',
   },
   badgeText: {
     color: '#ffffff',
@@ -339,48 +353,60 @@ const styles = StyleSheet.create({
   },
   languageModal: {
     backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 20,
-    width: '80%',
+    borderRadius: 16,
+    padding: 24,
+    width: '85%',
     maxHeight: '70%',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
     color: '#111827',
-    marginBottom: 16,
+    marginBottom: 20,
     textAlign: 'center',
   },
   languageOption: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 14,
     paddingHorizontal: 16,
-    borderRadius: 8,
+    borderRadius: 10,
     marginBottom: 8,
+    backgroundColor: '#f9fafb',
   },
   selectedLanguage: {
     backgroundColor: '#dbeafe',
+    borderWidth: 2,
+    borderColor: '#2563eb',
   },
   languageText: {
     fontSize: 16,
     color: '#374151',
+    fontWeight: '500',
   },
   selectedLanguageText: {
     color: '#2563eb',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   checkmark: {
     color: '#2563eb',
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: 'bold',
   },
   cancelButton: {
     marginTop: 16,
-    paddingVertical: 12,
+    paddingVertical: 14,
     backgroundColor: '#f3f4f6',
-    borderRadius: 8,
+    borderRadius: 10,
   },
   cancelButtonText: {
     textAlign: 'center',
