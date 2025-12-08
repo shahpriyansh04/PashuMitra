@@ -36,7 +36,6 @@ function getSeverityFromImpactScore(score) {
  * Get compliance analysis for a farmer
  * Generates comprehensive dashboard with all-time historical data
  * farmer_id extracted from JWT token (req.apiUser._id)
- * No caching - always generates fresh data
  */
 async function getComplianceAnalysis(req, res) {
   try {
@@ -48,12 +47,8 @@ async function getComplianceAnalysis(req, res) {
 
     console.log('[COMPLIANCE] Fetching analysis for farmer:', farmer_id);
 
-    if (!mongoose.Types.ObjectId.isValid(farmer_id)) {
-      return res.status(400).json(new JsonResponse(false, 'Invalid farmer ID', {}));
-    }
-
-    // ===== GENERATE ANALYSIS (NO CACHING) =====
-    console.log('[COMPLIANCE] Generating analysis from scratch');
+    // ===== GENERATE ANALYSIS =====
+    console.log('[COMPLIANCE] Generating fresh analysis');
 
     // 1. Fetch all activities for farmer (all-time, entire history)
     const allActivities = await ActivityLog.find({ farmer_id }).sort({ entryDate: -1 });
@@ -208,7 +203,7 @@ async function getComplianceAnalysis(req, res) {
       description: `${data.count} incidents of ${type} detected`
     }));
 
-    // 9. Save/update compliance analysis in database
+    // 9. Prepare compliance data for response
     const complianceData = {
       farmer_id,
       overall_score: complianceScore,
@@ -223,13 +218,7 @@ async function getComplianceAnalysis(req, res) {
       compliance_rate: complianceScore
     };
 
-    await ComplianceAnalysis.findOneAndUpdate(
-      { farmer_id },
-      complianceData,
-      { upsert: true, new: true }
-    );
-
-    console.log('[COMPLIANCE] Analysis saved to database');
+    console.log('[COMPLIANCE] Analysis generated successfully');
 
     return res.status(200).json(new JsonResponse(true, 'Compliance analysis generated successfully', complianceData));
   } catch (error) {
@@ -239,13 +228,20 @@ async function getComplianceAnalysis(req, res) {
 }
 
 /**
- * Regenerate compliance analysis (same as getComplianceAnalysis now - no caching)
+ * Force regeneration of compliance analysis
  * farmer_id extracted from JWT token (req.apiUser._id)
  */
 async function regenerateComplianceAnalysis(req, res) {
   try {
-    console.log('[COMPLIANCE] Regenerating analysis...');
-    // Just call getComplianceAnalysis since caching is removed
+    if (!req.apiUser || !req.apiUser._id) {
+      return res.status(401).json(new JsonResponse(false, 'Unauthorized - invalid token', {}));
+    }
+
+    const farmer_id = req.apiUser._id;
+
+    console.log('[COMPLIANCE] Regenerating analysis for farmer:', farmer_id);
+
+    // Just call getComplianceAnalysis since it now generates fresh data every time
     return getComplianceAnalysis(req, res);
   } catch (error) {
     console.error('[COMPLIANCE] Error regenerating:', error.message);

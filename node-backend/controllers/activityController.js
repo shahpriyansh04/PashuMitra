@@ -4,7 +4,7 @@ const DailyChecklist = require('../models/DailyChecklist');
 const TrustedSupplier = require('../models/TrustedSupplier');
 const Messages = require('../constants/Message');
 const mongoose = require('mongoose');
-const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData, analyzeComplianceWithGemini } = require('../helper/geminiHelper');
+const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData } = require('../helper/geminiHelper');
 
 // Helper function to get current time in HH:MM:SS format
 function getCurrentTimeString() {
@@ -646,7 +646,7 @@ exports.getComplianceReport = async function (req, res) {
     // Calculate days
     const days = Math.floor((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
 
-    // Build compliance report data
+    // Build response
     const report = {
       animal_type,
       data_period: {
@@ -663,16 +663,7 @@ exports.getComplianceReport = async function (req, res) {
       microphone_audio
     };
 
-    // Send report to Gemini for disease risk analysis
-    const diseaseAnalysis = await analyzeComplianceWithGemini(report);
-
-    // Build final response with both data and analysis
-    const finalResponse = {
-      compliance_data: report,
-      disease_risk_analysis: diseaseAnalysis
-    };
-
-    new JsonResponse(req, res).jsonSuccess(finalResponse, 'Compliance report generated with disease risk analysis');
+    new JsonResponse(req, res).jsonSuccess(report, 'Compliance report generated');
   } catch (error) {
     res.locals.data = { isValid: false };
     res.locals.message = error.message || error;

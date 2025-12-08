@@ -653,113 +653,69 @@ function getDefaultSchema(activity_type) {
 }
 
 /**
- * Analyze farm compliance data using Gemini to identify disease risks
- * Uses the 8 priority diseases for poultry and pigs
- * @param {object} reportData - The compliance report data
- * @returns {object} - Structured disease risk analysis
+ * Generate AI-powered compliance recommendations based on identified problems
+ * @param {Object} problems - Object containing identified issues with counts and details
+ * @returns {Promise<Array>} Array of AI-generated recommendations
  */
-async function analyzeComplianceWithGemini(reportData) {
+async function generateComplianceRecommendations(problems) {
   try {
-    const prompt = `You are an expert veterinary epidemiology assistant for poultry and pigs.
+    const prompt = `You are an expert agricultural compliance advisor for livestock farms. Based on the following compliance issues found in farm logs, generate actionable, priority-based recommendations.
 
-The farm will send you 3–7 days of logs in JSON format.  
-These logs can contain:
-- sensor_data (temperature, humidity, water intake),
-- mortality logs,
-- morbidity observations (free-text, including Hindi-English mix),
-- egg production defects,
-- CCTV activity,
-- microphone respiratory audio.
+Issues Found:
+${JSON.stringify(problems, null, 2)}
 
-Your job is to strictly analyze risk ONLY among these 8 diseases:
+Generate exactly 3-5 recommendations in JSON format. Each recommendation should have:
+1. priority: 'URGENT', 'HIGH', 'MEDIUM', or 'LOW' based on severity
+2. title: concise recommendation title (5-10 words)
+3. description: detailed explanation of why this matters (2-3 sentences)
+4. action_items: array of 2-3 specific actions to take
+5. estimated_impact: expected outcome if implemented (e.g., "Reduce mortality by 20%")
 
-Poultry:
-1. Avian Influenza
-2. Newcastle Disease
-3. Chronic Respiratory Disease
-4. Coccidiosis
-
-Pigs:
-5. African Swine Fever
-6. Classical Swine Fever
-7. Foot and Mouth Disease
-8. PRRS
-
-The JSON sent by the farmer contains animal_type: ${reportData.animal_type || 'unknown'}.
-Analyze only diseases relevant to that animal type.
-
-CRITICAL INSTRUCTIONS:
-- Do NOT diagnose anything outside the 8 diseases.
-- If multiple diseases match, explain differential diagnosis.
-- Treat Hindi-English morbidity observations normally.
-- Be extremely detailed in your reasoning.
-- Provide actionable, step-by-step recommendations.
-
-Return ONLY valid JSON with NO markdown, NO code blocks, NO explanations:
-
-{
-  "diseases_at_risk": [
-    {
-      "disease_name": "string",
-      "confidence_level": "high | medium | low",
-      "disease_details": "detail about what the disease is"
-    }
-  ],
-  
-  "detailed_reasons": [
-    "bullet point reason 1 of why this disease was diagnosed",
-    reason 2,3... so on as many needed
-  ],
-
-  "implications_for_farmer": "A detailed paragraph explaining severity, mortality risk, spread potential, production loss, urgency, and why action is needed.",
-
-  "immediate_action_plan": [
-    "Step 1: ...",
-    and so on as many needed
-  ],
-
-  "next_steps_1_to_7_days": [
-    "Day 1–2: ...",
-    "Day 3–4: ...",
-    "Day 5–7: ...",
-    "Diagnostic plan: ...",
-    "Biosecurity upgrades: ...",
-    "Monitoring plan: ...",
-    "Record-keeping: ...",
-    "Prevention recommendations: ..."
-  ]
-}
-
-Now analyze the following farm log:
-
-${JSON.stringify(reportData, null, 2)}`;
+Return ONLY valid JSON array, no markdown, no explanation. Example structure:
+[
+  {
+    "priority": "URGENT",
+    "title": "Implement Daily Mortality Monitoring",
+    "description": "...",
+    "action_items": ["...", "..."],
+    "estimated_impact": "..."
+  }
+]`;
 
     const result = await models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [{ parts: [{ text: prompt }] }]
+      model: "gemini-2.5-flash",
+      contents: [
+        {
+          parts: [{ text: prompt }],
+        },
+      ],
     });
 
-    const responseText = (result.text || result.output_text || '').trim();
-    
-    // Extract JSON from response
-    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-    
-    if (!jsonMatch) {
-      throw new Error('No valid JSON found in Gemini response');
+    const text = result.text || result.output_text;
+
+    // Clean JSON response
+    const cleaned = text
+      .replace(/```json\n?/gi, "")
+      .replace(/```\n?/g, "")
+      .trim();
+
+    const jsonStart = cleaned.indexOf("[");
+    const jsonEnd = cleaned.lastIndexOf("]");
+
+    if (jsonStart === -1 || jsonEnd === -1) {
+      console.error("[COMPLIANCE] No valid JSON found in recommendations");
+      return [];
     }
 
-    const parsed = JSON.parse(jsonMatch[0]);
-    
-    return {
-      diseases_at_risk: parsed.diseases_at_risk || [],
-      detailed_reasons: parsed.detailed_reasons || [],
-      implications_for_farmer: parsed.implications_for_farmer || '',
-      immediate_action_plan: parsed.immediate_action_plan || [],
-      next_steps_1_to_7_days: parsed.next_steps_1_to_7_days || []
-    };
+    const jsonString = cleaned.substring(jsonStart, jsonEnd + 1);
+    const recommendations = JSON.parse(jsonString);
+
+    console.log("[COMPLIANCE] Generated recommendations:", recommendations.length);
+    return recommendations;
   } catch (error) {
-    throw new Error(`Disease risk analysis failed: ${error.message}`);
+    console.error("[COMPLIANCE] Error generating recommendations:", error.message);
+    return [];
   }
 }
 
-module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData, analyzeComplianceWithGemini };
+module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData, generateComplianceRecommendations };
