@@ -1,5 +1,7 @@
 from fastapi import FastAPI, HTTPException, Request, Form
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 from contextlib import asynccontextmanager
@@ -56,6 +58,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Mount static files directory to serve PDFs
+if os.path.exists("docs_for_rag"):
+    app.mount("/docs_for_rag", StaticFiles(directory="docs_for_rag"), name="docs_for_rag")
 
 # Pydantic models for request validation
 class SupervisorRequest(BaseModel):

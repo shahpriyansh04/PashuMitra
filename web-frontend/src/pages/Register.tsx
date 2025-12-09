@@ -28,6 +28,17 @@ import {
   Zap,
   FileCheck,
   Clock,
+  Mail,
+  Building2,
+  Home,
+  Ruler,
+  Thermometer,
+  Droplets,
+  Radio,
+  Wifi,
+  DollarSign,
+  FileText,
+  BadgeCheck,
 } from 'lucide-react';
 import FarmBoundaryMap from '../components/FarmBoundaryMap';
 import SimpleMapSelector from '../components/SimpleMapSelector';
@@ -97,15 +108,53 @@ const Register = () => {
 
   // Mobile OTP flow state
   const [mobileFormData, setMobileFormData] = useState({
+    // Auth
     phone: '',
     otp: '',
-    name: '',
     password: '',
     confirmPassword: '',
+
+    // Personal Details
+    name: '',
+    email: '',
+    gender: '' as string,
+    category: '' as string,
+    annual_income: '' as string,
+
+    // Location
+    state: '',
+    district: '',
+    village: '',
+    pincode: '',
+    land_size_acres: '' as string,
+
+    // Species
+    species_type: '' as 'poultry' | 'pig' | 'both' | '',
+
+    // Poultry Details
+    poultry_production_type: '' as string,
+    poultry_flock_size: '' as string,
+    poultry_housing_type: '' as string,
+    poultry_batching_system: '' as string,
+
+    // Pig Details
+    pig_production_type: '' as string,
+    pig_herd_size: '' as string,
+    pig_housing_type: '' as string,
+
+    // Monitoring
+    sensors: [] as string[],
+    monitoring_equipment: [] as string[],
+
+    // Financial
+    has_loan: false,
+    loan_type: '' as string,
+    has_insurance: false,
+    insurance_type: '' as string,
   });
   const [isSendingOtp, setIsSendingOtp] = useState(false);
-  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
-  const [mobileStep, setMobileStep] = useState(1); // 1: phone, 2: otp, 3: details
+  const [mobileStep, setMobileStep] = useState(1); // 1-8 steps
+  const totalMobileSteps = 8;
 
   const [aadharFile, setAadharFile] = useState<File | null>(null);
   const [aadharPreview, setAadharPreview] = useState<string | null>(null);
@@ -126,6 +175,24 @@ const Register = () => {
 
   const handleMobileInputChange = (field: string, value: any) => {
     setMobileFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleMobileSensorToggle = (sensor: string) => {
+    setMobileFormData(prev => ({
+      ...prev,
+      sensors: prev.sensors.includes(sensor)
+        ? prev.sensors.filter(s => s !== sensor)
+        : [...prev.sensors, sensor]
+    }));
+  };
+
+  const handleMobileMonitoringToggle = (equipment: string) => {
+    setMobileFormData(prev => ({
+      ...prev,
+      monitoring_equipment: prev.monitoring_equipment.includes(equipment)
+        ? prev.monitoring_equipment.filter(e => e !== equipment)
+        : [...prev.monitoring_equipment, equipment]
+    }));
   };
 
   const handleSensorToggle = (sensor: string) => {
@@ -215,7 +282,7 @@ const Register = () => {
     }));
   };
 
-  // Mobile OTP handlers (placeholder - to be implemented with API)
+  // Mobile OTP handlers
   const handleSendOtp = async () => {
     if (!mobileFormData.phone || mobileFormData.phone.length < 10) {
       toast.error('Please enter a valid phone number');
@@ -226,47 +293,36 @@ const Register = () => {
     toast.loading('Sending OTP...', { id: 'send-otp' });
 
     try {
-      // TODO: API call to send OTP
-      // const result = await authAPI.sendOtp(mobileFormData.phone);
+      const result = await authAPI.sendOtp(mobileFormData.phone);
 
-      // Simulating API call for now
-      await new Promise(resolve => setTimeout(resolve, 1500));
-
-      setMobileStep(2);
-      toast.success('OTP sent successfully!', { id: 'send-otp' });
-    } catch (error) {
-      toast.error('Failed to send OTP', { id: 'send-otp' });
+      if (result.success) {
+        setMobileStep(2);
+        toast.success('OTP sent successfully!', { id: 'send-otp' });
+      } else {
+        toast.error(result.message || 'Failed to send OTP', { id: 'send-otp' });
+      }
+    } catch (error: any) {
+      console.error('Send OTP error:', error);
+      toast.error(error.response?.data?.message || 'Failed to send OTP. Please try again.', { id: 'send-otp' });
     } finally {
       setIsSendingOtp(false);
     }
   };
 
-  const handleVerifyOtp = async () => {
-    if (!mobileFormData.otp || mobileFormData.otp.length < 4) {
-      toast.error('Please enter a valid OTP');
+  const handleVerifyOtp = () => {
+    // OTP verification happens during final registration API call
+    // Here we just validate format and proceed to next step
+    if (!mobileFormData.otp || mobileFormData.otp.length < 6) {
+      toast.error('Please enter a valid 6-digit OTP');
       return;
     }
 
-    setIsVerifyingOtp(true);
-    toast.loading('Verifying OTP...', { id: 'verify-otp' });
-
-    try {
-      // TODO: API call to verify OTP
-      // const result = await authAPI.verifyOtp(mobileFormData.phone, mobileFormData.otp);
-
-      // Simulating API call for now
-      await new Promise(resolve => setTimeout(resolve, 1500));
-
-      setMobileStep(3);
-      toast.success('Phone verified!', { id: 'verify-otp' });
-    } catch (error) {
-      toast.error('Invalid OTP', { id: 'verify-otp' });
-    } finally {
-      setIsVerifyingOtp(false);
-    }
+    // Format is valid, proceed to next step
+    setMobileStep(3);
   };
 
   const handleMobileRegister = async () => {
+    // Validate required fields
     if (!mobileFormData.name || !mobileFormData.password) {
       toast.error('Please fill all required fields');
       return;
@@ -277,19 +333,92 @@ const Register = () => {
       return;
     }
 
-    toast.loading('Creating account...', { id: 'mobile-register' });
+    if (!mobileFormData.phone || !mobileFormData.otp) {
+      toast.error('Phone and OTP are required');
+      return;
+    }
+
+    if (!mobileFormData.state || !mobileFormData.district || !mobileFormData.village || !mobileFormData.pincode) {
+      toast.error('Please complete location details');
+      return;
+    }
+
+    if (!mobileFormData.species_type) {
+      toast.error('Please select livestock type');
+      return;
+    }
+
+    toast.loading('Creating your account...', { id: 'mobile-register' });
 
     try {
-      // TODO: API call to register with mobile
-      // const result = await authAPI.registerWithMobile({...mobileFormData});
+      // Prepare registration data according to API schema
+      const registrationData: any = {
+        phone: mobileFormData.phone,
+        otp: mobileFormData.otp,
+        password: mobileFormData.password,
+        name: mobileFormData.name,
+        species_type: mobileFormData.species_type,
+        state: mobileFormData.state,
+        district: mobileFormData.district,
+        village: mobileFormData.village,
+        pincode: mobileFormData.pincode,
+      };
 
-      // Simulating API call for now
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      // Optional fields
+      if (mobileFormData.email) registrationData.email = mobileFormData.email;
+      if (mobileFormData.gender) registrationData.gender = mobileFormData.gender;
+      if (mobileFormData.category) registrationData.category = mobileFormData.category;
+      if (mobileFormData.annual_income) registrationData.annual_income = mobileFormData.annual_income;
+      if (mobileFormData.land_size_acres) registrationData.land_size_acres = mobileFormData.land_size_acres;
 
-      toast.success('Account created!', { id: 'mobile-register' });
-      navigate('/dashboard');
-    } catch (error) {
-      toast.error('Registration failed', { id: 'mobile-register' });
+      // Poultry details (if applicable)
+      if (mobileFormData.species_type === 'poultry' || mobileFormData.species_type === 'both') {
+        if (mobileFormData.poultry_production_type) registrationData.poultry_production_type = mobileFormData.poultry_production_type;
+        if (mobileFormData.poultry_flock_size) registrationData.poultry_flock_size = mobileFormData.poultry_flock_size;
+        if (mobileFormData.poultry_housing_type) registrationData.poultry_housing_type = mobileFormData.poultry_housing_type;
+        if (mobileFormData.poultry_batching_system) registrationData.poultry_batching_system = mobileFormData.poultry_batching_system;
+      }
+
+      // Pig details (if applicable)
+      if (mobileFormData.species_type === 'pig' || mobileFormData.species_type === 'both') {
+        if (mobileFormData.pig_production_type) registrationData.pig_production_type = mobileFormData.pig_production_type;
+        if (mobileFormData.pig_herd_size) registrationData.pig_herd_size = mobileFormData.pig_herd_size;
+        if (mobileFormData.pig_housing_type) registrationData.pig_housing_type = mobileFormData.pig_housing_type;
+      }
+
+      // Monitoring equipment
+      if (mobileFormData.sensors && mobileFormData.sensors.length > 0) {
+        registrationData.sensors = mobileFormData.sensors;
+      }
+      if (mobileFormData.monitoring_equipment && mobileFormData.monitoring_equipment.length > 0) {
+        registrationData.monitoring_equipment = mobileFormData.monitoring_equipment;
+      }
+
+      // Financial profile
+      registrationData.has_loan = mobileFormData.has_loan || false;
+      if (mobileFormData.has_loan && mobileFormData.loan_type) {
+        registrationData.loan_type = mobileFormData.loan_type;
+      }
+      registrationData.has_insurance = mobileFormData.has_insurance || false;
+      if (mobileFormData.has_insurance && mobileFormData.insurance_type) {
+        registrationData.insurance_type = mobileFormData.insurance_type;
+      }
+
+      const result = await authAPI.verifyOtpAndRegister(registrationData);
+
+      if (result.success) {
+        toast.success('Account created successfully!', { id: 'mobile-register' });
+        // Redirect to login page
+        setTimeout(() => {
+          navigate('/login');
+        }, 1500);
+      } else {
+        toast.error(result.message || 'Registration failed', { id: 'mobile-register' });
+      }
+    } catch (error: any) {
+      console.error('Registration error:', error);
+      const errorMessage = error.response?.data?.message || error.message || 'Registration failed. Please try again.';
+      toast.error(errorMessage, { id: 'mobile-register' });
     }
   };
 
@@ -602,61 +731,66 @@ const Register = () => {
     );
   }
 
-  // Mobile OTP Registration Flow
+  // Mobile OTP Registration Flow - 8 Steps
   if (registrationMethod === 'mobile') {
+    const mobileStepLabels = [
+      { step: 1, label: 'Phone', icon: Phone },
+      { step: 2, label: 'Verify', icon: Fingerprint },
+      { step: 3, label: 'Profile', icon: User },
+      { step: 4, label: 'Location', icon: MapPin },
+      { step: 5, label: 'Species', icon: Bird },
+      { step: 6, label: 'Farm', icon: Home },
+      { step: 7, label: 'Equipment', icon: Activity },
+      { step: 8, label: 'Finance', icon: DollarSign },
+    ];
+
+    const nextMobileStep = () => {
+      if (mobileStep < totalMobileSteps) setMobileStep(mobileStep + 1);
+    };
+
+    const prevMobileStep = () => {
+      if (mobileStep > 1) setMobileStep(mobileStep - 1);
+    };
+
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50/30 py-8 px-4">
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50/30 py-6 px-4">
         <Toaster position="top-right" />
 
-        <div className="max-w-md mx-auto">
+        <div className="max-w-2xl mx-auto">
           {/* Back Button */}
           <button
             onClick={goBackToMethodSelection}
-            className="flex items-center gap-2 text-slate-600 hover:text-blue-600 mb-8 transition-colors group"
+            className="flex items-center gap-2 text-slate-600 hover:text-blue-600 mb-6 transition-colors group"
           >
             <ChevronLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
             <span className="font-medium">Back to options</span>
           </button>
 
           {/* Header */}
-          <div className="text-center mb-8">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/25 mx-auto mb-4">
-              <Smartphone className="w-8 h-8 text-white" />
+          <div className="text-center mb-6">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/25 mx-auto mb-3">
+              <Smartphone className="w-7 h-7 text-white" />
             </div>
-            <h1 className="text-2xl font-bold text-slate-800 mb-2">Mobile Registration</h1>
-            <p className="text-slate-500">Quick setup with OTP verification</p>
+            <h1 className="text-2xl font-bold text-slate-800 mb-1">Mobile Registration</h1>
+            <p className="text-slate-500 text-sm">Step {mobileStep} of {totalMobileSteps}</p>
           </div>
 
-          {/* Progress Steps */}
-          <div className="flex items-center justify-center gap-3 mb-8">
-            {[
-              { step: 1, label: 'Phone' },
-              { step: 2, label: 'Verify' },
-              { step: 3, label: 'Profile' },
-            ].map(({ step, label }, idx) => (
-              <div key={step} className="flex items-center">
-                <div className={cn(
-                  'w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold transition-all',
-                  step < mobileStep ? 'bg-emerald-500 text-white' :
-                    step === mobileStep ? 'bg-blue-500 text-white ring-4 ring-blue-100' :
-                      'bg-slate-200 text-slate-500'
-                )}>
-                  {step < mobileStep ? <CheckCircle className="w-4 h-4" /> : step}
-                </div>
-                <span className={cn(
-                  'ml-2 text-sm font-medium hidden sm:block',
-                  step <= mobileStep ? 'text-slate-800' : 'text-slate-400'
-                )}>
-                  {label}
-                </span>
-                {idx < 2 && (
-                  <div className={cn(
-                    'w-12 h-0.5 mx-3',
-                    step < mobileStep ? 'bg-emerald-500' : 'bg-slate-200'
-                  )} />
-                )}
-              </div>
-            ))}
+          {/* Progress Bar */}
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-medium text-slate-500">
+                {mobileStepLabels[mobileStep - 1]?.label}
+              </span>
+              <span className="text-xs font-medium text-blue-600">
+                {Math.round((mobileStep / totalMobileSteps) * 100)}%
+              </span>
+            </div>
+            <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-blue-500 to-cyan-500 transition-all duration-500 ease-out"
+                style={{ width: `${(mobileStep / totalMobileSteps) * 100}%` }}
+              />
+            </div>
           </div>
 
           {/* Step 1: Phone Number */}
@@ -747,7 +881,7 @@ const Register = () => {
 
                 <button
                   onClick={handleVerifyOtp}
-                  disabled={isVerifyingOtp || mobileFormData.otp.length < 4}
+                  disabled={mobileFormData.otp.length < 6}
                   className={cn(
                     'w-full py-4 rounded-xl font-semibold text-white',
                     'bg-gradient-to-r from-blue-500 to-cyan-500',
@@ -757,17 +891,8 @@ const Register = () => {
                     'flex items-center justify-center gap-2 transition-all'
                   )}
                 >
-                  {isVerifyingOtp ? (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      <span>Verifying...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle className="w-5 h-5" />
-                      <span>Verify & Continue</span>
-                    </>
-                  )}
+                  <CheckCircle className="w-5 h-5" />
+                  <span>Continue</span>
                 </button>
 
                 <div className="flex items-center justify-between pt-4 border-t border-slate-100">
@@ -777,108 +902,148 @@ const Register = () => {
                   >
                     Change number
                   </button>
-                  <button className="text-blue-600 hover:text-blue-700 font-medium text-sm transition-colors">
-                    Resend OTP
+                  <button
+                    onClick={handleSendOtp}
+                    disabled={isSendingOtp}
+                    className="text-blue-600 hover:text-blue-700 font-medium text-sm transition-colors disabled:opacity-50"
+                  >
+                    {isSendingOtp ? 'Sending...' : 'Resend OTP'}
                   </button>
                 </div>
               </div>
             </GlowCard>
           )}
 
-          {/* Step 3: Account Details */}
+          {/* Step 3: Personal Details */}
           {mobileStep === 3 && (
             <GlowCard>
               <div className="p-6 space-y-6">
-                {/* Success Badge */}
-                <div className="flex items-center gap-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-                  <div className="w-10 h-10 rounded-full bg-emerald-500 flex items-center justify-center flex-shrink-0">
-                    <CheckCircle className="w-5 h-5 text-white" />
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-blue-50 border border-blue-200">
+                  <div className="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center flex-shrink-0">
+                    <Phone className="w-5 h-5 text-white" />
                   </div>
                   <div>
-                    <p className="text-emerald-800 font-semibold text-sm">Phone Verified!</p>
-                    <p className="text-emerald-600 text-xs">+91 {mobileFormData.phone}</p>
+                    <p className="text-blue-800 font-semibold text-sm">Phone Number</p>
+                    <p className="text-blue-600 text-xs">+91 {mobileFormData.phone}</p>
                   </div>
                 </div>
 
                 <div>
-                  <h2 className="text-xl font-bold text-slate-800 mb-2">Complete Your Profile</h2>
-                  <p className="text-slate-500 text-sm">Just a few more details to get started</p>
+                  <h2 className="text-xl font-bold text-slate-800 mb-2">Personal Details</h2>
+                  <p className="text-slate-500 text-sm">Tell us about yourself</p>
                 </div>
 
-                <div className="space-y-4">
+                <div className="grid gap-4">
                   <div>
-                    <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-3">
-                      <div className="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center">
-                        <User className="w-3.5 h-3.5 text-emerald-600" />
-                      </div>
-                      Full Name
+                    <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2">
+                      <User className="w-4 h-4 text-emerald-600" />
+                      Full Name <span className="text-red-500">*</span>
                     </label>
                     <input
                       type="text"
                       value={mobileFormData.name}
                       onChange={(e) => handleMobileInputChange('name', e.target.value)}
-                      className="w-full px-4 py-3.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-0 outline-none transition-colors"
-                      placeholder="Enter your full name"
+                      className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-0 outline-none transition-colors"
+                      placeholder="Rajesh Kumar Singh"
                     />
                   </div>
 
                   <div>
-                    <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-3">
-                      <div className="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center">
-                        <Lock className="w-3.5 h-3.5 text-emerald-600" />
-                      </div>
-                      Password
+                    <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2">
+                      <Mail className="w-4 h-4 text-emerald-600" />
+                      Email Address
                     </label>
                     <input
-                      type="password"
-                      value={mobileFormData.password}
-                      onChange={(e) => handleMobileInputChange('password', e.target.value)}
-                      className="w-full px-4 py-3.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-0 outline-none transition-colors"
-                      placeholder="Create a secure password"
+                      type="email"
+                      value={mobileFormData.email}
+                      onChange={(e) => handleMobileInputChange('email', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-0 outline-none transition-colors"
+                      placeholder="rajesh@example.com"
                     />
                   </div>
 
-                  <div>
-                    <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-3">
-                      <div className="w-6 h-6 rounded-lg bg-emerald-100 flex items-center justify-center">
-                        <Lock className="w-3.5 h-3.5 text-emerald-600" />
-                      </div>
-                      Confirm Password
-                    </label>
-                    <input
-                      type="password"
-                      value={mobileFormData.confirmPassword}
-                      onChange={(e) => handleMobileInputChange('confirmPassword', e.target.value)}
-                      className="w-full px-4 py-3.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-0 outline-none transition-colors"
-                      placeholder="Confirm your password"
-                    />
-                  </div>
-
-                  {/* Password Match Indicator */}
-                  {mobileFormData.password && mobileFormData.confirmPassword && (
-                    <div className={cn(
-                      'flex items-center gap-2 p-3 rounded-xl',
-                      mobileFormData.password === mobileFormData.confirmPassword
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-red-50 text-red-700'
-                    )}>
-                      {mobileFormData.password === mobileFormData.confirmPassword ? (
-                        <>
-                          <CheckCircle className="w-4 h-4" />
-                          <span className="text-sm font-medium">Passwords match</span>
-                        </>
-                      ) : (
-                        <>
-                          <X className="w-4 h-4" />
-                          <span className="text-sm font-medium">Passwords don't match</span>
-                        </>
-                      )}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm font-semibold text-slate-700 mb-2 block">Gender</label>
+                      <select
+                        value={mobileFormData.gender}
+                        onChange={(e) => handleMobileInputChange('gender', e.target.value)}
+                        className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-0 outline-none transition-colors bg-white"
+                      >
+                        <option value="">Select</option>
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                        <option value="other">Other</option>
+                      </select>
                     </div>
+                    <div>
+                      <label className="text-sm font-semibold text-slate-700 mb-2 block">Category</label>
+                      <select
+                        value={mobileFormData.category}
+                        onChange={(e) => handleMobileInputChange('category', e.target.value)}
+                        className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-0 outline-none transition-colors bg-white"
+                      >
+                        <option value="">Select</option>
+                        <option value="General">General</option>
+                        <option value="OBC">OBC</option>
+                        <option value="SC">SC</option>
+                        <option value="ST">ST</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2">
+                      <DollarSign className="w-4 h-4 text-emerald-600" />
+                      Annual Income (₹)
+                    </label>
+                    <input
+                      type="number"
+                      value={mobileFormData.annual_income}
+                      onChange={(e) => handleMobileInputChange('annual_income', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-0 outline-none transition-colors"
+                      placeholder="500000"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2">
+                        <Lock className="w-4 h-4 text-emerald-600" />
+                        Password <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="password"
+                        value={mobileFormData.password}
+                        onChange={(e) => handleMobileInputChange('password', e.target.value)}
+                        className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-0 outline-none transition-colors"
+                        placeholder="••••••••"
+                      />
+                    </div>
+                    <div>
+                      <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2">
+                        <Lock className="w-4 h-4 text-emerald-600" />
+                        Confirm <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="password"
+                        value={mobileFormData.confirmPassword}
+                        onChange={(e) => handleMobileInputChange('confirmPassword', e.target.value)}
+                        className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-0 outline-none transition-colors"
+                        placeholder="••••••••"
+                      />
+                    </div>
+                  </div>
+
+                  {mobileFormData.password && mobileFormData.confirmPassword && mobileFormData.password !== mobileFormData.confirmPassword && (
+                    <p className="text-red-500 text-sm flex items-center gap-1">
+                      <X className="w-4 h-4" /> Passwords don't match
+                    </p>
                   )}
                 </div>
 
                 <button
-                  onClick={handleMobileRegister}
+                  onClick={nextMobileStep}
                   disabled={!mobileFormData.name || !mobileFormData.password || mobileFormData.password !== mobileFormData.confirmPassword}
                   className={cn(
                     'w-full py-4 rounded-xl font-semibold text-white',
@@ -889,9 +1054,523 @@ const Register = () => {
                     'flex items-center justify-center gap-2 transition-all'
                   )}
                 >
-                  <Shield className="w-5 h-5" />
-                  <span>Create Account</span>
+                  Continue
+                  <ChevronRight className="w-5 h-5" />
                 </button>
+              </div>
+            </GlowCard>
+          )}
+
+          {/* Step 4: Location */}
+          {mobileStep === 4 && (
+            <GlowCard>
+              <div className="p-6 space-y-6">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-800 mb-2">Farm Location</h2>
+                  <p className="text-slate-500 text-sm">Where is your farm located?</p>
+                </div>
+
+                <div className="grid gap-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2">
+                        <Building2 className="w-4 h-4 text-blue-600" />
+                        State <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={mobileFormData.state}
+                        onChange={(e) => handleMobileInputChange('state', e.target.value)}
+                        className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:ring-0 outline-none transition-colors"
+                        placeholder="Madhya Pradesh"
+                      />
+                    </div>
+                    <div>
+                      <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2">
+                        <Building2 className="w-4 h-4 text-blue-600" />
+                        District <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={mobileFormData.district}
+                        onChange={(e) => handleMobileInputChange('district', e.target.value)}
+                        className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:ring-0 outline-none transition-colors"
+                        placeholder="Indore"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2">
+                        <Home className="w-4 h-4 text-blue-600" />
+                        Village <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={mobileFormData.village}
+                        onChange={(e) => handleMobileInputChange('village', e.target.value)}
+                        className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:ring-0 outline-none transition-colors"
+                        placeholder="Khajrana"
+                      />
+                    </div>
+                    <div>
+                      <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2">
+                        <MapPin className="w-4 h-4 text-blue-600" />
+                        Pincode <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={mobileFormData.pincode}
+                        onChange={(e) => handleMobileInputChange('pincode', e.target.value.replace(/\D/g, ''))}
+                        className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:ring-0 outline-none transition-colors"
+                        placeholder="452001"
+                        maxLength={6}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 mb-2">
+                      <Ruler className="w-4 h-4 text-blue-600" />
+                      Land Size (Acres)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={mobileFormData.land_size_acres}
+                      onChange={(e) => handleMobileInputChange('land_size_acres', e.target.value)}
+                      className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:ring-0 outline-none transition-colors"
+                      placeholder="2.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={prevMobileStep}
+                    className="flex-1 py-3 rounded-xl font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                    Back
+                  </button>
+                  <button
+                    onClick={nextMobileStep}
+                    disabled={!mobileFormData.state || !mobileFormData.district || !mobileFormData.village || !mobileFormData.pincode}
+                    className={cn(
+                      'flex-1 py-3 rounded-xl font-semibold text-white',
+                      'bg-gradient-to-r from-blue-500 to-cyan-500',
+                      'shadow-lg shadow-blue-500/25',
+                      'disabled:opacity-50 disabled:cursor-not-allowed',
+                      'flex items-center justify-center gap-2 transition-all'
+                    )}
+                  >
+                    Continue
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+            </GlowCard>
+          )}
+
+          {/* Step 5: Species Selection */}
+          {mobileStep === 5 && (
+            <GlowCard>
+              <div className="p-6 space-y-6">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-800 mb-2">Select Livestock Type</h2>
+                  <p className="text-slate-500 text-sm">What type of livestock do you raise?</p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-4">
+                  {[
+                    { value: 'poultry', label: 'Poultry', Icon: Bird, color: 'amber' },
+                    { value: 'pig', label: 'Pig', Icon: PiggyBank, color: 'pink' },
+                    { value: 'both', label: 'Both', Icon: UsersIcon, color: 'emerald' },
+                  ].map(({ value, label, Icon, color }) => (
+                    <button
+                      key={value}
+                      onClick={() => handleMobileInputChange('species_type', value)}
+                      className={cn(
+                        'p-4 rounded-xl border-2 text-center transition-all',
+                        mobileFormData.species_type === value
+                          ? `border-${color}-500 bg-${color}-50 shadow-lg`
+                          : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                      )}
+                    >
+                      <div className={cn(
+                        'w-12 h-12 rounded-xl mx-auto mb-3 flex items-center justify-center',
+                        mobileFormData.species_type === value
+                          ? `bg-gradient-to-br from-${color}-500 to-${color}-600 shadow-lg`
+                          : 'bg-slate-100'
+                      )}>
+                        <Icon className={cn(
+                          'w-6 h-6',
+                          mobileFormData.species_type === value ? 'text-white' : 'text-slate-500'
+                        )} />
+                      </div>
+                      <p className={cn(
+                        'font-semibold text-sm',
+                        mobileFormData.species_type === value ? 'text-slate-800' : 'text-slate-600'
+                      )}>{label}</p>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={prevMobileStep}
+                    className="flex-1 py-3 rounded-xl font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                    Back
+                  </button>
+                  <button
+                    onClick={nextMobileStep}
+                    disabled={!mobileFormData.species_type}
+                    className={cn(
+                      'flex-1 py-3 rounded-xl font-semibold text-white',
+                      'bg-gradient-to-r from-blue-500 to-cyan-500',
+                      'shadow-lg shadow-blue-500/25',
+                      'disabled:opacity-50 disabled:cursor-not-allowed',
+                      'flex items-center justify-center gap-2 transition-all'
+                    )}
+                  >
+                    Continue
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+            </GlowCard>
+          )}
+
+          {/* Step 6: Livestock Details */}
+          {mobileStep === 6 && (
+            <GlowCard>
+              <div className="p-6 space-y-6">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-800 mb-2">Livestock Details</h2>
+                  <p className="text-slate-500 text-sm">Tell us about your farm setup</p>
+                </div>
+
+                {/* Poultry Section */}
+                {(mobileFormData.species_type === 'poultry' || mobileFormData.species_type === 'both') && (
+                  <div className="space-y-4 p-4 rounded-xl bg-amber-50 border border-amber-200">
+                    <h3 className="font-semibold text-amber-800 flex items-center gap-2">
+                      <Bird className="w-5 h-5" />
+                      Poultry Details
+                    </h3>
+                    <div className="grid grid-cols-2 gap-3">
+                      <select
+                        value={mobileFormData.poultry_production_type}
+                        onChange={(e) => handleMobileInputChange('poultry_production_type', e.target.value)}
+                        className="px-3 py-2.5 rounded-lg border-2 border-amber-200 focus:border-amber-500 bg-white text-sm"
+                      >
+                        <option value="">Production Type</option>
+                        <option value="layers">Layers</option>
+                        <option value="broilers">Broilers</option>
+                        <option value="breeders">Breeders</option>
+                        <option value="desi">Desi/Backyard</option>
+                      </select>
+                      <input
+                        type="number"
+                        placeholder="Flock Size"
+                        value={mobileFormData.poultry_flock_size}
+                        onChange={(e) => handleMobileInputChange('poultry_flock_size', e.target.value)}
+                        className="px-3 py-2.5 rounded-lg border-2 border-amber-200 focus:border-amber-500 text-sm"
+                      />
+                      <select
+                        value={mobileFormData.poultry_housing_type}
+                        onChange={(e) => handleMobileInputChange('poultry_housing_type', e.target.value)}
+                        className="px-3 py-2.5 rounded-lg border-2 border-amber-200 focus:border-amber-500 bg-white text-sm"
+                      >
+                        <option value="">Housing Type</option>
+                        <option value="open">Open House</option>
+                        <option value="closed">Closed/Environment Controlled</option>
+                        <option value="semi-closed">Semi-closed</option>
+                      </select>
+                      <select
+                        value={mobileFormData.poultry_batching_system}
+                        onChange={(e) => handleMobileInputChange('poultry_batching_system', e.target.value)}
+                        className="px-3 py-2.5 rounded-lg border-2 border-amber-200 focus:border-amber-500 bg-white text-sm"
+                      >
+                        <option value="">Batching System</option>
+                        <option value="all-in-all-out">All-in All-out</option>
+                        <option value="continuous">Continuous</option>
+                        <option value="multi-age">Multi-age</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                {/* Pig Section */}
+                {(mobileFormData.species_type === 'pig' || mobileFormData.species_type === 'both') && (
+                  <div className="space-y-4 p-4 rounded-xl bg-pink-50 border border-pink-200">
+                    <h3 className="font-semibold text-pink-800 flex items-center gap-2">
+                      <PiggyBank className="w-5 h-5" />
+                      Pig Details
+                    </h3>
+                    <div className="grid grid-cols-2 gap-3">
+                      <select
+                        value={mobileFormData.pig_production_type}
+                        onChange={(e) => handleMobileInputChange('pig_production_type', e.target.value)}
+                        className="px-3 py-2.5 rounded-lg border-2 border-pink-200 focus:border-pink-500 bg-white text-sm"
+                      >
+                        <option value="">Production Type</option>
+                        <option value="breeding">Breeding</option>
+                        <option value="fattening">Fattening</option>
+                        <option value="farrow-to-finish">Farrow to Finish</option>
+                        <option value="backyard">Backyard</option>
+                      </select>
+                      <input
+                        type="number"
+                        placeholder="Herd Size"
+                        value={mobileFormData.pig_herd_size}
+                        onChange={(e) => handleMobileInputChange('pig_herd_size', e.target.value)}
+                        className="px-3 py-2.5 rounded-lg border-2 border-pink-200 focus:border-pink-500 text-sm"
+                      />
+                      <select
+                        value={mobileFormData.pig_housing_type}
+                        onChange={(e) => handleMobileInputChange('pig_housing_type', e.target.value)}
+                        className="col-span-2 px-3 py-2.5 rounded-lg border-2 border-pink-200 focus:border-pink-500 bg-white text-sm"
+                      >
+                        <option value="">Housing Type</option>
+                        <option value="open">Open Housing</option>
+                        <option value="closed">Closed/Climate Controlled</option>
+                        <option value="semi-closed">Semi-closed</option>
+                        <option value="traditional">Traditional</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={prevMobileStep}
+                    className="flex-1 py-3 rounded-xl font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                    Back
+                  </button>
+                  <button
+                    onClick={nextMobileStep}
+                    className={cn(
+                      'flex-1 py-3 rounded-xl font-semibold text-white',
+                      'bg-gradient-to-r from-blue-500 to-cyan-500',
+                      'shadow-lg shadow-blue-500/25',
+                      'flex items-center justify-center gap-2 transition-all'
+                    )}
+                  >
+                    Continue
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+            </GlowCard>
+          )}
+
+          {/* Step 7: Monitoring Equipment */}
+          {mobileStep === 7 && (
+            <GlowCard>
+              <div className="p-6 space-y-6">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-800 mb-2">Monitoring Equipment</h2>
+                  <p className="text-slate-500 text-sm">What equipment do you have installed?</p>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="text-sm font-semibold text-slate-700 mb-3 block">Sensors</label>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { value: 'temperature', label: 'Temperature', icon: Thermometer },
+                        { value: 'humidity', label: 'Humidity', icon: Droplets },
+                        { value: 'motion', label: 'Motion', icon: Activity },
+                      ].map(({ value, label, icon: Icon }) => (
+                        <button
+                          key={value}
+                          onClick={() => handleMobileSensorToggle(value)}
+                          className={cn(
+                            'px-3 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2',
+                            mobileFormData.sensors.includes(value)
+                              ? 'bg-emerald-500 text-white shadow-md'
+                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          )}
+                        >
+                          <Icon className="w-4 h-4" />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-semibold text-slate-700 mb-3 block">Monitoring Equipment</label>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { value: 'cctv_ai', label: 'AI CCTV', icon: Camera },
+                        { value: 'rfid_gate', label: 'RFID Gate', icon: Wifi },
+                        { value: 'gas_leak_detector', label: 'Gas Detector', icon: Radio },
+                      ].map(({ value, label, icon: Icon }) => (
+                        <button
+                          key={value}
+                          onClick={() => handleMobileMonitoringToggle(value)}
+                          className={cn(
+                            'px-3 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2',
+                            mobileFormData.monitoring_equipment.includes(value)
+                              ? 'bg-blue-500 text-white shadow-md'
+                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          )}
+                        >
+                          <Icon className="w-4 h-4" />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={prevMobileStep}
+                    className="flex-1 py-3 rounded-xl font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                    Back
+                  </button>
+                  <button
+                    onClick={nextMobileStep}
+                    className={cn(
+                      'flex-1 py-3 rounded-xl font-semibold text-white',
+                      'bg-gradient-to-r from-blue-500 to-cyan-500',
+                      'shadow-lg shadow-blue-500/25',
+                      'flex items-center justify-center gap-2 transition-all'
+                    )}
+                  >
+                    Continue
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+            </GlowCard>
+          )}
+
+          {/* Step 8: Financial Profile */}
+          {mobileStep === 8 && (
+            <GlowCard>
+              <div className="p-6 space-y-6">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-800 mb-2">Financial Profile</h2>
+                  <p className="text-slate-500 text-sm">Help us recommend relevant schemes</p>
+                </div>
+
+                <div className="space-y-4">
+                  {/* Loan Section */}
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center">
+                          <FileText className="w-5 h-5 text-amber-600" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-slate-800">Agricultural Loan</p>
+                          <p className="text-xs text-slate-500">Do you have any active loans?</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => handleMobileInputChange('has_loan', !mobileFormData.has_loan)}
+                        className={cn(
+                          'w-12 h-7 rounded-full transition-colors relative',
+                          mobileFormData.has_loan ? 'bg-emerald-500' : 'bg-slate-300'
+                        )}
+                      >
+                        <div className={cn(
+                          'w-5 h-5 bg-white rounded-full absolute top-1 transition-transform shadow',
+                          mobileFormData.has_loan ? 'translate-x-6' : 'translate-x-1'
+                        )} />
+                      </button>
+                    </div>
+                    {mobileFormData.has_loan && (
+                      <input
+                        type="text"
+                        value={mobileFormData.loan_type}
+                        onChange={(e) => handleMobileInputChange('loan_type', e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 focus:border-amber-500 text-sm"
+                        placeholder="e.g., KCC, Agricultural Loan, etc."
+                      />
+                    )}
+                  </div>
+
+                  {/* Insurance Section */}
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+                          <Shield className="w-5 h-5 text-blue-600" />
+                        </div>
+                        <div>
+                          <p className="font-semibold text-slate-800">Livestock Insurance</p>
+                          <p className="text-xs text-slate-500">Do you have insurance coverage?</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => handleMobileInputChange('has_insurance', !mobileFormData.has_insurance)}
+                        className={cn(
+                          'w-12 h-7 rounded-full transition-colors relative',
+                          mobileFormData.has_insurance ? 'bg-emerald-500' : 'bg-slate-300'
+                        )}
+                      >
+                        <div className={cn(
+                          'w-5 h-5 bg-white rounded-full absolute top-1 transition-transform shadow',
+                          mobileFormData.has_insurance ? 'translate-x-6' : 'translate-x-1'
+                        )} />
+                      </button>
+                    </div>
+                    {mobileFormData.has_insurance && (
+                      <input
+                        type="text"
+                        value={mobileFormData.insurance_type}
+                        onChange={(e) => handleMobileInputChange('insurance_type', e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-lg border-2 border-slate-200 focus:border-blue-500 text-sm"
+                        placeholder="e.g., Livestock Insurance, PMFBY, etc."
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {/* Summary */}
+                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <div className="flex items-center gap-2 mb-2">
+                    <BadgeCheck className="w-5 h-5 text-emerald-600" />
+                    <span className="font-semibold text-emerald-800">Ready to Register!</span>
+                  </div>
+                  <p className="text-sm text-emerald-700">
+                    You've provided all the required information. Click below to complete your registration.
+                  </p>
+                </div>
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={prevMobileStep}
+                    className="flex-1 py-3 rounded-xl font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors flex items-center justify-center gap-2"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                    Back
+                  </button>
+                  <button
+                    onClick={handleMobileRegister}
+                    className={cn(
+                      'flex-1 py-4 rounded-xl font-semibold text-white',
+                      'bg-gradient-to-r from-emerald-500 to-teal-600',
+                      'shadow-lg shadow-emerald-500/25',
+                      'hover:shadow-xl hover:shadow-emerald-500/30',
+                      'flex items-center justify-center gap-2 transition-all'
+                    )}
+                  >
+                    <Shield className="w-5 h-5" />
+                    Complete Registration
+                  </button>
+                </div>
               </div>
             </GlowCard>
           )}
