@@ -156,6 +156,8 @@ const BiosecurityAssessment: React.FC<BiosecurityAssessmentProps> = ({ onComplet
       );
       toast.success('Questionnaire responses saved');
       onComplete(calculatedScore, level);
+      // Redirect to login after completion
+      window.location.href = '/login';
     } catch (error) {
       console.error('Error saving questionnaire', error);
       toast.error('Could not save questionnaire responses. Please try again.');
