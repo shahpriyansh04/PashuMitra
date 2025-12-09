@@ -13,7 +13,7 @@ exports.createSensor = async function(req, res){
  let sensorDoc = await sensor.createSensor();
  console.log(req.body);
   sensorData = req.body;
- if( !alerted && (sensorData.temperature > 28 || sensorData.humidity > 60 || sensorData.water_level_cm < 10)){
+ if( !alerted && (sensorData.temperature > 35 || sensorData.humidity > 60 || sensorData.water_level_cm < 10)){
 console.log("Alert: Temperature is too high");
   //send alert to farmer c
   console.log("Alert sent to farmer on whats app");

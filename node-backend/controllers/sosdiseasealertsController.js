@@ -67,7 +67,7 @@ exports.getAlerts30d = async function (req, res) {
   //  console.log(farmerDoc)
   console.log(IP.pythonServerBaseURL)
   let response = await axios.post(`${IP.pythonServerBaseURL}/nearby_alerts`, {
-    "db_logs": allAlerts,
+    "db_records": allAlerts,
     "current_farmer": {
       user_id: req.apiUser._id,
       farm_type: farmerDoc.species.species_type,
