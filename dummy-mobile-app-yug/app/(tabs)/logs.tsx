@@ -14,8 +14,9 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import * as Speech from 'expo-speech';
-import Voice, { SpeechResultsEvent, SpeechErrorEvent } from '@react-native-voice/voice';
+// DISABLED: Speech-to-text and text-to-speech functionality
+// import * as Speech from 'expo-speech';
+// import Voice, { SpeechResultsEvent, SpeechErrorEvent } from '@react-native-voice/voice';
 import { Card } from '@/components/Card';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
@@ -81,12 +82,12 @@ export default function LogsScreen() {
   const [isUploading, setIsUploading] = useState(false);
   const cameraRef = useRef<CameraView>(null);
 
-  // Voice & TTS States
-  const [isRecording, setIsRecording] = useState(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const [transcribedText, setTranscribedText] = useState('');
-  const [partialResults, setPartialResults] = useState('');
-  const [isTranscribing, setIsTranscribing] = useState(false);
+  // Voice & TTS States - DISABLED
+  // const [isRecording, setIsRecording] = useState(false);
+  // const [isSpeaking, setIsSpeaking] = useState(false);
+  // const [transcribedText, setTranscribedText] = useState('');
+  // const [partialResults, setPartialResults] = useState('');
+  // const [isTranscribing, setIsTranscribing] = useState(false);
 
   // Data States
   const [activityLogs, setActivityLogs] = useState<any[]>([]);
@@ -216,193 +217,193 @@ export default function LogsScreen() {
     }
   }, [activeTab]);
 
-  // Voice recognition setup
-  useEffect(() => {
-    const onSpeechResults = (e: SpeechResultsEvent) => {
-      if (e.value && e.value.length > 0) {
-        setTranscribedText(e.value[0]);
-        setIsTranscribing(false);
-      }
-    };
+  // Voice recognition setup - DISABLED
+  // useEffect(() => {
+  //   const onSpeechResults = (e: SpeechResultsEvent) => {
+  //     if (e.value && e.value.length > 0) {
+  //       setTranscribedText(e.value[0]);
+  //       setIsTranscribing(false);
+  //     }
+  //   };
 
-    const onSpeechPartialResults = (e: SpeechResultsEvent) => {
-      if (e.value && e.value.length > 0) {
-        setPartialResults(e.value[0]);
-      }
-    };
+  //   const onSpeechPartialResults = (e: SpeechResultsEvent) => {
+  //     if (e.value && e.value.length > 0) {
+  //       setPartialResults(e.value[0]);
+  //     }
+  //   };
 
-    const onSpeechError = (e: SpeechErrorEvent) => {
-      console.error('Speech recognition error:', e.error);
-      setIsRecording(false);
-      setIsTranscribing(false);
-      if (e.error?.message) {
-        Alert.alert('Speech Error', e.error.message);
-      }
-    };
+  //   const onSpeechError = (e: SpeechErrorEvent) => {
+  //     console.error('Speech recognition error:', e.error);
+  //     setIsRecording(false);
+  //     setIsTranscribing(false);
+  //     if (e.error?.message) {
+  //       Alert.alert('Speech Error', e.error.message);
+  //     }
+  //   };
 
-    const onSpeechEnd = () => {
-      setIsRecording(false);
-      if (partialResults && !transcribedText) {
-        setTranscribedText(partialResults);
-      }
-      setIsTranscribing(false);
-    };
+  //   const onSpeechEnd = () => {
+  //     setIsRecording(false);
+  //     if (partialResults && !transcribedText) {
+  //       setTranscribedText(partialResults);
+  //     }
+  //     setIsTranscribing(false);
+  //   };
 
-    Voice.onSpeechResults = onSpeechResults;
-    Voice.onSpeechPartialResults = onSpeechPartialResults;
-    Voice.onSpeechError = onSpeechError;
-    Voice.onSpeechEnd = onSpeechEnd;
+  //   Voice.onSpeechResults = onSpeechResults;
+  //   Voice.onSpeechPartialResults = onSpeechPartialResults;
+  //   Voice.onSpeechError = onSpeechError;
+  //   Voice.onSpeechEnd = onSpeechEnd;
 
-    return () => {
-      Voice.destroy().then(Voice.removeAllListeners);
-    };
-  }, [partialResults, transcribedText]);
+  //   return () => {
+  //     Voice.destroy().then(Voice.removeAllListeners);
+  //   };
+  // }, [partialResults, transcribedText]);
 
-  // --- VOICE LOGIC ---
-  const handleVoiceRecording = async () => {
-    if (isRecording) {
-      try {
-        await Voice.stop();
-        setIsRecording(false);
-        setIsTranscribing(true);
-        if (!transcribedText && partialResults) {
-          setTranscribedText(partialResults);
-        }
-      } catch (error) {
-        console.error('Error stopping voice:', error);
-        setIsRecording(false);
-        setIsTranscribing(false);
-      }
-    } else {
-      try {
-        setTranscribedText('');
-        setPartialResults('');
-        await Voice.start('en-US');
-        setIsRecording(true);
-      } catch (error: any) {
-        console.error('Error starting voice:', error);
-        Alert.alert('Error', 'Failed to start speech recognition. Please check microphone permissions.');
-      }
-    }
-  };
+  // --- VOICE LOGIC --- DISABLED
+  // const handleVoiceRecording = async () => {
+  //   if (isRecording) {
+  //     try {
+  //       await Voice.stop();
+  //       setIsRecording(false);
+  //       setIsTranscribing(true);
+  //       if (!transcribedText && partialResults) {
+  //         setTranscribedText(partialResults);
+  //       }
+  //     } catch (error) {
+  //       console.error('Error stopping voice:', error);
+  //       setIsRecording(false);
+  //       setIsTranscribing(false);
+  //     }
+  //   } else {
+  //     try {
+  //       setTranscribedText('');
+  //       setPartialResults('');
+  //       await Voice.start('en-US');
+  //       setIsRecording(true);
+  //     } catch (error: any) {
+  //       console.error('Error starting voice:', error);
+  //       Alert.alert('Error', 'Failed to start speech recognition. Please check microphone permissions.');
+  //     }
+  //   }
+  // };
 
-  const speakText = () => {
-    if (isSpeaking) {
-      Speech.stop();
-      setIsSpeaking(false);
-    } else {
-      setIsSpeaking(true);
-      Speech.speak(transcribedText, {
-        onDone: () => { setIsSpeaking(false) },
-        onError: () => setIsSpeaking(false),
-      });
-    }
-  };
+  // const speakText = () => {
+  //   if (isSpeaking) {
+  //     Speech.stop();
+  //     setIsSpeaking(false);
+  //   } else {
+  //     setIsSpeaking(true);
+  //     Speech.speak(transcribedText, {
+  //       onDone: () => { setIsSpeaking(false) },
+  //       onError: () => setIsSpeaking(false),
+  //     });
+  //   }
+  // };
 
-  const saveVoiceLog = async () => {
-    if (!transcribedText) return;
-    try {
-      // For inventory_log, use the special endpoint
-      if (inventoryForm.type === 'food'  || inventoryForm.type==="tool") {
-        try {
-          await api.post('/activity/create-inventory-log', {
-            activity_type: inventoryForm.type,
-            value: transcribedText.trim(),
-          });
+  // const saveVoiceLog = async () => {
+  //   if (!transcribedText) return;
+  //   try {
+  //     // For inventory_log, use the special endpoint
+  //     if (inventoryForm.type === 'food'  || inventoryForm.type==="tool") {
+  //       try {
+  //         await api.post('/activity/create-inventory-log', {
+  //           activity_type: inventoryForm.type,
+  //           value: transcribedText.trim(),
+  //         });
 
-          Alert.alert("Success", "Voice note saved!", [
-            { text: 'OK', onPress: () => {
-              setTranscribedText('');
-              setPartialResults('');
-              setLogType(null);
-              fetchActivityLogs();
-            }}
-          ]);
-          return; // Exit early on success
-        } catch (error: any) {
-          // Handle 409 as success case (pending verification for new source)
-          if (error.response?.status === 409) {
-            console.log('409 Response received (voice):', error.response?.data);
+  //         Alert.alert("Success", "Voice note saved!", [
+  //           { text: 'OK', onPress: () => {
+  //             setTranscribedText('');
+  //             setPartialResults('');
+  //             setLogType(null);
+  //             fetchActivityLogs();
+  //           }}
+  //         ]);
+  //         return; // Exit early on success
+  //       } catch (error: any) {
+  //         // Handle 409 as success case (pending verification for new source)
+  //         if (error.response?.status === 409) {
+  //           console.log('409 Response received (voice):', error.response?.data);
 
-            // Extract pending ID from response
-            const responseData = error.response?.data;
-            const pendingId =
-              responseData?.data?.activity?._id ||
-              responseData?.data?.activity?.id ||
-              responseData?.data?._id ||
-              responseData?.data?.id ||
-              responseData?._id ||
-              responseData?.id ||
-              responseData?.message?.match(/id[:\s]+([a-f0-9]{24})/i)?.[1];
+  //           // Extract pending ID from response
+  //           const responseData = error.response?.data;
+  //           const pendingId =
+  //             responseData?.data?.activity?._id ||
+  //             responseData?.data?.activity?.id ||
+  //             responseData?.data?._id ||
+  //             responseData?.data?.id ||
+  //             responseData?._id ||
+  //             responseData?.id ||
+  //             responseData?.message?.match(/id[:\s]+([a-f0-9]{24})/i)?.[1];
 
-            console.log('Extracted pending ID (voice):', pendingId);
+  //           console.log('Extracted pending ID (voice):', pendingId);
 
-            if (pendingId) {
-              try {
-                // Get existing pending items from AsyncStorage
-                const existingData = await AsyncStorage.getItem('pendingInventoryVerifications');
-                const pendingItems = existingData ? JSON.parse(existingData) : [];
+  //           if (pendingId) {
+  //             try {
+  //               // Get existing pending items from AsyncStorage
+  //               const existingData = await AsyncStorage.getItem('pendingInventoryVerifications');
+  //               const pendingItems = existingData ? JSON.parse(existingData) : [];
 
-                // Check if this ID already exists to avoid duplicates
-                if (!pendingItems.some((item: any) => item.id === pendingId)) {
-                  const newPendingItem = {
-                    id: pendingId,
-                    transcribed_text: transcribedText.trim(),
-                    date_of_purchase: new Date().toISOString().slice(0, 10),
-                    timestamp: new Date().toISOString(),
-                  };
+  //               // Check if this ID already exists to avoid duplicates
+  //               if (!pendingItems.some((item: any) => item.id === pendingId)) {
+  //                 const newPendingItem = {
+  //                   id: pendingId,
+  //                   transcribed_text: transcribedText.trim(),
+  //                   date_of_purchase: new Date().toISOString().slice(0, 10),
+  //                   timestamp: new Date().toISOString(),
+  //                 };
 
-                  pendingItems.push(newPendingItem);
-                  await AsyncStorage.setItem('pendingInventoryVerifications', JSON.stringify(pendingItems));
+  //                 pendingItems.push(newPendingItem);
+  //                 await AsyncStorage.setItem('pendingInventoryVerifications', JSON.stringify(pendingItems));
 
-                  console.log('Saved to AsyncStorage (voice):', newPendingItem);
-                  console.log('All pending items:', pendingItems);
-                }
-              } catch (storageError) {
-                console.error('Error saving to AsyncStorage:', storageError);
-              }
-            }
+  //                 console.log('Saved to AsyncStorage (voice):', newPendingItem);
+  //                 console.log('All pending items:', pendingItems);
+  //               }
+  //             } catch (storageError) {
+  //               console.error('Error saving to AsyncStorage:', storageError);
+  //             }
+  //           }
 
-            Alert.alert(
-              'Pending Verification',
-              'This is a new source! Your voice log has been submitted and is pending verification. It will be added to Verified Purchases after review.',
-              [
-                {
-                  text: 'OK',
-                  onPress: () => {
-                    setTranscribedText('');
-                    setPartialResults('');
-                    setLogType(null);
-                    fetchActivityLogs();
-                  }
-                }
-              ]
-            );
-            return; // Exit early - don't treat as error
-          } else {
-            // Only throw if it's not a 409
-            throw error;
-          }
-        }
-      } else {
-        // For other log types, use the standard endpoint
-        await api.post('/activity/create', {
-          value: transcribedText
-        });
+  //           Alert.alert(
+  //             'Pending Verification',
+  //             'This is a new source! Your voice log has been submitted and is pending verification. It will be added to Verified Purchases after review.',
+  //             [
+  //               {
+  //                 text: 'OK',
+  //                 onPress: () => {
+  //                   setTranscribedText('');
+  //                   setPartialResults('');
+  //                   setLogType(null);
+  //                   fetchActivityLogs();
+  //                 }
+  //               }
+  //             ]
+  //           );
+  //           return; // Exit early - don't treat as error
+  //         } else {
+  //           // Only throw if it's not a 409
+  //           throw error;
+  //         }
+  //       }
+  //     } else {
+  //       // For other log types, use the standard endpoint
+  //       await api.post('/activity/create', {
+  //         value: transcribedText
+  //       });
 
-        Alert.alert("Success", "Voice note saved!", [
-          { text: 'OK', onPress: () => {
-            setTranscribedText('');
-            setPartialResults('');
-            setLogType(null);
-            fetchActivityLogs();
-          }}
-        ]);
-      }
-    } catch (error: any) {
-      Alert.alert("Error", error.response?.data?.message || 'Failed to save voice log');
-    }
-  };
+  //       Alert.alert("Success", "Voice note saved!", [
+  //         { text: 'OK', onPress: () => {
+  //           setTranscribedText('');
+  //           setPartialResults('');
+  //           setLogType(null);
+  //           fetchActivityLogs();
+  //         }}
+  //       ]);
+  //     }
+  //   } catch (error: any) {
+  //     Alert.alert("Error", error.response?.data?.message || 'Failed to save voice log');
+  //   }
+  // };
 
   // --- CAMERA LOGIC ---
   const openCamera = async () => {
@@ -677,7 +678,7 @@ export default function LogsScreen() {
         Object.entries(reportSummary.activityBreakdown)
           .map(([type, count]) => `• ${type}: ${count}`)
           .join('\n') +
-        '\n\nNote: PDF generation requires additional setup for React Native.',
+        // '\n\nNote: PDF generation requires additional setup for React Native.',
         [
           { text: 'OK' }
         ]
@@ -853,7 +854,22 @@ export default function LogsScreen() {
           </View>
         )}
 
-        {/* VOICE INPUT */}
+        {/* VOICE INPUT - DISABLED */}
+        {logType === 'voice' && (
+          <Card style={styles.logFormCard}>
+            <Text style={styles.formTitle}>Voice Log Entry (Disabled)</Text>
+            <Text style={styles.formSubtitle}>Voice entry functionality has been disabled.</Text>
+            <Button
+              title="Back to Options"
+              onPress={() => {
+                setLogType(null);
+              }}
+              variant="outline"
+              style={styles.backButton}
+            />
+          </Card>
+        )}
+        {/* ORIGINAL VOICE INPUT CODE - COMMENTED OUT
         {logType === 'voice' && (
           <Card style={styles.logFormCard}>
             <Text style={styles.formTitle}>Voice Log Entry</Text>
@@ -933,6 +949,7 @@ export default function LogsScreen() {
             />
           </Card>
         )}
+        */}
 
         {/* INVENTORY INPUT */}
         {logType === 'inventory' && (
