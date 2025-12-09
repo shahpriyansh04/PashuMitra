@@ -5,11 +5,34 @@ from datetime import datetime, timedelta
 import re
 
 
-def load_alerts_db(filename: str = "nearby_disease_alerts_mockdb_input.json"):
-    """Load the mock database JSON file"""
-    with open(filename, 'r', encoding='utf-8') as f:
-        return json.load(f)
-
+def get_db_records():
+    try:
+        url = "http://localhost:3000/sosdiseasealerts/get-all"
+        response = requests.get(url)
+        response.raise_for_status()
+        
+        response_data = response.json()
+        
+        # Handle different response structures
+        if isinstance(response_data, dict):
+            # If response has a 'data' field, extract it
+            if 'data' in response_data:
+                db_records = response_data['data']
+            # If response has 'alerts' field, extract it
+            elif 'alerts' in response_data:
+                db_records = response_data['alerts']
+            else:
+                db_records = response_data
+        else:
+            # Already an array
+            db_records = response_data
+        
+        print(f"Fetched {len(db_records)} disease alert records from database")
+        return db_records
+        
+    except requests.exceptions.RequestException as e:
+        print(f"Error fetching disease alerts: {e}")
+        return [] 
 
 def find_lat_long_details(pincode: str):
     """Get latitude and longitude for a pincode using OpenStreetMap API"""
@@ -54,6 +77,7 @@ def calculate_distances_and_save(current_farmer, db_records):
     results = []
     
     for record in db_records:
+        print(record)
         lat, lon = find_lat_long_details(record['pincode'])
         
         if not lat or not lon:
@@ -166,16 +190,13 @@ def main():
     # Current farmer details
     current_farmer = {
         "user_id": "CURRENT_FARMER",
-        "farm_type": "pigs",
-        "pincode": "400001",
+        "farm_type": "poultry",
+        "pincode": "400068",
         "current_date": datetime.now().strftime('%Y-%m-%d')
     }
     
-    print(f"Loading alerts database...")
-    db_records = load_alerts_db()
-    print(f"Loaded {len(db_records)} records\n")
-    
     print(f"Calculating distances for all records...")
+    db_records = get_db_records()
     intermediate_data = calculate_distances_and_save(current_farmer, db_records)
     
     print(f"\nFiltering records (within 7km, last 30 days, same farm type)...")
@@ -187,7 +208,7 @@ def main():
     for i, alert in enumerate(filtered_alerts, 1):
         print(f"[{i}] {alert['pincode']} - {alert['severity'].upper()} - {alert['reported_date']}")
         print(f"    {alert['problem_reported']}\n")
-    
+    print(filtered_alerts)
     # Save final output
     final_output = {
         "CURRENT_FARMER_ID": current_farmer['user_id'],

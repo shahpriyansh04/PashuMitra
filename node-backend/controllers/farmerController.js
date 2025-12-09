@@ -3,6 +3,7 @@ const JsonResponse = require('../helper/JsonResponse');
 const Farmer = require('../models/Farmer');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const { sendOTP, verifyOTP } = require('../helper/otpService');
 
 const tokenLasts = '365d';
 
@@ -363,6 +364,357 @@ exports.getFarmerByPhone = async function (req, res) {
 
     new JsonResponse(req, res).jsonSuccess(response, 'Farmer details retrieved successfully');
   } catch (error) {
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Register farmer by phone number without Aadhar card requirement
+ * Requires: phone, password, species_type, location details (district, state, village, pincode)
+ * Optional: name, email, gender, category, annual_income, land_size_acres, poultry/pig details, sensors, etc.
+ */
+exports.registerByPhone = async function (req, res) {
+  try {
+    // Password is mandatory for signup
+    const rawPassword = req.body.password;
+    if (!rawPassword) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'password is required for signup';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Phone number is mandatory
+    const phone = req.body.phone;
+    if (!phone) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'phone is required for signup';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Required species data
+    const species_type = req.body.species_type || 'poultry';
+    if (!['poultry', 'pig', 'both'].includes(species_type)) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'species_type must be poultry, pig, or both';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Required location data
+    const district = req.body.district;
+    const state = req.body.state;
+    if (!district || !state) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'district and state are required for signup';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Check if phone already exists
+    let farmerModel = new Farmer({ personal_details: { phone } });
+    const phoneExists = await farmerModel.doesPhoneExist(phone);
+    if (phoneExists) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'phone already exists';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    console.log('[REGISTER_BY_PHONE] Registering farmer with phone:', phone);
+
+    // Build farmer data without Aadhar fields
+    const farmerData = {
+      personal_details: {
+        name: req.body.name || '',
+        phone: phone,
+        email: req.body.email || '',
+        gender: req.body.gender || null,
+        category: req.body.category || null,
+        annual_income: req.body.annual_income || null
+      },
+      location: {
+        land_size_acres: req.body.land_size_acres || 0,
+        village: req.body.village || '',
+        district: district,
+        state: state,
+        pincode: req.body.pincode || ''
+      },
+      species: {
+        species_type: species_type,
+        poultry_details: {
+          production_type: req.body.poultry_production_type || null,
+          flock_size: req.body.poultry_flock_size || null,
+          housing_type: req.body.poultry_housing_type || null,
+          batching_system: req.body.poultry_batching_system || null
+        },
+        pig_details: {
+          production_type: req.body.pig_production_type || null,
+          herd_size: req.body.pig_herd_size || null,
+          housing_type: req.body.pig_housing_type || null
+        }
+      },
+      monitoring: {
+        sensors: Array.isArray(req.body.sensors) ? req.body.sensors : [],
+        monitoring_equipment: Array.isArray(req.body.monitoring_equipment) ? req.body.monitoring_equipment : []
+      },
+      financial_profile: {
+        has_loan: req.body.has_loan === 'true' || req.body.has_loan === true || false,
+        has_insurance: req.body.has_insurance === 'true' || req.body.has_insurance === true || false,
+        loan_type: req.body.loan_type || null,
+        insurance_type: req.body.insurance_type || null
+      },
+      password: rawPassword,
+      role: 'farmer'
+    };
+
+    // Save to database using Mongoose model
+    const mongoose = require('mongoose');
+    const FarmerModel = mongoose.model('Farmer');
+    const mongooseFarmer = new FarmerModel(farmerData);
+
+    console.log('[REGISTER_BY_PHONE] Saving farmer data...');
+    const saved = await mongooseFarmer.save();
+
+    console.log('[REGISTER_BY_PHONE] Farmer registered successfully with ID:', saved._id);
+
+    // Generate JWT token
+    const token = jwt.sign({ _id: saved._id, name: saved.personal_details.name }, process.env.JWTSECRET, { expiresIn: tokenLasts });
+    
+    // Set httpOnly cookie
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'Lax',
+      maxAge: 1000 * 60 * 60 * 24 * 365
+    });
+
+    const tokenData = { token, id: saved._id, name: saved.personal_details.name, role: 'farmer' };
+    new JsonResponse(req, res).jsonSuccess(tokenData, 'Register success');
+  } catch (error) {
+    console.log('[REGISTER_BY_PHONE] Full error:', error);
+    console.log('[REGISTER_BY_PHONE] Error code:', error.code);
+    console.log('[REGISTER_BY_PHONE] Error keyPattern:', error.keyPattern);
+    console.log('[REGISTER_BY_PHONE] Error keyValue:', error.keyValue);
+
+    // Handle duplicate key error specifically
+    if (error.code === 11000) {
+      if (error.keyPattern && error.keyPattern['personal_details.phone']) {
+        res.locals.data = { isValid: false };
+        res.locals.message = 'A farmer with this phone number already exists.';
+        return new JsonResponse(req, res).jsonError();
+      }
+    }
+
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || error;
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Send OTP to phone number for OTP-based registration
+ * POST /farmer/send-otp
+ * Body: { phone: "9876543210" }
+ */
+exports.sendOtpForRegistration = async function (req, res) {
+  try {
+    const phone = req.body.phone;
+
+    if (!phone) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'phone is required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Validate phone is 10 digits
+    const cleanedPhone = phone.replace(/\D/g, '');
+    if (cleanedPhone.length !== 10) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'phone must be 10 digits';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    console.log('[OTP_REGISTRATION] Sending OTP to phone:', phone);
+
+    // Check if phone already exists
+    let farmerModel = new Farmer({ personal_details: { phone: cleanedPhone } });
+    const phoneExists = await farmerModel.doesPhoneExist(cleanedPhone);
+    if (phoneExists) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'phone already exists';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Send OTP via Twilio
+    const result = await sendOTP(cleanedPhone);
+
+    if (result.success) {
+      console.log('[OTP_REGISTRATION] OTP sent successfully to phone:', phone);
+      return new JsonResponse(req, res).jsonSuccess({ phone: cleanedPhone }, result.message);
+    } else {
+      console.log('[OTP_REGISTRATION] Error sending OTP:', result.message);
+      res.locals.data = { isValid: false };
+      res.locals.message = result.message;
+      return new JsonResponse(req, res).jsonError();
+    }
+  } catch (error) {
+    console.error('[OTP_REGISTRATION] Error in sendOtpForRegistration:', error.message);
+    res.locals.data = { isValid: false };
+    res.locals.message = error.message || 'Error sending OTP';
+    new JsonResponse(req, res).jsonError();
+  }
+};
+
+/**
+ * Verify OTP and register farmer
+ * POST /farmer/verify-otp-and-register
+ * Body: { 
+ *   phone: "9876543210", 
+ *   otp: "123456",
+ *   password: "securePassword123",
+ *   name: "Farmer Name",
+ *   species_type: "poultry",
+ *   state: "Madhya Pradesh",
+ *   district: "Indore",
+ *   village: "Village Name",
+ *   pincode: "452001",
+ *   ... other optional fields
+ * }
+ */
+exports.verifyOtpAndRegister = async function (req, res) {
+  try {
+    const { phone, otp } = req.body;
+
+    if (!phone || !otp) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'phone and otp are required';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Validate phone is 10 digits
+    const cleanedPhone = phone.replace(/\D/g, '');
+    if (cleanedPhone.length !== 10) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'phone must be 10 digits';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    console.log('[OTP_REGISTRATION] Verifying OTP for phone:', cleanedPhone);
+
+    // Verify OTP
+    const verifyResult = await verifyOTP(cleanedPhone, otp);
+    if (!verifyResult.success) {
+      res.locals.data = { isValid: false };
+      res.locals.message = verifyResult.message;
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    console.log('[OTP_REGISTRATION] OTP verified successfully. Proceeding with registration for phone:', cleanedPhone);
+
+    // OTP verified! Now proceed with registration
+    // Use the registerByPhone logic here with cleaned phone
+    const password = req.body.password;
+    if (!password) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'password is required for signup';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const species_type = req.body.species_type || 'poultry';
+    if (!['poultry', 'pig', 'both'].includes(species_type)) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'species_type must be poultry, pig, or both';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    const district = req.body.district;
+    const state = req.body.state;
+    if (!district || !state) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'district and state are required for signup';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Check if phone already exists (double check)
+    let farmerModel = new Farmer({ personal_details: { phone: cleanedPhone } });
+    const phoneExists = await farmerModel.doesPhoneExist(cleanedPhone);
+    if (phoneExists) {
+      res.locals.data = { isValid: false };
+      res.locals.message = 'phone already exists';
+      return new JsonResponse(req, res).jsonError();
+    }
+
+    // Build farmer data
+    const farmerData = {
+      personal_details: {
+        name: req.body.name || '',
+        phone: cleanedPhone,
+        email: req.body.email || '',
+        gender: req.body.gender || null,
+        category: req.body.category || null,
+        annual_income: req.body.annual_income || null
+      },
+      location: {
+        land_size_acres: req.body.land_size_acres || 0,
+        village: req.body.village || '',
+        district: district,
+        state: state,
+        pincode: req.body.pincode || ''
+      },
+      species: {
+        species_type: species_type,
+        poultry_details: {
+          production_type: req.body.poultry_production_type || null,
+          flock_size: req.body.poultry_flock_size || null,
+          housing_type: req.body.poultry_housing_type || null,
+          batching_system: req.body.poultry_batching_system || null
+        },
+        pig_details: {
+          production_type: req.body.pig_production_type || null,
+          herd_size: req.body.pig_herd_size || null,
+          housing_type: req.body.pig_housing_type || null
+        }
+      },
+      monitoring: {
+        sensors: Array.isArray(req.body.sensors) ? req.body.sensors : [],
+        monitoring_equipment: Array.isArray(req.body.monitoring_equipment) ? req.body.monitoring_equipment : []
+      },
+      financial_profile: {
+        has_loan: req.body.has_loan === 'true' || req.body.has_loan === true || false,
+        has_insurance: req.body.has_insurance === 'true' || req.body.has_insurance === true || false,
+        loan_type: req.body.loan_type || null,
+        insurance_type: req.body.insurance_type || null
+      },
+      password: password,
+      role: 'farmer'
+    };
+
+    // Save to database
+    const mongoose = require('mongoose');
+    const FarmerModel = mongoose.model('Farmer');
+    const mongooseFarmer = new FarmerModel(farmerData);
+
+    console.log('[OTP_REGISTRATION] Saving farmer data...');
+    const saved = await mongooseFarmer.save();
+
+    console.log('[OTP_REGISTRATION] Farmer registered successfully via OTP with ID:', saved._id);
+
+    // Return success message - ask user to login
+    return new JsonResponse(req, res).jsonSuccess(
+      { id: saved._id, phone: cleanedPhone },
+      'Registration successful! Please login with your phone number and password.'
+    );
+  } catch (error) {
+    console.error('[OTP_REGISTRATION] Error in verifyOtpAndRegister:', error.message);
+    
+    // Handle duplicate key error
+    if (error.code === 11000) {
+      if (error.keyPattern && error.keyPattern['personal_details.phone']) {
+        res.locals.data = { isValid: false };
+        res.locals.message = 'A farmer with this phone number already exists.';
+        return new JsonResponse(req, res).jsonError();
+      }
+    }
+
     res.locals.data = { isValid: false };
     res.locals.message = error.message || error;
     new JsonResponse(req, res).jsonError();

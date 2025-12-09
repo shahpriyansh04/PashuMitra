@@ -3,8 +3,10 @@ from fastapi import FastAPI, HTTPException, Body, Request
 from fastapi.middleware.cors import CORSMiddleware
 import requests
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, List, Dict, Any
 import uvicorn
+import json
+import os
 from vaccine_prediction import (
     get_farmer_context,
     get_disease_data,
@@ -13,6 +15,11 @@ from vaccine_prediction import (
     get_disease_info_via_llm
 )
 from main_router import QueryRouter
+from nearby_disease_alerts import (
+    calculate_distances_and_save,
+    filter_records
+)
+import scrape_gov_schemes
 
 app = FastAPI(title="Vaccine Roadmap & Disease Forecast API")
 
@@ -32,6 +39,10 @@ class ForecastRequest(BaseModel):
 class VaccineRoadmapRequest(BaseModel):
     farmer_id: Optional[str] = "692ad38336ce3cb17f5ff7c1"
     month: Optional[str] = "jan"
+
+class NearbyAlertsRequest(BaseModel):
+    current_farmer: Dict[str, Any]
+    db_records: List[Dict[str, Any]]
 
 router = QueryRouter(api_base_url="http://localhost:3000")
 
@@ -172,6 +183,54 @@ async def vaccine_roadmap_before_forecast(request: VaccineRoadmapRequest = Body(
   
       raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
+@app.post("/nearby_alerts")
+async def nearby_alerts(request: NearbyAlertsRequest):
+    """
+    Calculate and filter nearby disease alerts based on farmer location and farm type
+    """
+    try:
+        current_farmer = request.current_farmer
+        db_records = request.db_records
+        
+        # Validate required fields in current_farmer
+        required_fields = ["pincode", "farm_type"]
+        for field in required_fields:
+            if field not in current_farmer:
+                raise HTTPException(status_code=400, detail=f"Missing required field in current_farmer: {field}")
+        
+        # Calculate distances for all records
+        intermediate_data = calculate_distances_and_save(current_farmer, db_records)
+        
+        if not intermediate_data:
+            return {
+                "success": True,
+                "message": "No nearby alerts found",
+                "data": {
+                    "farmer_pincode": current_farmer.get("pincode"),
+                    "farm_type": current_farmer.get("farm_type"),
+                    "alerts": []
+                }
+            }
+        
+        # Filter records by distance, date, and farm type
+        filtered_alerts = filter_records(intermediate_data, current_farmer)
+        
+        return {
+            "success": True,
+            "message": f"Found {len(filtered_alerts)} nearby disease alerts",
+            "data": {
+                "farmer_pincode": current_farmer.get("pincode"),
+                "farm_type": current_farmer.get("farm_type"),
+                "total_alerts": len(filtered_alerts),
+                "alerts": filtered_alerts
+            }
+        }
+        
+    except HTTPException as he:
+        raise he
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
 
 # @app.get("/")
 # async def health_check():
@@ -195,6 +254,43 @@ async def chat(request:Request):
     except Exception as e:
         print(e)
         raise e 
+
+@app.get("/get_all_schemes")
+async def get_all_schemes():
+    """
+    Get all government schemes. Returns cached data if available, otherwise scrapes fresh data.
+    """
+    try:
+        json_file = "government_schemes_detailed.json"
+        
+        # Check if JSON file exists
+        if os.path.exists(json_file):
+            print(f"Loading schemes from {json_file}")
+            with open(json_file, 'r', encoding='utf-8') as f:
+                schemes_data = json.load(f)
+            
+            return {
+                "success": True,
+                "message": "Schemes loaded from cache",
+                "total_schemes": len(schemes_data),
+                "data": schemes_data
+            }
+        else:
+            print("Schemes file not found. Scraping fresh data...")
+            
+            # Run the scraping process
+            schemes_data = scrape_gov_schemes.main()
+            
+            return {
+                "success": True,
+                "message": "Schemes scraped successfully",
+                "total_schemes": len(schemes_data),
+                "data": schemes_data
+            }
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error fetching schemes: {str(e)}")
+
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
 

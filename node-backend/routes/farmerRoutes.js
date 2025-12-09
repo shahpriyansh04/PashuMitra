@@ -10,6 +10,17 @@ const upload = require('../helper/multerConfig');
 router.post('/register', 
   upload.any(), 
   new TryCatch(farmerController.apiRegister).tryCatchGlobe());
+
+// Register by phone number without Aadhar card - accepts JSON or form-data
+router.post('/register-by-phone', upload.none(), new TryCatch(farmerController.registerByPhone).tryCatchGlobe());
+
+// OTP-based registration flow
+// Step 1: Send OTP to phone number
+router.post('/send-otp', upload.none(), new TryCatch(farmerController.sendOtpForRegistration).tryCatchGlobe());
+
+// Step 2: Verify OTP and complete registration
+router.post('/verify-otp-and-register', upload.none(), new TryCatch(farmerController.verifyOtpAndRegister).tryCatchGlobe());
+
 // Accept application/json or form-data (no files) for login
 router.post('/login', upload.none(), new TryCatch(farmerController.apiLogin).tryCatchGlobe());
 

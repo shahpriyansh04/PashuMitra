@@ -752,8 +752,10 @@ CRITICAL INSTRUCTIONS:
 - Do NOT diagnose anything outside the 8 diseases.
 - If multiple diseases match, explain differential diagnosis.
 - Treat Hindi-English morbidity observations normally.
-- Be extremely detailed in your reasoning.
-- Provide actionable, step-by-step recommendations.
+- Keep detailed_reasons EXTREMELY SHORT and precise (max 10-12 words per point, 3-5 points total).
+- Make implications_for_farmer descriptive but focused (3-4 sentences covering severity, risk, and urgency).
+- Provide ONLY ONE action plan (immediate_action_plan) with 5-7 clear steps.
+- Provide exactly 2 additional_measures for ongoing prevention.
 
 Return ONLY valid JSON with NO markdown, NO code blocks, NO explanations:
 
@@ -762,31 +764,29 @@ Return ONLY valid JSON with NO markdown, NO code blocks, NO explanations:
     {
       "disease_name": "string",
       "confidence_level": "high | medium | low",
-      "disease_details": "detail about what the disease is"
+      "disease_details": "1-2 sentence description of the disease"
     }
   ],
   
   "detailed_reasons": [
-    "bullet point reason 1 of why this disease was diagnosed",
-    reason 2,3... so on as many needed
+    "Short precise point (max 10-12 words)",
+    "Another short point",
+    "Keep it brief and to the point"
   ],
 
-  "implications_for_farmer": "A detailed paragraph explaining severity, mortality risk, spread potential, production loss, urgency, and why action is needed.",
+  "implications_for_farmer": "3-4 descriptive sentences covering: severity level, mortality/spread risk, production impact, and why immediate action is critical.",
 
   "immediate_action_plan": [
-    "Step 1: ...",
-    and so on as many needed
+    "Step 1: Clear, actionable instruction",
+    "Step 2: ...",
+    "Step 3: ...",
+    "Step 4: ...",
+    "Step 5: ..."
   ],
 
-  "next_steps_1_to_7_days": [
-    "Day 1–2: ...",
-    "Day 3–4: ...",
-    "Day 5–7: ...",
-    "Diagnostic plan: ...",
-    "Biosecurity upgrades: ...",
-    "Monitoring plan: ...",
-    "Record-keeping: ...",
-    "Prevention recommendations: ..."
+  "additional_measures": [
+    "First preventive measure for ongoing protection",
+    "Second preventive measure for long-term biosecurity"
   ]
 }
 
@@ -815,7 +815,7 @@ ${JSON.stringify(reportData, null, 2)}`;
       detailed_reasons: parsed.detailed_reasons || [],
       implications_for_farmer: parsed.implications_for_farmer || '',
       immediate_action_plan: parsed.immediate_action_plan || [],
-      next_steps_1_to_7_days: parsed.next_steps_1_to_7_days || []
+      additional_measures: parsed.additional_measures || []
     };
   } catch (error) {
     throw new Error(`Disease risk analysis failed: ${error.message}`);

@@ -170,10 +170,25 @@
   transform: rotateY(180deg);
 }
 
+/* Infinite scroll animation for testimonials */
+@keyframes scroll {
+  to {
+    transform: translate(calc(-50% - 12px));
+  }
+}
+
+.animate-scroll {
+  animation: scroll var(--animation-duration, 40s) var(--animation-direction, forwards) linear infinite;
+}
+
 /* PDF highlight */
 .pdf-highlight {
-  background: rgba(251, 191, 36, 0.35) !important; /* amber-400 @ ~35% opacity */
-  color: inherit;
+  background-color: rgba(251, 191, 36, 0.6) !important; /* amber-400 @ 60% opacity - more visible */
+  color: transparent !important;
+  padding: 1px 2px !important;
+  border-radius: 3px !important;
+  display: inline !important;
+  position: relative !important;
 }
 
 /* Ensure react-pdf text layer overlays the canvas */
@@ -195,6 +210,15 @@
 
 .react-pdf__Page__textContent span {
   pointer-events: none;
+  color: transparent !important;
+}
+
+.react-pdf__Page__textContent span.pdf-highlight {
+  background-color: rgba(251, 191, 36, 0.6) !important;
+  color: transparent !important;
+  padding: 1px 2px !important;
+  border-radius: 3px !important;
+  display: inline !important;
 }
 
 /* Google Translate Widget Styling - Hide all default UI */
