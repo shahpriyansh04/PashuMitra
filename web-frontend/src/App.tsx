@@ -12,6 +12,7 @@ import AIVet from './pages/AIVet';
 import Education from './pages/Education';
 import Gamification from './pages/Gamification';
 import GovernmentSchemes from './pages/GovernmentSchemes';
+import SchemeDetail from './pages/SchemeDetail';
 import VideoConference from './pages/VideoConference';
 import QRScan from './pages/QRScan';
 import ExpertSystem from './pages/ExpertSystem';
@@ -196,6 +197,16 @@ const AppContent = () => {
           <ProtectedRoute>
             <Layout>
               <GovernmentSchemes />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/schemes/:slug"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <SchemeDetail />
             </Layout>
           </ProtectedRoute>
         }
