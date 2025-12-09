@@ -15,6 +15,7 @@ import GovernmentSchemes from './pages/GovernmentSchemes';
 import VideoConference from './pages/VideoConference';
 import QRScan from './pages/QRScan';
 import ExpertSystem from './pages/ExpertSystem';
+import RiskAnalysis from './pages/RiskAnalysis';
 import { useEffect } from 'react';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -206,6 +207,16 @@ const AppContent = () => {
           <ProtectedRoute>
             <Layout>
               <ExpertSystem />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/risk-analysis"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <RiskAnalysis />
             </Layout>
           </ProtectedRoute>
         }

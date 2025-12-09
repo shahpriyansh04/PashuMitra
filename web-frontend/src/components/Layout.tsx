@@ -18,7 +18,8 @@ import {
   PawPrint,
   Brain,
   Package,
-  AlertCircle
+  AlertCircle,
+  Shield
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { mockAlerts } from '../data/mockData';
@@ -147,6 +148,11 @@ const Layout = ({ children }: LayoutProps) => {
       name: 'Gov Schemes',
       link: '/schemes',
       icon: <Landmark className="h-4 w-4 text-neutral-500 dark:text-white" />
+    },
+    {
+      name: 'Risk Analysis',
+      link: '/risk-analysis',
+      icon: <Shield className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
   ];
 
