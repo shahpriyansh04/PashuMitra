@@ -11,7 +11,7 @@ const questionnaireController = require('../controllers/questionnaireController'
 
 //Entity - Questionnaire --start
 //CRUD Operations - Questionnaire
-router.post('/create', AuthHelper.verifyToken, new TryCatch(questionnaireController.createQuestionnaire).tryCatchGlobe());
+router.post('/create', new TryCatch(questionnaireController.createQuestionnaire).tryCatchGlobe());
 router.get('/get-by-id/:id', AuthHelper.verifyToken, new TryCatch(questionnaireController.getById).tryCatchGlobe());
 router.get('/get-all', AuthHelper.verifyToken, new TryCatch(questionnaireController.getAllQuestionnaires).tryCatchGlobe());
 router.delete('/delete-by-id/:id', AuthHelper.verifyToken, new TryCatch(questionnaireController.deleteById).tryCatchGlobe());

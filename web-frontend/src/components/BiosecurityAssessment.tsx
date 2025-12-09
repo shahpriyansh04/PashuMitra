@@ -89,7 +89,7 @@ const questions: Question[] = [
 ];
 
 interface BiosecurityAssessmentProps {
-  onComplete: (score: number, complianceLevel: string) => void;
+  onComplete: (score: number, complianceLevel: string, answers: Record<number, boolean | null>) => void;
   onBack?: () => void;
 }
 

@@ -241,6 +241,22 @@ const AIVet = () => {
       console.log('Session info:', sessionInfo);
       setLoadingProgress(66.66);
 
+      // Send an intrusion alert when an unexpected device/participant joins
+      const sendDeviceJoinAlert = async (participantIdentity?: string) => {
+        try {
+          await api.post('/cctvalert/create', {
+            alertType: 'Intrusion Detection',
+            alertDesc: participantIdentity
+              ? `New device joined the call: ${participantIdentity}. Please verify this participant.`
+              : 'New device joined the call. Please verify the participant identity.',
+            riskImpactScore: 8,
+          });
+          console.log('Intrusion alert sent for participant:', participantIdentity);
+        } catch (error) {
+          console.error('Error creating intrusion alert:', error);
+        }
+      };
+
       // Function to attach video and audio tracks
       const attachTracks = () => {
         if (!streamingAvatar.room || !videoContainerRef.current) {
@@ -361,6 +377,8 @@ const AIVet = () => {
         // Listen for remote participants joining
         streamingAvatar.room.on('participantConnected', (participant) => {
           console.log('Participant connected:', participant.identity);
+          // Trigger intrusion detection alert for any new device joining the call
+          void sendDeviceJoinAlert(participant.identity);
 
           // Listen for track subscriptions
           participant.on('trackSubscribed', (track, publication) => {
