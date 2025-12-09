@@ -1287,7 +1287,6 @@ const Register = () => {
                         <option value="">Housing Type</option>
                         <option value="open">Open House</option>
                         <option value="closed">Closed/Environment Controlled</option>
-                        <option value="semi-closed">Semi-closed</option>
                       </select>
                       <select
                         value={mobileFormData.poultry_batching_system}
@@ -1337,8 +1336,6 @@ const Register = () => {
                         <option value="">Housing Type</option>
                         <option value="open">Open Housing</option>
                         <option value="closed">Closed/Climate Controlled</option>
-                        <option value="semi-closed">Semi-closed</option>
-                        <option value="traditional">Traditional</option>
                       </select>
                     </div>
                   </div>
@@ -1378,55 +1375,30 @@ const Register = () => {
                   <p className="text-slate-500 text-sm">What equipment do you have installed?</p>
                 </div>
 
-                <div className="space-y-4">
-                  <div>
-                    <label className="text-sm font-semibold text-slate-700 mb-3 block">Sensors</label>
-                    <div className="flex flex-wrap gap-2">
-                      {[
-                        { value: 'temperature', label: 'Temperature', icon: Thermometer },
-                        { value: 'humidity', label: 'Humidity', icon: Droplets },
-                        { value: 'motion', label: 'Motion', icon: Activity },
-                      ].map(({ value, label, icon: Icon }) => (
-                        <button
-                          key={value}
-                          onClick={() => handleMobileSensorToggle(value)}
-                          className={cn(
-                            'px-3 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2',
-                            mobileFormData.sensors.includes(value)
-                              ? 'bg-emerald-500 text-white shadow-md'
-                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                          )}
-                        >
-                          <Icon className="w-4 h-4" />
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="text-sm font-semibold text-slate-700 mb-3 block">Monitoring Equipment</label>
-                    <div className="flex flex-wrap gap-2">
-                      {[
-                        { value: 'cctv_ai', label: 'AI CCTV', icon: Camera },
-                        { value: 'rfid_gate', label: 'RFID Gate', icon: Wifi },
-                        { value: 'gas_leak_detector', label: 'Gas Detector', icon: Radio },
-                      ].map(({ value, label, icon: Icon }) => (
-                        <button
-                          key={value}
-                          onClick={() => handleMobileMonitoringToggle(value)}
-                          className={cn(
-                            'px-3 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2',
-                            mobileFormData.monitoring_equipment.includes(value)
-                              ? 'bg-blue-500 text-white shadow-md'
-                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                          )}
-                        >
-                          <Icon className="w-4 h-4" />
-                          {label}
-                        </button>
-                      ))}
-                    </div>
+                <div>
+                  <label className="text-sm font-semibold text-slate-700 mb-3 block">Monitoring Equipment</label>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { value: 'temperature_sensor', label: 'Temperature Sensor', icon: Thermometer },
+                      { value: 'humidity_sensor', label: 'Humidity Sensor', icon: Droplets },
+                      { value: 'ultrasonic_sensor', label: 'Ultrasonic/Proximity Sensor', icon: Radio },
+                      { value: 'cctv', label: 'CCTV Cameras', icon: Camera },
+                      { value: 'microphones', label: 'Microphones', icon: Mic },
+                    ].map(({ value, label, icon: Icon }) => (
+                      <button
+                        key={value}
+                        onClick={() => handleMobileMonitoringToggle(value)}
+                        className={cn(
+                          'px-3 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2',
+                          mobileFormData.monitoring_equipment.includes(value)
+                            ? 'bg-emerald-500 text-white shadow-md'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        )}
+                      >
+                        <Icon className="w-4 h-4" />
+                        {label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
@@ -1851,8 +1823,8 @@ const Register = () => {
 
                   {showMap && (
                     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden">
-                        <div className="p-4 border-b border-slate-200 flex justify-between items-center">
+                      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+                        <div className="p-4 border-b border-slate-200 flex justify-between items-center flex-shrink-0">
                           <h3 className="text-lg font-semibold text-slate-800">
                             {useSimpleMap ? 'Pin Farm Location' : 'Draw Farm Boundary'}
                           </h3>
@@ -1863,22 +1835,24 @@ const Register = () => {
                             <X className="w-5 h-5 text-slate-500" />
                           </button>
                         </div>
-                        <div className="h-[60vh]">
-                          {useSimpleMap ? (
-                            <SimpleMapSelector
-                              onAreaCalculated={(area, coordinates) => {
-                                handleAreaCalculated(area, coordinates);
-                                setShowMap(false);
-                              }}
-                            />
-                          ) : (
-                            <FarmBoundaryMap
-                              pincode={formData.pincode || ''}
-                              onAreaCalculated={handleAreaCalculated}
-                            />
-                          )}
+                        <div className="flex-1 overflow-y-auto min-h-0">
+                          <div className="h-[60vh] min-h-[400px]">
+                            {useSimpleMap ? (
+                              <SimpleMapSelector
+                                onAreaCalculated={(area, coordinates) => {
+                                  handleAreaCalculated(area, coordinates);
+                                  setShowMap(false);
+                                }}
+                              />
+                            ) : (
+                              <FarmBoundaryMap
+                                pincode={formData.pincode || ''}
+                                onAreaCalculated={handleAreaCalculated}
+                              />
+                            )}
+                          </div>
                         </div>
-                        <div className="p-4 border-t border-slate-200 flex justify-end space-x-3">
+                        <div className="p-4 border-t border-slate-200 flex justify-end space-x-3 flex-shrink-0">
                           <button
                             onClick={() => setShowMap(false)}
                             className="px-4 py-2 text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors"
@@ -1943,9 +1917,8 @@ const Register = () => {
                         className="w-full px-4 py-3 border-2 border-amber-200 rounded-xl focus:border-amber-500 focus:ring-0 outline-none transition-colors bg-white"
                       >
                         <option value="">Production Type</option>
-                        <option value="broiler">Broiler</option>
-                        <option value="layer">Layer</option>
-                        <option value="breeder">Breeder</option>
+                        <option value="broilers">Broilers</option>
+                        <option value="layers">Layers</option>
                         <option value="backyard">Backyard</option>
                       </select>
                       <input
@@ -1961,10 +1934,8 @@ const Register = () => {
                         className="w-full px-4 py-3 border-2 border-amber-200 rounded-xl focus:border-amber-500 focus:ring-0 outline-none transition-colors bg-white"
                       >
                         <option value="">Housing Type</option>
-                        <option value="cage">Cage System</option>
-                        <option value="deep_litter">Deep Litter</option>
-                        <option value="free_range">Free Range</option>
-                        <option value="semi_intensive">Semi-Intensive</option>
+                        <option value="open">Open</option>
+                        <option value="closed">Closed</option>
                       </select>
                       <select
                         value={formData.poultry_batching_system || ''}
@@ -1972,9 +1943,8 @@ const Register = () => {
                         className="w-full px-4 py-3 border-2 border-amber-200 rounded-xl focus:border-amber-500 focus:ring-0 outline-none transition-colors bg-white"
                       >
                         <option value="">Batching System</option>
-                        <option value="all_in_all_out">All-In All-Out</option>
+                        <option value="all-in-all-out">All-In All-Out</option>
                         <option value="continuous">Continuous</option>
-                        <option value="multiple_age">Multiple Age</option>
                       </select>
                     </div>
                   </div>
@@ -2027,65 +1997,33 @@ const Register = () => {
                 <h2 className="text-2xl font-bold text-slate-800">Monitoring Equipment</h2>
                 <p className="text-slate-600 text-sm">Select the monitoring equipment you use</p>
 
-                <div className="space-y-6">
-                  <div>
-                    <h3 className="font-semibold text-slate-700 mb-3 flex items-center gap-2">
-                      <Activity className="w-5 h-5 text-emerald-600" />
-                      Animal Sensors
-                    </h3>
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                      {[
-                        { value: 'ear_tag', label: 'Ear Tags' },
-                        { value: 'nfc', label: 'NFC Tags' },
-                        { value: 'rfid', label: 'RFID' },
-                        { value: 'gps', label: 'GPS Tracker' },
-                        { value: 'health_monitor', label: 'Health Monitor' },
-                        { value: 'other', label: 'Other' },
-                      ].map(({ value, label }) => (
-                        <button
-                          key={value}
-                          onClick={() => handleSensorToggle(value)}
-                          className={cn(
-                            'px-4 py-3 rounded-xl text-sm font-medium transition-all',
-                            formData.sensors.includes(value)
-                              ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30'
-                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                          )}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className="font-semibold text-slate-700 mb-3 flex items-center gap-2">
-                      <Camera className="w-5 h-5 text-emerald-600" />
-                      Farm Monitoring
-                    </h3>
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                      {[
-                        { value: 'cctv', label: 'CCTV', Icon: Camera },
-                        { value: 'microphones', label: 'Microphones', Icon: Mic },
-                        { value: 'temp_sensors', label: 'Temperature' },
-                        { value: 'humidity_sensors', label: 'Humidity' },
-                        { value: 'water_sensors', label: 'Water Level' },
-                        { value: 'feed_sensors', label: 'Feed Monitor' },
-                      ].map(({ value, label }) => (
-                        <button
-                          key={value}
-                          onClick={() => handleMonitoringToggle(value)}
-                          className={cn(
-                            'px-4 py-3 rounded-xl text-sm font-medium transition-all',
-                            formData.monitoring_equipment.includes(value)
-                              ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30'
-                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                          )}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
+                <div>
+                  <h3 className="font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                    <Camera className="w-5 h-5 text-emerald-600" />
+                    Monitoring Equipment
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    {[
+                      { value: 'temperature_sensor', label: 'Temperature Sensor', Icon: Thermometer },
+                      { value: 'humidity_sensor', label: 'Humidity Sensor', Icon: Droplets },
+                      { value: 'ultrasonic_sensor', label: 'Ultrasonic/Proximity Sensor', Icon: Radio },
+                      { value: 'cctv', label: 'CCTV Cameras', Icon: Camera },
+                      { value: 'microphones', label: 'Microphones', Icon: Mic },
+                    ].map(({ value, label, Icon }) => (
+                      <button
+                        key={value}
+                        onClick={() => handleMonitoringToggle(value)}
+                        className={cn(
+                          'px-4 py-3 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2',
+                          formData.monitoring_equipment.includes(value)
+                            ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/30'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        )}
+                      >
+                        {Icon && <Icon className="w-4 h-4" />}
+                        {label}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>

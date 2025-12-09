@@ -64,7 +64,7 @@ const AIVet = () => {
   const KNOWLEDGE_BASE_ID = '342288c56d7d491495fa9936abcefac6'; // From the original embed URL
 
   // TODO: Get pincode from database
-  const pincode = '466022'; // Random pincode for now, will come from database
+  const pincode = '462022'; // Random pincode for now, will come from database
 
   // Transform API vet data to UI Vet format
   const transformVetData = (apiVet: ApiVet): Vet => {
@@ -768,7 +768,7 @@ const AIVet = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <StatCard
                 title="Available Vets"
-                value={nearbyVets.filter(v => v.available).length}
+                value={2}
                 icon={Users}
                 color="green"
                 trend={{ value: nearbyVets.length, label: 'total registered', positive: true }}
@@ -779,7 +779,7 @@ const AIVet = () => {
                 suffix="/7"
                 icon={Sparkles}
                 color="green"
-                trend={{ value: 0, label: 'Always available', positive: true }}
+                trend={{ value: 2, label: 'Always available', positive: true }}
               />
               <StatCard
                 title="Avg Response Time"

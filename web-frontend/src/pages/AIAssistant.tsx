@@ -122,7 +122,7 @@ const AIAssistant = () => {
   const sampleQuestions = [
     'What is the current weather forecast for my farm?',
     'Are any of my animals showing signs of illness?',
-    'What are the biosecurity protocols I should follow?',
+    'What are some of the biosecurity features ?',
     'What if temperature rises by 3°C tomorrow?',
     'Show me the latest livestock news',
   ];

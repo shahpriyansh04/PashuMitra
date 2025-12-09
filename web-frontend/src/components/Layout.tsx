@@ -1,4 +1,4 @@
-import { ReactNode, useState, useEffect } from 'react';
+import { ReactNode, useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -61,6 +61,7 @@ const Layout = ({ children }: LayoutProps) => {
   const [showQuestionnaire, setShowQuestionnaire] = useState(false);
   const [questionnaireAnswers, setQuestionnaireAnswers] = useState<Record<number, string>>({});
   const [isSubmittingQuestionnaire, setIsSubmittingQuestionnaire] = useState(false);
+  const notificationsRef = useRef<HTMLDivElement>(null);
 
   const showToast = (message: string, type: 'success' | 'error') => {
     const id = Date.now();
@@ -117,14 +118,9 @@ const Layout = ({ children }: LayoutProps) => {
       icon: <FileText className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
     {
-      name: 'AI Assistant',
-      link: '/ai-assistant',
-      icon: <MessageSquare className="h-4 w-4 text-neutral-500 dark:text-white" />
-    },
-    {
-      name: 'Community',
-      link: '/community',
-      icon: <Users className="h-4 w-4 text-neutral-500 dark:text-white" />
+      name: 'Disease',
+      link: '/expert-system',
+      icon: <Brain className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
     {
       name: 'Vet',
@@ -132,9 +128,19 @@ const Layout = ({ children }: LayoutProps) => {
       icon: <Stethoscope className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
     {
+      name: 'AI Assistant',
+      link: '/ai-assistant',
+      icon: <MessageSquare className="h-4 w-4 text-neutral-500 dark:text-white" />
+    },
+    {
       name: 'Education',
       link: '/education',
       icon: <GraduationCap className="h-4 w-4 text-neutral-500 dark:text-white" />
+    },
+    {
+      name: 'Community',
+      link: '/community',
+      icon: <Users className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
 
     {
@@ -142,11 +148,6 @@ const Layout = ({ children }: LayoutProps) => {
       link: '/schemes',
       icon: <Landmark className="h-4 w-4 text-neutral-500 dark:text-white" />
     },
-    {
-      name: 'Disease',
-      link: '/expert-system',
-      icon: <Brain className="h-4 w-4 text-neutral-500 dark:text-white" />
-    }
   ];
 
   const handleLogout = () => {
@@ -179,6 +180,23 @@ const Layout = ({ children }: LayoutProps) => {
       window.removeEventListener('inventoryVerificationPending', handleInventoryVerificationPending);
     };
   }, []);
+
+  // Close notifications when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (notificationsRef.current && !notificationsRef.current.contains(event.target as Node)) {
+        setShowNotifications(false);
+      }
+    };
+
+    if (showNotifications) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showNotifications]);
 
   const handleVerificationClick = (verification: PendingInventoryVerification) => {
     setSelectedVerification(verification);
@@ -308,12 +326,11 @@ const Layout = ({ children }: LayoutProps) => {
         {/* Action Buttons */}
         <div className="flex items-center space-x-2 flex-shrink-0">
           {/* Notifications */}
-          <div
-            className="relative"
-            onMouseEnter={() => setShowNotifications(true)}
-            onMouseLeave={() => setShowNotifications(false)}
-          >
-            <button className="p-2.5 text-neutral-600 hover:text-green-600 transition-colors relative">
+          <div className="relative" ref={notificationsRef}>
+            <button
+              onClick={() => setShowNotifications(!showNotifications)}
+              className="p-2.5 text-neutral-600 hover:text-green-600 transition-colors relative"
+            >
               <Bell className="h-5 w-5" />
               {totalNotifications > 0 && (
                 <span className="absolute top-1.5 right-1.5 bg-red-500 text-white rounded-full text-xs w-4 h-4 flex items-center justify-center font-semibold">
@@ -322,7 +339,9 @@ const Layout = ({ children }: LayoutProps) => {
               )}
             </button>
             {showNotifications && (
-              <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-xl py-2 z-50 border border-gray-200">
+              <div
+                className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-xl py-2 z-50 border border-gray-200"
+              >
                 <div className="px-4 py-3 border-b border-gray-100 bg-gray-50 rounded-t-xl">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-gray-800">Notifications</h3>

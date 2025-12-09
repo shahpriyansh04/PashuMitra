@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Farmer } from '../types';
 import { authAPI } from '../services/api';
+import api from '../services/api';
 
 interface AuthContextType {
   farmer: Farmer | null;
@@ -45,27 +46,88 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (response.success) {
         const { token, name, id } = response.data;
 
-        // Store the token and user data
+        // Store the token
         localStorage.setItem('token', token);
 
-        // Create farmer object with the data we have
-        const farmerData: Farmer = {
-          id,
-          name,
-          phone,
-          aadharNumber: phone, // Using phone as placeholder since we don't get aadhar from login
-          pincode: '', // We'll need to fetch this from user profile later
-          farmLocation: { lat: 0, lng: 0 },
-          farmBoundary: [],
-          calculatedArea: 0,
-          species: 'poultry',
-          sensors: { earTag: false, nfc: false, other: false },
-          monitoring: { cctv: false, microphones: false },
-          createdAt: new Date().toISOString(),
-        };
+        // Fetch full farmer profile to get pincode, location, and other details
+        try {
+          const profileResponse = await api.get(`/farmer/get-by-id/${id}`);
+          const farmerProfile = profileResponse.data?.data || profileResponse.data;
 
-        setFarmer(farmerData);
-        localStorage.setItem('farmer', JSON.stringify(farmerData));
+          if (farmerProfile) {
+            // Extract data from nested structure
+            const location = farmerProfile.location || {};
+            const personalDetails = farmerProfile.personal_details || {};
+            const species = farmerProfile.species || {};
+            const monitoring = farmerProfile.monitoring || {};
+            const aadharFields = farmerProfile.aadhar_fields || {};
+
+            // Create complete farmer object with all available data
+            const farmerData: Farmer = {
+              id: id || farmerProfile._id,
+              name: name || personalDetails.name || '',
+              phone: phone || personalDetails.phone || '',
+              aadharNumber: aadharFields.aadhaar_number || aadharFields.aadhar_phone || phone,
+              pincode: location.pincode || aadharFields.aadhar_pincode || '',
+              farmLocation: farmerProfile.farm_location || location.farm_location || { lat: 0, lng: 0 },
+              farmBoundary: farmerProfile.farm_boundary || location.farm_boundary || [],
+              calculatedArea: location.land_size_acres || farmerProfile.calculated_area || 0,
+              species: species.species_type || 'poultry',
+              sensors: {
+                earTag: monitoring.sensors?.includes('ear_tag') || false,
+                nfc: monitoring.sensors?.includes('nfc') || false,
+                other: monitoring.sensors?.some((s: string) => s !== 'ear_tag' && s !== 'nfc') || false,
+              },
+              monitoring: {
+                cctv: monitoring.monitoring_equipment?.includes('cctv') || false,
+                microphones: monitoring.monitoring_equipment?.includes('microphones') || false,
+              },
+              createdAt: farmerProfile.createdAt || farmerProfile.created_at || new Date().toISOString(),
+            };
+
+            setFarmer(farmerData);
+            localStorage.setItem('farmer', JSON.stringify(farmerData));
+          } else {
+            // Fallback: Create farmer object with minimal data if profile fetch fails
+            const farmerData: Farmer = {
+              id,
+              name,
+              phone,
+              aadharNumber: phone,
+              pincode: '',
+              farmLocation: { lat: 0, lng: 0 },
+              farmBoundary: [],
+              calculatedArea: 0,
+              species: 'poultry',
+              sensors: { earTag: false, nfc: false, other: false },
+              monitoring: { cctv: false, microphones: false },
+              createdAt: new Date().toISOString(),
+            };
+
+            setFarmer(farmerData);
+            localStorage.setItem('farmer', JSON.stringify(farmerData));
+          }
+        } catch (profileError: any) {
+          console.error('Error fetching farmer profile:', profileError);
+          // Fallback: Create farmer object with minimal data if profile fetch fails
+          const farmerData: Farmer = {
+            id,
+            name,
+            phone,
+            aadharNumber: phone,
+            pincode: '',
+            farmLocation: { lat: 0, lng: 0 },
+            farmBoundary: [],
+            calculatedArea: 0,
+            species: 'poultry',
+            sensors: { earTag: false, nfc: false, other: false },
+            monitoring: { cctv: false, microphones: false },
+            createdAt: new Date().toISOString(),
+          };
+
+          setFarmer(farmerData);
+          localStorage.setItem('farmer', JSON.stringify(farmerData));
+        }
 
         return { success: true };
       } else {

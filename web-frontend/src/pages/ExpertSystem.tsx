@@ -24,6 +24,8 @@ import {
   Syringe,
   CalendarCheck,
   MapPin,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { GlowCard } from '../components/ui/glow-card';
 import { GradientText } from '../components/ui/sparkles-text';
@@ -139,6 +141,7 @@ interface VaccineRoadmapResponse {
 // Cache key and expiry duration (1 day in milliseconds)
 const EXPERT_SYSTEM_CACHE_KEY = 'expertSystemData';
 const FORECAST_CACHE_KEY = 'forecastData';
+const NEARBY_ALERTS_CACHE_KEY = 'nearbyAlertsData';
 const CACHE_EXPIRY_MS = 24 * 60 * 60 * 1000; // 1 day
 
 interface CachedExpertData {
@@ -150,6 +153,11 @@ interface CachedExpertData {
 
 interface CachedForecastData {
   data: VaccineRoadmapResponse;
+  timestamp: number;
+}
+
+interface CachedNearbyAlertsData {
+  data: any[];
   timestamp: number;
 }
 
@@ -170,6 +178,51 @@ const ExpertSystem = () => {
   const [isLoadingForecast, setIsLoadingForecast] = useState(false);
   const [cacheInfo, setCacheInfo] = useState<{ cached: boolean; timestamp?: Date } | null>(null);
   const [forecastCacheInfo, setForecastCacheInfo] = useState<{ cached: boolean; timestamp?: Date } | null>(null);
+  const [currentMapIndex, setCurrentMapIndex] = useState(0);
+  const [nearbyAlerts, setNearbyAlerts] = useState<any[]>([]);
+  const [isLoadingNearbyAlerts, setIsLoadingNearbyAlerts] = useState(false);
+
+  // Disease risk map images - extracted from public/disease_risk_maps folder
+  const diseaseRiskMaps = [
+    'african_swine_fever_January_2026.png',
+    'anthrax_January_2026.png',
+    'babesiosis_January_2026.png',
+    'black_quarter_January_2026.png',
+    'bluetongue_January_2026.png',
+    'classical_swine_fever_January_2026.png',
+    'enterotoxemia_January_2026.png',
+    'fascioliasis_January_2026.png',
+    'foot_and_mouth_disease_January_2026.png',
+    'haemorrhagic_septicaemia_January_2026.png',
+    'lumpy_skin_diseases_January_2026.png',
+    'peste_des_petits_ruminants_January_2026.png',
+    'sheep_and_goat_pox_January_2026.png',
+    'theileriosis_January_2026.png',
+    'trypanosomiasis_January_2026.png',
+  ].filter(filename => !filename.startsWith('temp_')); // Filter out temp files
+
+  // Extract disease name from filename
+  const getDiseaseName = (filename: string): string => {
+    // Remove .png extension and date suffix (e.g., _January_2026)
+    const withoutExt = filename.replace(/\.png$/, '');
+    const parts = withoutExt.split('_');
+
+    // Remove the last two parts (month and year)
+    const diseaseParts = parts.slice(0, -2);
+
+    // Join and convert to title case
+    return diseaseParts
+      .map(part => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+      .join(' ');
+  };
+
+  const handleNextMap = () => {
+    setCurrentMapIndex((prev) => (prev + 1) % diseaseRiskMaps.length);
+  };
+
+  const handlePreviousMap = () => {
+    setCurrentMapIndex((prev) => (prev - 1 + diseaseRiskMaps.length) % diseaseRiskMaps.length);
+  };
 
   // Check if cached data is valid (less than 1 day old)
   const getCachedData = (): CachedExpertData | null => {
@@ -654,6 +707,150 @@ const ExpertSystem = () => {
     return 'text-red-600';
   };
 
+  // Check if cached nearby alerts data is valid (less than 1 day old)
+  const getCachedNearbyAlerts = (): CachedNearbyAlertsData | null => {
+    try {
+      const cached = localStorage.getItem(NEARBY_ALERTS_CACHE_KEY);
+      if (!cached) return null;
+
+      const parsed: CachedNearbyAlertsData = JSON.parse(cached);
+      const now = Date.now();
+      const age = now - parsed.timestamp;
+
+      if (age < CACHE_EXPIRY_MS) {
+        return parsed;
+      } else {
+        // Cache expired, remove it
+        localStorage.removeItem(NEARBY_ALERTS_CACHE_KEY);
+        return null;
+      }
+    } catch (error) {
+      console.error('Error reading nearby alerts cache:', error);
+      return null;
+    }
+  };
+
+  // Save nearby alerts data to cache
+  const saveNearbyAlertsToCache = (alertsData: any[]) => {
+    try {
+      const cacheData: CachedNearbyAlertsData = {
+        data: alertsData,
+        timestamp: Date.now(),
+      };
+      localStorage.setItem(NEARBY_ALERTS_CACHE_KEY, JSON.stringify(cacheData));
+    } catch (error) {
+      console.error('Error saving nearby alerts to cache:', error);
+    }
+  };
+
+  // Fetch nearby disease alerts
+  const fetchNearbyAlerts = async (forceRefresh = false) => {
+    // If not forcing refresh, check cache first
+    if (!forceRefresh) {
+      const cached = getCachedNearbyAlerts();
+      if (cached) {
+        setNearbyAlerts(cached.data);
+        toast.success('Loaded from cache', { id: 'nearby-alerts', duration: 2000 });
+        return;
+      }
+    }
+
+    try {
+      setIsLoadingNearbyAlerts(true);
+      toast.loading('Fetching nearby disease alerts...', { id: 'nearby-alerts' });
+
+      // Step 1: Get farmer info from localStorage
+      let farmerId = null;
+      let farmType = 'poultry'; // default
+      let pincode = '';
+
+      const farmerStr = localStorage.getItem('farmer');
+      if (farmerStr) {
+        try {
+          const farmer = JSON.parse(farmerStr);
+          farmerId = farmer.id || farmer._id || farmer.farmer_id || farmer.farmerId;
+          farmType = farmer.species || farmer.species_type || farmer.farm_type || 'poultry';
+          pincode = farmer.pincode || '';
+        } catch (e) {
+          console.error('Error parsing farmer from localStorage:', e);
+        }
+      }
+
+      // Fallback: Try 'user' key
+      if (!farmerId) {
+        const userStr = localStorage.getItem('user');
+        if (userStr) {
+          try {
+            const user = JSON.parse(userStr);
+            farmerId = user._id || user.id || user.farmer_id || user.farmerId;
+            farmType = user.species || user.species_type || user.farm_type || 'poultry';
+            pincode = user.pincode || '';
+          } catch (e) {
+            console.error('Error parsing user from localStorage:', e);
+          }
+        }
+      }
+
+      if (!farmerId) {
+        throw new Error('Farmer ID not found. Please ensure you are logged in.');
+      }
+
+      // Step 2: Fetch alerts from node backend using farmer ID
+      const nodeBackendUrl = 'http://localhost:3000';
+      const token = localStorage.getItem('token');
+      const alertsResponse = await api.get(`${nodeBackendUrl}/sosdiseasealerts/get-all`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const dbRecords = alertsResponse.data?.data || alertsResponse.data || [];
+      console.log(dbRecords);
+      if (!Array.isArray(dbRecords)) {
+        throw new Error('Invalid response format from alerts API');
+      }
+      console.log({
+        user_id: farmerId,
+        farm_type: farmType,
+        pincode: pincode,
+      });
+
+      // Step 3: Call Python backend with formatted data
+      const pythonBackendUrl = 'http://localhost:8000';
+      const nearbyAlertsResponse = await axios.post(`${pythonBackendUrl}/nearby_alerts`, {
+        current_farmer: {
+          user_id: farmerId,
+          farm_type: farmType,
+          pincode: pincode,
+        },
+        db_records: dbRecords,
+      });
+
+      // Extract alerts from the response structure: response.data.data.alerts
+      const responseData = nearbyAlertsResponse.data?.data || {};
+      const alertsData = responseData.alerts || [];
+      const totalAlerts = responseData.total_alerts || alertsData.length;
+
+      console.log('Nearby alerts response:', nearbyAlertsResponse.data);
+      console.log('Alerts data:', alertsData);
+      const finalAlerts = Array.isArray(alertsData) ? alertsData : [];
+      setNearbyAlerts(finalAlerts);
+
+      // Save to cache
+      saveNearbyAlertsToCache(finalAlerts);
+
+      toast.success(`Found ${totalAlerts} nearby alerts`, { id: 'nearby-alerts' });
+    } catch (error: any) {
+      console.error('Error fetching nearby alerts:', error);
+      toast.error(
+        error.response?.data?.message || error.message || 'Failed to fetch nearby alerts',
+        { id: 'nearby-alerts', duration: 5000 }
+      );
+      setNearbyAlerts([]);
+    } finally {
+      setIsLoadingNearbyAlerts(false);
+    }
+  };
+
   // Fetch vaccine roadmap and expert system data on component mount
   useEffect(() => {
     // Load forecasted diseases
@@ -661,6 +858,9 @@ const ExpertSystem = () => {
 
     // Load expert system data (will use cache if valid)
     fetchExpertAnalysis(false);
+
+    // Load nearby alerts from cache (will use cache if valid)
+    fetchNearbyAlerts(false);
   }, []);
 
   // Derived, safe-access helpers
@@ -1393,6 +1593,249 @@ const ExpertSystem = () => {
                     </div>
                   ))}
                 </div>
+
+                {/* Nearby Disease Alerts */}
+                <GlowCard glowColor="red">
+                  <div className="flex items-center justify-between mb-6">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 flex items-center justify-center shadow-lg shadow-red-500/20">
+                        <AlertTriangle className="w-6 h-6 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-xl text-slate-800">Nearby Disease Alerts</h3>
+                        <p className="text-sm text-slate-500">Disease reports within your vicinity (last 30 days)</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => fetchNearbyAlerts(true)}
+                      disabled={isLoadingNearbyAlerts}
+                      className={cn(
+                        'flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm border-2 transition-all',
+                        isLoadingNearbyAlerts
+                          ? 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed'
+                          : 'bg-white border-red-300 text-red-700 hover:bg-red-50 hover:border-red-400'
+                      )}
+                      title="Refresh alerts"
+                    >
+                      {isLoadingNearbyAlerts ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          Loading...
+                        </>
+                      ) : (
+                        <>
+                          <Zap className="w-4 h-4" />
+                          Refresh
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {isLoadingNearbyAlerts ? (
+                    <div className="flex flex-col items-center justify-center py-12">
+                      <Loader2 className="w-8 h-8 text-red-500 animate-spin mb-3" />
+                      <p className="text-sm text-slate-500">Loading nearby alerts...</p>
+                    </div>
+                  ) : nearbyAlerts.length > 0 ? (
+                    <div className="space-y-4">
+                      {nearbyAlerts.map((alert, idx) => {
+                        const severityColor = (severity: string) => {
+                          switch (severity?.toLowerCase()) {
+                            case 'critical':
+                              return 'bg-red-100 text-red-700 border-red-200';
+                            case 'high':
+                              return 'bg-orange-100 text-orange-700 border-orange-200';
+                            case 'medium':
+                              return 'bg-amber-100 text-amber-700 border-amber-200';
+                            case 'low':
+                              return 'bg-emerald-100 text-emerald-700 border-emerald-200';
+                            default:
+                              return 'bg-slate-100 text-slate-700 border-slate-200';
+                          }
+                        };
+
+                        // Use days_back_from_current if available, otherwise calculate
+                        const daysAgo = alert.days_back_from_current !== undefined
+                          ? alert.days_back_from_current
+                          : (alert.reported_date
+                            ? Math.floor((Date.now() - new Date(alert.reported_date).getTime()) / (1000 * 60 * 60 * 24))
+                            : null);
+
+                        // Use distance_calculated_haversine if available
+                        const distance = alert.distance_calculated_haversine !== undefined
+                          ? alert.distance_calculated_haversine
+                          : alert.distance_km;
+
+                        return (
+                          <div
+                            key={alert.user_id + '-' + alert.reported_date + '-' + idx}
+                            className="bg-white rounded-xl border-2 border-slate-200 hover:border-red-300 transition-all shadow-sm hover:shadow-md p-5"
+                          >
+                            <div className="flex items-start justify-between mb-3">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-3 mb-2">
+                                  <h4 className="text-lg font-bold text-slate-800">
+                                    {alert.problem_reported || 'Unknown Disease'}
+                                  </h4>
+                                  <span
+                                    className={cn(
+                                      'px-3 py-1 rounded-lg text-xs font-bold border-2 uppercase tracking-wide',
+                                      severityColor(alert.severity || 'low')
+                                    )}
+                                  >
+                                    {alert.severity || 'Low'}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-4 text-sm text-slate-600">
+                                  {alert.pincode && (
+                                    <div className="flex items-center gap-1.5">
+                                      <MapPin className="w-4 h-4" />
+                                      <span>Pincode: {alert.pincode}</span>
+                                    </div>
+                                  )}
+                                  {distance !== undefined && (
+                                    <>
+                                      <span className="text-slate-300">•</span>
+                                      <span>{distance.toFixed(2)} km away</span>
+                                    </>
+                                  )}
+                                  {daysAgo !== null && (
+                                    <>
+                                      <span className="text-slate-300">•</span>
+                                      <span>{daysAgo === 0 ? 'Today' : `${daysAgo} day${daysAgo !== 1 ? 's' : ''} ago`}</span>
+                                    </>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-3 mt-2">
+                                  {alert.farm_type && (
+                                    <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">
+                                      Farm Type: {alert.farm_type}
+                                    </span>
+                                  )}
+                                  {alert.is_within_7km === 'yes' && (
+                                    <span className="text-xs text-emerald-600 bg-emerald-50 px-2 py-1 rounded border border-emerald-200">
+                                      Within 7km
+                                    </span>
+                                  )}
+                                  {alert.is_same_farm_type === 'yes' && (
+                                    <span className="text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded border border-blue-200">
+                                      Same Farm Type
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-12 bg-slate-50 rounded-xl border-2 border-dashed border-slate-200">
+                      <AlertCircle className="w-12 h-12 text-slate-400 mb-3" />
+                      <p className="text-sm font-medium text-slate-600 mb-1">No Nearby Alerts</p>
+                      <p className="text-xs text-slate-500 text-center max-w-md">
+                        No disease alerts found in your vicinity for the last 30 days.
+                      </p>
+                    </div>
+                  )}
+                </GlowCard>
+
+                {/* Disease Risk Maps Carousel */}
+                <GlowCard glowColor="purple">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-violet-600 flex items-center justify-center shadow-lg shadow-purple-500/20">
+                      <MapPin className="w-6 h-6 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-xl text-slate-800">Disease Risk Maps</h3>
+                      <p className="text-sm text-slate-500">Geographic risk visualization for forecasted diseases</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    {/* Disease Name Header - Separate from image */}
+                    <div className="bg-white rounded-lg px-4 py-3 border border-slate-200 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h4 className="text-lg font-bold text-slate-800">
+                            {getDiseaseName(diseaseRiskMaps[currentMapIndex])}
+                          </h4>
+                          <p className="text-xs text-slate-500 mt-1">
+                            {currentMapIndex + 1} of {diseaseRiskMaps.length} maps
+                          </p>
+                        </div>
+                        {diseaseRiskMaps.length > 1 && (
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={handlePreviousMap}
+                              disabled={currentMapIndex === 0}
+                              className={cn(
+                                "w-10 h-10 rounded-lg flex items-center justify-center transition-all",
+                                currentMapIndex === 0
+                                  ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                              )}
+                              aria-label="Previous map"
+                            >
+                              <ChevronLeft className="w-5 h-5" />
+                            </button>
+                            <span className="text-xs text-slate-500 px-2">
+                              {currentMapIndex + 1} / {diseaseRiskMaps.length}
+                            </span>
+                            <button
+                              onClick={handleNextMap}
+                              disabled={currentMapIndex === diseaseRiskMaps.length - 1}
+                              className={cn(
+                                "w-10 h-10 rounded-lg flex items-center justify-center transition-all",
+                                currentMapIndex === diseaseRiskMaps.length - 1
+                                  ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                              )}
+                              aria-label="Next map"
+                            >
+                              <ChevronRight className="w-5 h-5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Carousel Container */}
+                    <div className="relative bg-white rounded-xl border-2 border-slate-200 overflow-hidden shadow-lg">
+                      {/* Image */}
+                      <div className="relative w-full aspect-video bg-slate-100 flex items-center justify-center">
+                        <img
+                          src={`/disease_risk_maps/${diseaseRiskMaps[currentMapIndex]}`}
+                          alt={getDiseaseName(diseaseRiskMaps[currentMapIndex])}
+                          className="w-full h-full object-contain"
+                          onError={(e) => {
+                            console.error('Failed to load image:', diseaseRiskMaps[currentMapIndex]);
+                            (e.target as HTMLImageElement).style.display = 'none';
+                          }}
+                        />
+                      </div>
+
+                      {/* Dots Indicator */}
+                      {diseaseRiskMaps.length > 1 && (
+                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-white/90 backdrop-blur-sm px-3 py-2 rounded-full border border-slate-200 shadow-lg">
+                          {diseaseRiskMaps.map((_, idx) => (
+                            <button
+                              key={idx}
+                              onClick={() => setCurrentMapIndex(idx)}
+                              className={cn(
+                                'w-2 h-2 rounded-full transition-all',
+                                idx === currentMapIndex
+                                  ? 'bg-purple-600 w-8'
+                                  : 'bg-slate-300 hover:bg-slate-400'
+                              )}
+                              aria-label={`Go to map ${idx + 1}`}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </GlowCard>
               </>
             ) : (
               <div className="flex flex-col items-center justify-center py-20">

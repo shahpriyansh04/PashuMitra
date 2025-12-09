@@ -1,60 +1,55 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  Thermometer,
-  Droplets,
-  CloudRain,
   Activity,
-  Heart,
-  TrendingUp,
   AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Car,
-  Users,
-  MapPin,
-  Circle,
-  Zap,
-  Cpu,
-  Video,
   Bell,
-  ChevronRight,
-  Sparkles,
   Building2,
+  Car,
+  CheckCircle2,
+  ChevronRight,
+  Circle,
+  Clock,
+  CloudRain,
+  Cpu,
+  Droplets,
   Gauge,
   Loader2,
+  MapPin,
+  Sparkles,
+  Thermometer,
+  Users,
+  Video,
+  Zap
 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import toast, { Toaster } from 'react-hot-toast';
 import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  AreaChart,
   Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis
 } from 'recharts';
+import analysisResults from '../../analysis_results.json';
 import { useAuth } from '../context/AuthContext';
 import {
-  mockSheds,
   mockAlerts,
-  mockVisitors,
-  mockTasks,
-  mockWeatherData,
   mockDiseaseRisk,
+  mockSheds,
+  mockTasks,
+  mockVisitors,
+  mockWeatherData,
 } from '../data/mockData';
-import { Task } from '../types';
 import api from '../services/api';
-import toast, { Toaster } from 'react-hot-toast';
-import analysisResults from '../../analysis_results.json';
+import { Task } from '../types';
 
 // UI Components
-import { StatCard } from '../components/ui/stat-card';
+import { DiseaseRiskCard } from '../components/ui/disease-risk-card';
 import { GlowCard } from '../components/ui/glow-card';
 import { GradientText } from '../components/ui/sparkles-text';
-import { CountUp } from '../components/ui/animated-number';
+import { StatCard } from '../components/ui/stat-card';
 import { TaskModal } from '../components/ui/task-modal';
-import { DiseaseRiskCard } from '../components/ui/disease-risk-card';
 import { cn } from '../lib/utils';
 
 const Dashboard = () => {
@@ -310,7 +305,7 @@ const Dashboard = () => {
       const raw = res.data?.data || [];
       const mapped = raw
         .map((item: any) => {
-          const tempVal = item?.sensorData?.distance_cm;
+          const tempVal = item?.sensorData?.temperature;
           const parsed = Number(tempVal);
           const temperature = Number.isFinite(parsed) ? parsed : 50; // default to 50 when absent/invalid
           return {
