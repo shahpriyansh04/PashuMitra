@@ -53,7 +53,22 @@ function RealTimeAlertsHandler() {
         headers,
       });
 
-      const data = await response.json();
+      if (!response.ok) {
+        // Only log if it's a server error (5xx), not client errors (4xx)
+        if (response.status >= 500) {
+          console.error(`SOS alerts API server error: ${response.status}`);
+        }
+        return;
+      }
+
+      let data;
+      try {
+        data = await response.json();
+      } catch (jsonError) {
+        // If response is not valid JSON, log and return
+        console.error('Invalid JSON response from SOS alerts API:', jsonError);
+        return;
+      }
 
       if (data.success && Array.isArray(data.data) && data.data.length > 0) {
         setRealTimeAlert(data.data[0]);
@@ -63,6 +78,12 @@ function RealTimeAlertsHandler() {
       }
       // If blank, ignore silently
     } catch (error) {
+      // Only log if it's not a network error (network errors are expected if server is temporarily down)
+      if (error instanceof TypeError && error.message === 'Network request failed') {
+        // Silently ignore network errors - server might be temporarily unreachable
+        return;
+      }
+      // Log other errors (JSON parsing errors, etc.)
       console.error('Error fetching real-time alerts:', error);
     }
   }, [user?.token]);
@@ -196,7 +217,22 @@ function RealTimeDiseaseConcernHandler() {
         headers,
       });
 
-      const data = await response.json();
+      if (!response.ok) {
+        // Only log if it's a server error (5xx), not client errors (4xx)
+        if (response.status >= 500) {
+          console.error(`Disease concern API server error: ${response.status}`);
+        }
+        return;
+      }
+
+      let data;
+      try {
+        data = await response.json();
+      } catch (jsonError) {
+        // If response is not valid JSON, log and return
+        console.error('Invalid JSON response from disease concern API:', jsonError);
+        return;
+      }
 
       if (data.success && Array.isArray(data.data) && data.data.length > 0) {
         setDiseaseConcern(data.data[0]);
@@ -206,6 +242,12 @@ function RealTimeDiseaseConcernHandler() {
       }
       // If blank, ignore silently
     } catch (error) {
+      // Only log if it's not a network error (network errors are expected if server is temporarily down)
+      if (error instanceof TypeError && error.message === 'Network request failed') {
+        // Silently ignore network errors - server might be temporarily unreachable
+        return;
+      }
+      // Log other errors (JSON parsing errors, etc.)
       console.error('Error fetching real-time disease concerns:', error);
     }
   }, [user?.token, user?.role]);
