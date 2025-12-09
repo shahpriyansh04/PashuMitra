@@ -36,6 +36,18 @@ api.interceptors.response.use(
   }
 );
 
+export const questionnaireAPI = {
+  create: async (data: {
+    text: string;
+    documentRef: string;
+    weight: number;
+    userChoice: string;
+  }) => {
+    const response = await api.post('/questionnaire/create', data);
+    return response.data;
+  },
+};
+
 export const authAPI = {
   login: async (phone: string, password: string) => {
     const response = await api.post('/farmer/login', { phone, password });
