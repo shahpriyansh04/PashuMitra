@@ -15,29 +15,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Speech from 'expo-speech';
-import Voice, {
-  SpeechResultsEvent,
-  SpeechErrorEvent,
-} from '@react-native-voice/voice';
+import Voice, { SpeechResultsEvent, SpeechErrorEvent } from '@react-native-voice/voice';
 import { Card } from '@/components/Card';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { useAuth } from '@/context/AuthContext';
 import {
-  Mic,
-  Camera,
-  FileText,
-  List,
-  TrendingUp,
-  Eye,
-  Scan,
-  RefreshCw,
-  Zap,
-  Volume2,
-  StopCircle,
-  X,
-  ChevronDown,
-  CheckCircle,
+  Mic, Camera, FileText, List, TrendingUp, Eye, Scan,
+  RefreshCw, Zap, Volume2, StopCircle, X, ChevronDown, CheckCircle
 } from 'lucide-react-native';
 import { router } from 'expo-router';
 
@@ -46,48 +31,29 @@ const BASE_URL = 'http://172.16.211.2:3000';
 
 // --- TYPES ---
 type Tab = 'make' | 'view';
-type LogType =
-  | 'voice'
-  | 'photo'
-  | 'handwritten'
-  | 'picklist'
-  | 'manual'
-  | 'viewlogs'
-  | 'qrcode';
+type LogType = 'voice' | 'inventory' | 'handwritten' | 'picklist' | 'manual' | 'viewlogs' | 'qrcode';
 type LogFormType =
-  | 'visitor_entry'
-  | 'vehicle_entry'
-  | 'vaccination'
-  | 'mortality'
-  | 'footbath_disinfection'
-  | 'shed_disinfection'
-  | 'water_disinfection'
-  | 'waste_disposal'
-  | 'disease_report'
-  | 'morbidity'
-  | 'egg_production'
-  | 'feed_check'
-  | 'general_note';
+  | 'visitor_entry' | 'vehicle_entry' | 'vaccination' | 'mortality'
+  | 'footbath_disinfection' | 'shed_disinfection' | 'water_disinfection'
+  | 'waste_disposal' | 'disease_report' | 'morbidity' | 'egg_production'
+  | 'feed_check' | 'general_note';
 
 // --- API SETUP ---
-const api = axios.create({
-  baseURL: BASE_URL,
-  headers: { 'Content-Type': 'application/json' },
+const api = axios.create({ 
+  baseURL: BASE_URL, 
+  headers: { 'Content-Type': 'application/json' } 
 });
 
-api.interceptors.request.use(
-  async (config) => {
-    try {
-      const jsonValue = await AsyncStorage.getItem('@auth_user');
-      const token = jsonValue != null ? JSON.parse(jsonValue).token : null;
-      if (token) config.headers.Authorization = `Bearer ${token}`;
-    } catch (e) {
-      console.error(e);
-    }
-    return config;
-  },
-  (error) => Promise.reject(error),
-);
+api.interceptors.request.use(async (config) => {
+  try {
+    const jsonValue = await AsyncStorage.getItem('@auth_user');
+    const token = jsonValue != null ? JSON.parse(jsonValue).token : null;
+    if (token) config.headers.Authorization = `Bearer ${token}`;
+  } catch (e) { 
+    console.error(e); 
+  }
+  return config;
+}, (error) => Promise.reject(error));
 
 // --- CONSTANTS ---
 const activityOptions = [
@@ -106,7 +72,7 @@ export default function LogsScreen() {
   const [logType, setLogType] = useState<LogType | null>(null);
   const [selectedActivityType, setSelectedActivityType] = useState<string>('');
   const [description, setDescription] = useState('');
-
+  
   // Camera States
   const [permission, requestPermission] = useCameraPermissions();
   const [isCameraVisible, setIsCameraVisible] = useState(false);
@@ -131,7 +97,7 @@ export default function LogsScreen() {
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [startDate, setStartDate] = useState(
-    new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
   );
   const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
 
@@ -148,6 +114,15 @@ export default function LogsScreen() {
     time: '',
   });
 
+  // Inventory Form States
+  const [inventoryForm, setInventoryForm] = useState({
+    type: 'food' as 'food' | 'tool',
+    date_of_purchase: new Date().toISOString().slice(0, 10),
+    name_of_product: '',
+    source_of_purchase: '',
+    quantity_of_purchase: '',
+  });
+
   // --- FETCH DATA ---
   const fetchActivityLogs = async () => {
     try {
@@ -155,29 +130,39 @@ export default function LogsScreen() {
       const jsonValue = await AsyncStorage.getItem('@auth_user');
       const userData = jsonValue != null ? JSON.parse(jsonValue) : null;
       const userId = userData?.id || user?.id;
-
+      
       if (!userId) return;
 
       const response = await api.get(`/activity/get-by-farmer/${userId}`);
       const data = response.data?.data || response.data || [];
-      const transformed = data.map((log: any) => ({
-        id: log._id || log.id,
-        timestamp: log.entryDate || log.createdAt,
-        type: log.activity_type || 'other',
-        logType: log.activity_type || 'Manual',
-        description: log.description || log.value || 'No description',
-        metadata: { ...log.activity_json, ...log.meta },
-        language: 'English',
-        title:
-          log.activity_type
-            ?.replace(/_/g, ' ')
-            .replace(/\b\w/g, (l: string) => l.toUpperCase()) || 'Activity Log',
-      }));
+      
+      // Get pending verifications from AsyncStorage
+      const pendingData = await AsyncStorage.getItem('pendingInventoryVerifications');
+      const pendingVerifications = pendingData ? JSON.parse(pendingData) : [];
+      const pendingIds = new Set(pendingVerifications.map((item: any) => item.id));
+      
+      const transformed = data.map((log: any) => {
+        const logId = log._id || log.id;
+        const isInventoryLog = (log.activity_type || 'other') === 'inventory_log';
+        const isPending = isInventoryLog && pendingIds.has(logId);
+        
+        return {
+          id: logId,
+          timestamp: log.entryDate || log.createdAt,
+          type: log.activity_type || 'other',
+          logType: log.activity_type || 'Manual',
+          description: log.description || log.value || 'No description',
+          metadata: { ...log.activity_json, ...log.meta },
+          language: 'English',
+          title: log.activity_type?.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase()) || 'Activity Log',
+          isPendingVerification: isPending,
+        };
+      });
       setActivityLogs(transformed);
-    } catch (error) {
-      console.error('Error fetching logs:', error);
-    } finally {
-      setIsLoadingLogs(false);
+    } catch (error) { 
+      console.error('Error fetching logs:', error); 
+    } finally { 
+      setIsLoadingLogs(false); 
     }
   };
 
@@ -185,24 +170,23 @@ export default function LogsScreen() {
     try {
       setIsAnalyzing(true);
       setAnalysisError(null);
-
+      
       const jsonValue = await AsyncStorage.getItem('@auth_user');
       const userData = jsonValue != null ? JSON.parse(jsonValue) : null;
       const userId = userData?.id || user?.id;
-
+      
       if (!userId) {
         Alert.alert('Error', 'Please login to run compliance analysis');
         setIsAnalyzing(false);
         return;
       }
 
-      const response = await api.get('/activity/compliance-analysis/', {
+      const response = await api.get('/activity/compliance-analysis/', { 
         params: { farmer_id: userId },
         timeout: 30000,
       });
-
-      const payload =
-        response.data?.method_name || response.data?.data || response.data;
+      
+      const payload = response.data?.method_name || response.data?.data || response.data;
 
       if (!payload || typeof payload.overall_score === 'undefined') {
         throw new Error('Unexpected response from compliance analysis');
@@ -211,14 +195,13 @@ export default function LogsScreen() {
       setComplianceData(payload);
       setAnalysisComplete(true);
       Alert.alert('Success', 'Compliance analysis completed!');
-    } catch (error: any) {
+    } catch (error: any) { 
       console.error('Error fetching compliance:', error);
-      const message =
-        error?.response?.data?.message || error?.message || 'Analysis failed.';
+      const message = error?.response?.data?.message || error?.message || 'Analysis failed.';
       setAnalysisError(message);
       Alert.alert('Error', message);
-    } finally {
-      setIsAnalyzing(false);
+    } finally { 
+      setIsAnalyzing(false); 
     }
   };
 
@@ -227,9 +210,9 @@ export default function LogsScreen() {
   };
 
   useEffect(() => {
-    if (activeTab === 'view') {
-      fetchActivityLogs();
-      fetchComplianceData();
+    if (activeTab === 'view') { 
+      fetchActivityLogs(); 
+      fetchComplianceData(); 
     }
   }, [activeTab]);
 
@@ -298,10 +281,7 @@ export default function LogsScreen() {
         setIsRecording(true);
       } catch (error: any) {
         console.error('Error starting voice:', error);
-        Alert.alert(
-          'Error',
-          'Failed to start speech recognition. Please check microphone permissions.',
-        );
+        Alert.alert('Error', 'Failed to start speech recognition. Please check microphone permissions.');
       }
     }
   };
@@ -313,9 +293,7 @@ export default function LogsScreen() {
     } else {
       setIsSpeaking(true);
       Speech.speak(transcribedText, {
-        onDone: () => {
-          setIsSpeaking(false);
-        },
+        onDone: () => { setIsSpeaking(false) },
         onError: () => setIsSpeaking(false),
       });
     }
@@ -324,26 +302,105 @@ export default function LogsScreen() {
   const saveVoiceLog = async () => {
     if (!transcribedText) return;
     try {
-      await api.post('/activity/create', {
-        value: transcribedText,
-      });
+      // For inventory_log, use the special endpoint
+      if (inventoryForm.type === 'food'  || inventoryForm.type==="tool") {
+        try {
+          await api.post('/activity/create-inventory-log', {
+            activity_type: inventoryForm.type,
+            value: transcribedText.trim(),
+          });
 
-      Alert.alert('Success', 'Voice note saved!', [
-        {
-          text: 'OK',
-          onPress: () => {
+          Alert.alert("Success", "Voice note saved!", [
+            { text: 'OK', onPress: () => {
+              setTranscribedText('');
+              setPartialResults('');
+              setLogType(null);
+              fetchActivityLogs();
+            }}
+          ]);
+          return; // Exit early on success
+        } catch (error: any) {
+          // Handle 409 as success case (pending verification for new source)
+          if (error.response?.status === 409) {
+            console.log('409 Response received (voice):', error.response?.data);
+
+            // Extract pending ID from response
+            const responseData = error.response?.data;
+            const pendingId =
+              responseData?.data?.activity?._id ||
+              responseData?.data?.activity?.id ||
+              responseData?.data?._id ||
+              responseData?.data?.id ||
+              responseData?._id ||
+              responseData?.id ||
+              responseData?.message?.match(/id[:\s]+([a-f0-9]{24})/i)?.[1];
+
+            console.log('Extracted pending ID (voice):', pendingId);
+
+            if (pendingId) {
+              try {
+                // Get existing pending items from AsyncStorage
+                const existingData = await AsyncStorage.getItem('pendingInventoryVerifications');
+                const pendingItems = existingData ? JSON.parse(existingData) : [];
+
+                // Check if this ID already exists to avoid duplicates
+                if (!pendingItems.some((item: any) => item.id === pendingId)) {
+                  const newPendingItem = {
+                    id: pendingId,
+                    transcribed_text: transcribedText.trim(),
+                    date_of_purchase: new Date().toISOString().slice(0, 10),
+                    timestamp: new Date().toISOString(),
+                  };
+
+                  pendingItems.push(newPendingItem);
+                  await AsyncStorage.setItem('pendingInventoryVerifications', JSON.stringify(pendingItems));
+
+                  console.log('Saved to AsyncStorage (voice):', newPendingItem);
+                  console.log('All pending items:', pendingItems);
+                }
+              } catch (storageError) {
+                console.error('Error saving to AsyncStorage:', storageError);
+              }
+            }
+
+            Alert.alert(
+              'Pending Verification',
+              'This is a new source! Your voice log has been submitted and is pending verification. It will be added to Verified Purchases after review.',
+              [
+                {
+                  text: 'OK',
+                  onPress: () => {
+                    setTranscribedText('');
+                    setPartialResults('');
+                    setLogType(null);
+                    fetchActivityLogs();
+                  }
+                }
+              ]
+            );
+            return; // Exit early - don't treat as error
+          } else {
+            // Only throw if it's not a 409
+            throw error;
+          }
+        }
+      } else {
+        // For other log types, use the standard endpoint
+        await api.post('/activity/create', {
+          value: transcribedText
+        });
+
+        Alert.alert("Success", "Voice note saved!", [
+          { text: 'OK', onPress: () => {
             setTranscribedText('');
             setPartialResults('');
             setLogType(null);
             fetchActivityLogs();
-          },
-        },
-      ]);
+          }}
+        ]);
+      }
     } catch (error: any) {
-      Alert.alert(
-        'Error',
-        error.response?.data?.message || 'Failed to save voice log',
-      );
+      Alert.alert("Error", error.response?.data?.message || 'Failed to save voice log');
     }
   };
 
@@ -352,9 +409,9 @@ export default function LogsScreen() {
     if (!permission) return;
     if (!permission.granted) {
       const result = await requestPermission();
-      if (!result.granted) {
-        Alert.alert('Permission Required', 'Camera access is needed.');
-        return;
+      if (!result.granted) { 
+        Alert.alert("Permission Required", "Camera access is needed."); 
+        return; 
       }
     }
     setIsCameraVisible(true);
@@ -363,15 +420,13 @@ export default function LogsScreen() {
   const takePicture = async () => {
     if (cameraRef.current) {
       try {
-        const photo = await cameraRef.current.takePictureAsync({
-          quality: 0.5,
-        });
-        if (photo?.uri) {
-          setCapturedImage(photo.uri);
-          setIsCameraVisible(false);
+        const photo = await cameraRef.current.takePictureAsync({ quality: 0.5 });
+        if (photo?.uri) { 
+          setCapturedImage(photo.uri); 
+          setIsCameraVisible(false); 
         }
-      } catch (error) {
-        Alert.alert('Error', 'Failed to take picture');
+      } catch (error) { 
+        Alert.alert("Error", "Failed to take picture"); 
       }
     }
   };
@@ -381,37 +436,139 @@ export default function LogsScreen() {
     setIsUploading(true);
     try {
       const formData = new FormData();
-      formData.append('note', {
-        uri: capturedImage,
-        name: 'photo.jpg',
-        type: 'image/jpeg',
+      formData.append('note', { 
+        uri: capturedImage, 
+        name: 'photo.jpg', 
+        type: 'image/jpeg' 
       } as any);
-
-      await api.post('/activity/create-from-note', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
+      
+      await api.post('/activity/create-from-note', formData, { 
+        headers: { 'Content-Type': 'multipart/form-data' } 
       });
-
-      Alert.alert('Success', 'Photo uploaded and processed!', [
-        {
-          text: 'OK',
-          onPress: () => {
-            setCapturedImage(null);
-            setLogType(null);
-            fetchActivityLogs();
-          },
-        },
+      
+      Alert.alert("Success", "Photo uploaded and processed!", [
+        { text: 'OK', onPress: () => {
+          setCapturedImage(null);
+          setLogType(null);
+          fetchActivityLogs();
+        }}
       ]);
     } catch (error: any) {
-      Alert.alert(
-        'Error',
-        'Upload failed. ' + (error.response?.data?.message || error.message),
-      );
-    } finally {
-      setIsUploading(false);
+      Alert.alert("Error", "Upload failed. " + (error.response?.data?.message || error.message));
+    } finally { 
+      setIsUploading(false); 
     }
   };
 
-  // --- PICKLIST/MANUAL SAVE ---
+  // --- INVENTORY SAVE ---
+  const handleSaveInventoryLog = async () => {
+    if (!inventoryForm.name_of_product || !inventoryForm.source_of_purchase || !inventoryForm.quantity_of_purchase) {
+      Alert.alert('Error', 'Please fill all required fields');
+      return;
+    }
+
+    try {
+      const activity_json = {
+        type: inventoryForm.type,
+        date_of_purchase: inventoryForm.date_of_purchase,
+        name_of_product: inventoryForm.name_of_product,
+        source_of_purchase: inventoryForm.source_of_purchase,
+        quantity_of_purchase: inventoryForm.quantity_of_purchase,
+      };
+      
+      await api.post('/activity/create-inventory-log', { 
+        activity_type: 'inventory_log', 
+        activity_json,
+        entryDate: inventoryForm.date_of_purchase,
+      });
+      
+      Alert.alert('Success', 'Inventory log saved successfully', [
+        { text: 'OK', onPress: () => {
+          setInventoryForm({
+            type: 'food',
+            date_of_purchase: new Date().toISOString().slice(0, 10),
+            name_of_product: '',
+            source_of_purchase: '',
+            quantity_of_purchase: '',
+          });
+          setLogType(null);
+          fetchActivityLogs();
+        }}
+      ]);
+    } catch (error: any) {
+      // Handle 409 as success case (pending verification for new source)
+      if (error.response?.status === 409) {
+        console.log('409 Response received:', error.response?.data);
+
+        // Extract pending ID from response
+        const responseData = error.response?.data;
+        const pendingId =
+          responseData?.data?.activity?._id ||
+          responseData?.data?.activity?.id ||
+          responseData?.data?._id ||
+          responseData?.data?.id ||
+          responseData?._id ||
+          responseData?.id ||
+          responseData?.message?.match(/id[:\s]+([a-f0-9]{24})/i)?.[1];
+
+        console.log('Extracted pending ID:', pendingId);
+
+        if (pendingId) {
+          try {
+            // Get existing pending items from AsyncStorage
+            const existingData = await AsyncStorage.getItem('pendingInventoryVerifications');
+            const pendingItems = existingData ? JSON.parse(existingData) : [];
+
+            // Check if this ID already exists to avoid duplicates
+            if (!pendingItems.some((item: any) => item.id === pendingId)) {
+              const newPendingItem = {
+                id: pendingId,
+                name_of_product: inventoryForm.name_of_product,
+                quantity_of_purchase: inventoryForm.quantity_of_purchase,
+                source_of_purchase: inventoryForm.source_of_purchase,
+                type: inventoryForm.type,
+                date_of_purchase: inventoryForm.date_of_purchase,
+                timestamp: new Date().toISOString(),
+              };
+
+              pendingItems.push(newPendingItem);
+              await AsyncStorage.setItem('pendingInventoryVerifications', JSON.stringify(pendingItems));
+
+              console.log('Saved to AsyncStorage:', newPendingItem);
+              console.log('All pending items:', pendingItems);
+            }
+          } catch (storageError) {
+            console.error('Error saving to AsyncStorage:', storageError);
+          }
+        }
+
+        Alert.alert(
+          'Pending Verification',
+          'This is a new source! Your inventory log has been submitted and is pending verification. It will be added to Verified Purchases after review.',
+          [
+            {
+              text: 'OK',
+              onPress: () => {
+                setInventoryForm({
+                  type: 'food',
+                  date_of_purchase: new Date().toISOString().slice(0, 10),
+                  name_of_product: '',
+                  source_of_purchase: '',
+                  quantity_of_purchase: '',
+                });
+                setLogType(null);
+                fetchActivityLogs();
+              }
+            }
+          ]
+        );
+        return; // Exit early - don't treat as error
+      }
+      
+      // For other errors, show error message
+      Alert.alert('Error', error.response?.data?.message || 'Failed to save inventory log'); 
+    }
+  };
   const handleSavePicklistLog = async () => {
     if (!selectedActivityType || !description) {
       Alert.alert('Error', 'Please fill all fields');
@@ -421,37 +578,34 @@ export default function LogsScreen() {
     try {
       const activity_json = showDetailedForm ? formData : { description };
       const entryDate = formData.date || new Date().toISOString();
-
-      await api.post('/activity/create', {
-        activity_type: selectedActivityType,
-        activity_json,
-        entryDate,
+      
+      await api.post('/activity/create', { 
+        activity_type: selectedActivityType, 
+        activity_json, 
+        entryDate 
       });
-
+      
       Alert.alert('Success', 'Log entry saved successfully', [
-        {
-          text: 'OK',
-          onPress: () => {
-            setSelectedActivityType('');
-            setDescription('');
-            setShowDetailedForm(false);
-            setFormData({
-              visitor_name: '',
-              purpose: '',
-              vehicle_number: '',
-              vaccination_name: '',
-              count: 0,
-              location: 'poultry_shed_1',
-              date: new Date().toISOString().slice(0, 10),
-              time: '',
-            });
-            setLogType(null);
-            fetchActivityLogs();
-          },
-        },
+        { text: 'OK', onPress: () => {
+          setSelectedActivityType('');
+          setDescription('');
+          setShowDetailedForm(false);
+          setFormData({
+            visitor_name: '',
+            purpose: '',
+            vehicle_number: '',
+            vaccination_name: '',
+            count: 0,
+            location: 'poultry_shed_1',
+            date: new Date().toISOString().slice(0, 10),
+            time: '',
+          });
+          setLogType(null);
+          fetchActivityLogs();
+        }}
       ]);
-    } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.message || 'Failed to save');
+    } catch (error: any) { 
+      Alert.alert('Error', error.response?.data?.message || 'Failed to save'); 
     }
   };
 
@@ -506,76 +660,76 @@ export default function LogsScreen() {
         period: `${startDate} to ${endDate}`,
         farmerName: userData.name || 'Farmer',
         farmerId: farmerId,
-        activityBreakdown: filteredActivities.reduce(
-          (acc: any, activity: any) => {
-            const type = activity.activity_type || 'other';
-            acc[type] = (acc[type] || 0) + 1;
-            return acc;
-          },
-          {},
-        ),
+        activityBreakdown: filteredActivities.reduce((acc: any, activity: any) => {
+          const type = activity.activity_type || 'other';
+          acc[type] = (acc[type] || 0) + 1;
+          return acc;
+        }, {}),
       };
 
       // For now, show a summary alert (in a real app, you'd generate PDF)
       Alert.alert(
         'Report Summary',
         `Total Activities: ${reportSummary.totalActivities}\n` +
-          `Period: ${reportSummary.period}\n` +
-          `Farmer: ${reportSummary.farmerName}\n\n` +
-          `Activity Breakdown:\n` +
-          Object.entries(reportSummary.activityBreakdown)
-            .map(([type, count]) => `• ${type}: ${count}`)
-            .join('\n') +
-          // '\n\nNote: PDF generation requires additional setup for React Native.',
-          [{ text: 'OK' }],
+        `Period: ${reportSummary.period}\n` +
+        `Farmer: ${reportSummary.farmerName}\n\n` +
+        `Activity Breakdown:\n` +
+        Object.entries(reportSummary.activityBreakdown)
+          .map(([type, count]) => `• ${type}: ${count}`)
+          .join('\n') +
+        '\n\nNote: PDF generation requires additional setup for React Native.',
+        [
+          { text: 'OK' }
+        ]
       );
 
       console.log('Report Summary:', reportSummary);
     } catch (error: any) {
       console.error('Error generating report:', error);
-      Alert.alert(
-        'Error',
-        'Failed to generate report: ' + (error.message || 'Unknown error'),
-      );
+      Alert.alert('Error', 'Failed to generate report: ' + (error.message || 'Unknown error'));
     } finally {
       setIsDownloading(false);
     }
   };
 
   const showDateRangeSelector = () => {
-    Alert.alert('Select Report Period', 'Choose date range for the report', [
-      {
-        text: 'Last Week',
-        onPress: () => {
-          const end = new Date();
-          const start = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-          setStartDate(start.toISOString().slice(0, 10));
-          setEndDate(end.toISOString().slice(0, 10));
-          handleGenerateReport();
+    Alert.alert(
+      'Select Report Period',
+      'Choose date range for the report',
+      [
+        { 
+          text: 'Last Week', 
+          onPress: () => {
+            const end = new Date();
+            const start = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+            setStartDate(start.toISOString().slice(0, 10));
+            setEndDate(end.toISOString().slice(0, 10));
+            handleGenerateReport();
+          }
         },
-      },
-      {
-        text: 'Last Month',
-        onPress: () => {
-          const end = new Date();
-          const start = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-          setStartDate(start.toISOString().slice(0, 10));
-          setEndDate(end.toISOString().slice(0, 10));
-          handleGenerateReport();
+        { 
+          text: 'Last Month', 
+          onPress: () => {
+            const end = new Date();
+            const start = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+            setStartDate(start.toISOString().slice(0, 10));
+            setEndDate(end.toISOString().slice(0, 10));
+            handleGenerateReport();
+          }
         },
-      },
-      {
-        text: 'All Time',
-        onPress: () => {
-          const end = new Date();
-          const start = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
-          setStartDate(start.toISOString().slice(0, 10));
-          setEndDate(end.toISOString().slice(0, 10));
-          handleGenerateReport();
+        { 
+          text: 'All Time', 
+          onPress: () => {
+            const end = new Date();
+            const start = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
+            setStartDate(start.toISOString().slice(0, 10));
+            setEndDate(end.toISOString().slice(0, 10));
+            handleGenerateReport();
+          }
         },
-      },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+        { text: 'Cancel', style: 'cancel' },
+      ]
+    );
   };
 
   // --- RENDER DETAILED FORM ---
@@ -587,17 +741,13 @@ export default function LogsScreen() {
             <Input
               label="Visitor Name"
               value={formData.visitor_name}
-              onChangeText={(text) =>
-                setFormData({ ...formData, visitor_name: text })
-              }
+              onChangeText={(text) => setFormData({ ...formData, visitor_name: text })}
               placeholder="Enter visitor name"
             />
             <Input
               label="Purpose"
               value={formData.purpose}
-              onChangeText={(text) =>
-                setFormData({ ...formData, purpose: text })
-              }
+              onChangeText={(text) => setFormData({ ...formData, purpose: text })}
               placeholder="Purpose of visit"
             />
           </View>
@@ -608,17 +758,13 @@ export default function LogsScreen() {
             <Input
               label="Vehicle Number"
               value={formData.vehicle_number}
-              onChangeText={(text) =>
-                setFormData({ ...formData, vehicle_number: text })
-              }
+              onChangeText={(text) => setFormData({ ...formData, vehicle_number: text })}
               placeholder="Enter vehicle number"
             />
             <Input
               label="Purpose"
               value={formData.purpose}
-              onChangeText={(text) =>
-                setFormData({ ...formData, purpose: text })
-              }
+              onChangeText={(text) => setFormData({ ...formData, purpose: text })}
               placeholder="Purpose of visit"
             />
           </View>
@@ -629,9 +775,7 @@ export default function LogsScreen() {
             <Input
               label="Vaccination Name"
               value={formData.vaccination_name}
-              onChangeText={(text) =>
-                setFormData({ ...formData, vaccination_name: text })
-              }
+              onChangeText={(text) => setFormData({ ...formData, vaccination_name: text })}
               placeholder="Enter vaccine name"
             />
           </View>
@@ -642,9 +786,7 @@ export default function LogsScreen() {
             <Input
               label="Count"
               value={formData.count.toString()}
-              onChangeText={(text) =>
-                setFormData({ ...formData, count: parseInt(text) || 0 })
-              }
+              onChangeText={(text) => setFormData({ ...formData, count: parseInt(text) || 0 })}
               placeholder="Number of deaths"
               keyboardType="numeric"
             />
@@ -660,9 +802,7 @@ export default function LogsScreen() {
     return (
       <View style={styles.tabContent}>
         <Text style={styles.tabTitle}>Make Log Entry</Text>
-        <Text style={styles.tabSubtitle}>
-          Choose your preferred input method
-        </Text>
+        <Text style={styles.tabSubtitle}>Choose your preferred input method</Text>
 
         {!logType && (
           <View style={styles.logTypeGrid}>
@@ -677,11 +817,11 @@ export default function LogsScreen() {
 
             <TouchableOpacity
               style={styles.logTypeCard}
-              onPress={() => setLogType('photo')}
+              onPress={() => setLogType('inventory')}
             >
               <Camera size={40} color="#10b981" />
-              <Text style={styles.logTypeTitle}>Photo Log</Text>
-              <Text style={styles.logTypeDesc}>Upload & auto-detect</Text>
+              <Text style={styles.logTypeTitle}>Inventory Log</Text>
+              <Text style={styles.logTypeDesc}>Track purchases & stock</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -717,15 +857,13 @@ export default function LogsScreen() {
         {logType === 'voice' && (
           <Card style={styles.logFormCard}>
             <Text style={styles.formTitle}>Voice Log Entry</Text>
-            <Text style={styles.formSubtitle}>
-              Language: English (Change in settings)
-            </Text>
+            <Text style={styles.formSubtitle}>Language: English (Change in settings)</Text>
 
             <TouchableOpacity
               style={[
-                styles.voiceButton,
+                styles.voiceButton, 
                 isRecording && styles.voiceButtonActive,
-                isTranscribing && styles.voiceButtonTranscribing,
+                isTranscribing && styles.voiceButtonTranscribing
               ]}
               onPress={handleVoiceRecording}
               disabled={isTranscribing}
@@ -751,17 +889,8 @@ export default function LogsScreen() {
             {isRecording && partialResults ? (
               <View style={styles.transcriptionContainer}>
                 <Text style={styles.transcriptionLabel}>Hearing:</Text>
-                <View
-                  style={[
-                    styles.transcriptionBox,
-                    { backgroundColor: '#fef3c7', borderColor: '#fcd34d' },
-                  ]}
-                >
-                  <Text
-                    style={[styles.transcriptionText, { color: '#92400e' }]}
-                  >
-                    {partialResults}
-                  </Text>
+                <View style={[styles.transcriptionBox, { backgroundColor: '#fef3c7', borderColor: '#fcd34d' }]}>
+                  <Text style={[styles.transcriptionText, { color: '#92400e' }]}>{partialResults}</Text>
                 </View>
               </View>
             ) : null}
@@ -770,23 +899,14 @@ export default function LogsScreen() {
               <View style={styles.transcriptionContainer}>
                 <Text style={styles.transcriptionLabel}>Transcript:</Text>
                 <View style={styles.transcriptionBox}>
-                  <Text style={styles.transcriptionText}>
-                    {transcribedText}
-                  </Text>
+                  <Text style={styles.transcriptionText}>{transcribedText}</Text>
                 </View>
 
                 <View style={styles.transcriptionActions}>
-                  <TouchableOpacity
-                    style={styles.ttsButton}
-                    onPress={speakText}
-                  >
-                    {isSpeaking ? (
-                      <StopCircle size={20} color="#2563eb" />
-                    ) : (
-                      <Volume2 size={20} color="#2563eb" />
-                    )}
+                  <TouchableOpacity style={styles.ttsButton} onPress={speakText}>
+                    {isSpeaking ? <StopCircle size={20} color="#2563eb" /> : <Volume2 size={20} color="#2563eb" />}
                     <Text style={styles.ttsButtonText}>
-                      {isSpeaking ? 'Stop' : 'Read Aloud'}
+                      {isSpeaking ? "Stop" : "Read Aloud"}
                     </Text>
                   </TouchableOpacity>
 
@@ -814,50 +934,92 @@ export default function LogsScreen() {
           </Card>
         )}
 
-        {/* PHOTO INPUT */}
-        {logType === 'photo' && (
+        {/* INVENTORY INPUT */}
+        {logType === 'inventory' && (
           <Card style={styles.logFormCard}>
-            <Text style={styles.formTitle}>Photo Documentation</Text>
-            {capturedImage ? (
-              <View>
-                <Image
-                  source={{ uri: capturedImage }}
-                  style={styles.capturedImage}
-                  resizeMode="cover"
-                />
-                <View style={styles.photoActions}>
-                  <Button
-                    title="Retake"
-                    onPress={() => setCapturedImage(null)}
-                    variant="outline"
-                    style={{ flex: 1, marginRight: 8 }}
-                  />
-                  <Button
-                    title={isUploading ? 'Uploading...' : 'Upload Photo'}
-                    onPress={savePhotoLog}
-                    style={{ flex: 1, marginLeft: 8 }}
-                    disabled={isUploading}
-                  />
-                </View>
-              </View>
-            ) : (
-              <>
-                <View style={styles.photoPlaceholder}>
-                  <Camera size={48} color="#9ca3af" />
-                  <Text style={styles.photoPlaceholderText}>
-                    No photo taken
+            <Text style={styles.formTitle}>Inventory Log</Text>
+            <Text style={styles.formSubtitle}>Track your purchases and stock</Text>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Type</Text>
+              <View style={styles.segmentedControl}>
+                <TouchableOpacity
+                  style={[
+                    styles.segmentButton,
+                    inventoryForm.type === 'food' && styles.segmentButtonActive
+                  ]}
+                  onPress={() => setInventoryForm({ ...inventoryForm, type: 'food' })}
+                >
+                  <Text style={[
+                    styles.segmentButtonText,
+                    inventoryForm.type === 'food' && styles.segmentButtonTextActive
+                  ]}>
+                    Food
                   </Text>
-                </View>
-                <Button
-                  title="Open Camera"
-                  onPress={openCamera}
-                  variant="secondary"
-                />
-              </>
-            )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.segmentButton,
+                    inventoryForm.type === 'tool' && styles.segmentButtonActive
+                  ]}
+                  onPress={() => setInventoryForm({ ...inventoryForm, type: 'tool' })}
+                >
+                  <Text style={[
+                    styles.segmentButtonText,
+                    inventoryForm.type === 'tool' && styles.segmentButtonTextActive
+                  ]}>
+                    Tool
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <Input
+              label="Date of Purchase"
+              value={inventoryForm.date_of_purchase}
+              onChangeText={(text) => setInventoryForm({ ...inventoryForm, date_of_purchase: text })}
+              placeholder="YYYY-MM-DD"
+            />
+
+            <Input
+              label="Name of Product"
+              value={inventoryForm.name_of_product}
+              onChangeText={(text) => setInventoryForm({ ...inventoryForm, name_of_product: text })}
+              placeholder="e.g., Feed, Medicine, etc."
+            />
+
+            <Input
+              label="Source of Purchase"
+              value={inventoryForm.source_of_purchase}
+              onChangeText={(text) => setInventoryForm({ ...inventoryForm, source_of_purchase: text })}
+              placeholder="e.g., XYZ Suppliers"
+            />
+
+            <Input
+              label="Quantity of Purchase"
+              value={inventoryForm.quantity_of_purchase}
+              onChangeText={(text) => setInventoryForm({ ...inventoryForm, quantity_of_purchase: text })}
+              placeholder="e.g., 50 kg, 10 units, etc."
+            />
+
+            <Button
+              title="Save Inventory Log"
+              onPress={handleSaveInventoryLog}
+              style={{ marginTop: 16 }}
+            />
+
             <Button
               title="Back to Options"
-              onPress={() => setLogType(null)}
+              onPress={() => {
+                setLogType(null);
+                setInventoryForm({
+                  type: 'food',
+                  date_of_purchase: new Date().toISOString().slice(0, 10),
+                  name_of_product: '',
+                  source_of_purchase: '',
+                  quantity_of_purchase: '',
+                });
+              }}
               variant="outline"
               style={styles.backButton}
             />
@@ -876,18 +1038,14 @@ export default function LogsScreen() {
                   key={option.value}
                   style={[
                     styles.picklistOption,
-                    selectedActivityType === option.value &&
-                      styles.picklistOptionActive,
+                    selectedActivityType === option.value && styles.picklistOptionActive
                   ]}
                   onPress={() => setSelectedActivityType(option.value)}
                 >
-                  <Text
-                    style={[
-                      styles.picklistText,
-                      selectedActivityType === option.value &&
-                        styles.picklistTextActive,
-                    ]}
-                  >
+                  <Text style={[
+                    styles.picklistText,
+                    selectedActivityType === option.value && styles.picklistTextActive
+                  ]}>
                     {option.label}
                   </Text>
                 </TouchableOpacity>
@@ -903,14 +1061,10 @@ export default function LogsScreen() {
                   <Text style={styles.detailedFormToggleText}>
                     {showDetailedForm ? 'Hide' : 'Show'} Detailed Form
                   </Text>
-                  <ChevronDown
-                    size={20}
-                    color="#2563eb"
-                    style={{
-                      transform: [
-                        { rotate: showDetailedForm ? '180deg' : '0deg' },
-                      ],
-                    }}
+                  <ChevronDown 
+                    size={20} 
+                    color="#2563eb" 
+                    style={{ transform: [{ rotate: showDetailedForm ? '180deg' : '0deg' }] }}
                   />
                 </TouchableOpacity>
 
@@ -966,21 +1120,15 @@ export default function LogsScreen() {
             </View>
 
             {isLoadingLogs ? (
-              <ActivityIndicator
-                size="large"
-                color="#2563eb"
-                style={{ marginVertical: 40 }}
-              />
+              <ActivityIndicator size="large" color="#2563eb" style={{ marginVertical: 40 }} />
             ) : activityLogs.length === 0 ? (
               <View style={styles.emptyState}>
                 <Text style={styles.emptyStateText}>No logs found</Text>
-                <Text style={styles.emptyStateSubText}>
-                  Start creating logs to see them here
-                </Text>
+                <Text style={styles.emptyStateSubText}>Start creating logs to see them here</Text>
               </View>
             ) : (
-              <ScrollView
-                style={styles.logsListScrollable}
+              <ScrollView 
+                style={styles.logsListScrollable} 
                 showsVerticalScrollIndicator={true}
                 nestedScrollEnabled={true}
               >
@@ -988,33 +1136,32 @@ export default function LogsScreen() {
                   <View key={log.id} style={styles.logEntryCard}>
                     <View style={styles.logEntryHeader}>
                       <View style={styles.logTypebadge}>
-                        <Text style={styles.logTypeBadgeText}>
-                          {log.logType}
-                        </Text>
+                        <Text style={styles.logTypeBadgeText}>{log.logType}</Text>
                       </View>
-                      <Text style={styles.logLanguageBadge}>
-                        {log.language}
-                      </Text>
+                      <Text style={styles.logLanguageBadge}>{log.language}</Text>
                     </View>
-
+                    
                     <Text style={styles.logEntryTitle}>{log.title}</Text>
-                    <Text style={styles.logEntryDescription}>
-                      {log.description}
-                    </Text>
-
+                    <Text style={styles.logEntryDescription}>{log.description}</Text>
+                    
                     {log.metadata && Object.keys(log.metadata).length > 0 && (
                       <View style={styles.metadataContainer}>
-                        {Object.entries(log.metadata)
-                          .slice(0, 3)
-                          .map(([key, value]) => (
-                            <Text key={key} style={styles.metadataText}>
-                              <Text style={styles.metadataKey}>{key}: </Text>
-                              {String(value)}
-                            </Text>
-                          ))}
+                        {Object.entries(log.metadata).slice(0, 3).map(([key, value]) => (
+                          <Text key={key} style={styles.metadataText}>
+                            <Text style={styles.metadataKey}>{key}: </Text>
+                            {String(value)}
+                          </Text>
+                        ))}
                       </View>
                     )}
-
+                    
+                    {/* Pending Verification Badge */}
+                    {log.isPendingVerification && (
+                      <View style={styles.pendingBadge}>
+                        <Text style={styles.pendingBadgeText}>⚠️ Pending Verification</Text>
+                      </View>
+                    )}
+                    
                     <Text style={styles.logEntryTimestamp}>
                       {new Date(log.timestamp).toLocaleString('en-IN', {
                         year: 'numeric',
@@ -1036,26 +1183,19 @@ export default function LogsScreen() {
           <View style={styles.cameraContainer}>
             <CameraView style={styles.camera} facing={facing} ref={cameraRef}>
               <View style={styles.cameraControls}>
-                <TouchableOpacity
-                  style={styles.cameraCloseBtn}
+                <TouchableOpacity 
+                  style={styles.cameraCloseBtn} 
                   onPress={() => setIsCameraVisible(false)}
                 >
                   <X size={28} color="#fff" />
                 </TouchableOpacity>
                 <View style={styles.cameraBottomBar}>
-                  <TouchableOpacity
-                    onPress={() =>
-                      setFacing((current) =>
-                        current === 'back' ? 'front' : 'back',
-                      )
-                    }
+                  <TouchableOpacity 
+                    onPress={() => setFacing(current => (current === 'back' ? 'front' : 'back'))}
                   >
                     <RefreshCw size={28} color="#fff" />
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.captureBtn}
-                    onPress={takePicture}
-                  >
+                  <TouchableOpacity style={styles.captureBtn} onPress={takePicture}>
                     <View style={styles.captureBtnInner} />
                   </TouchableOpacity>
                   <TouchableOpacity>
@@ -1072,104 +1212,130 @@ export default function LogsScreen() {
 
   // --- RENDER VIEW TAB ---
   const renderViewLogs = () => {
-    const gradeChar =
-      complianceData?.grade?.toString()?.trim()?.[0]?.toUpperCase() ?? '';
-    const gradeOrder: Record<string, number> = {
-      A: 1,
-      B: 2,
-      C: 3,
-      D: 4,
-      E: 5,
-      F: 6,
-    };
-    const isLowGrade = gradeChar
-      ? (gradeOrder[gradeChar] ?? Infinity) >= gradeOrder['C']
-      : false;
-
     return (
       <View style={styles.tabContent}>
         <Card style={styles.complianceCard}>
           <View style={styles.complianceHeader}>
             <TrendingUp size={24} color="#10b981" />
-            <Text style={styles.tabTitle}>Compliance Score</Text>
+            <Text style={styles.tabTitle}>Compliance Analysis</Text>
           </View>
 
-          {isAnalyzing ? (
-            <ActivityIndicator
-              color="#10b981"
-              size="large"
-              style={{ marginVertical: 20 }}
-            />
-          ) : (
-            <View style={styles.complianceScore}>
-              <Text
-                style={[styles.scoreValue, isLowGrade && { color: '#ef4444' }]}
-              >
-                {complianceData?.overall_score || '--'}%
+          {!analysisComplete && !isAnalyzing && (
+            <View style={styles.analysisPrompt}>
+              <Text style={styles.analysisPromptText}>
+                Run compliance analysis to see your farm's biosecurity score and recommendations
               </Text>
-              <Text style={styles.scoreLabel}>
-                {complianceData?.grade || 'Overall Compliance'}
-              </Text>
+              <Button
+                title="Analyze Logs"
+                onPress={handleAnalyzeLogs}
+                style={{ marginTop: 12 }}
+              />
             </View>
           )}
 
-          {complianceData?.missed_tasks &&
-            complianceData.missed_tasks.length > 0 && (
-              <>
-                <Text style={styles.sectionTitle}>Missed Tasks</Text>
-                {complianceData.missed_tasks
-                  .slice(0, 3)
-                  .map((task: string, idx: number) => (
+          {isAnalyzing && (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator color="#10b981" size="large" />
+              <Text style={styles.loadingText}>Analyzing compliance logs...</Text>
+            </View>
+          )}
+
+          {analysisError && (
+            <View style={styles.errorContainer}>
+              <Text style={styles.errorText}>{analysisError}</Text>
+              <Button
+                title="Try Again"
+                onPress={handleAnalyzeLogs}
+                variant="outline"
+                style={{ marginTop: 12 }}
+              />
+            </View>
+          )}
+
+          {analysisComplete && complianceData && !isAnalyzing && (
+            <>
+              <View style={styles.complianceScore}>
+                <Text style={styles.scoreValue}>
+                  {complianceData?.overall_score || '--'}%
+                </Text>
+                <Text style={styles.scoreLabel}>
+                  {complianceData?.grade || 'Overall Compliance'}
+                </Text>
+              </View>
+
+              {complianceData?.missed_tasks && complianceData.missed_tasks.length > 0 && (
+                <>
+                  <Text style={styles.sectionTitle}>Missed Tasks</Text>
+                  {complianceData.missed_tasks.slice(0, 3).map((task: string, idx: number) => (
                     <View key={idx} style={styles.issueItem}>
                       <Text style={styles.issueText}>• {task}</Text>
                     </View>
                   ))}
-              </>
-            )}
+                </>
+              )}
 
-          {complianceData?.suggestions &&
-            complianceData.suggestions.length > 0 && (
-              <>
-                <Text style={styles.sectionTitle}>Improvement Suggestions</Text>
-                {complianceData.suggestions
-                  .slice(0, 3)
-                  .map((suggestion: string, idx: number) => (
+              {complianceData?.suggestions && complianceData.suggestions.length > 0 && (
+                <>
+                  <Text style={styles.sectionTitle}>Improvement Suggestions</Text>
+                  {complianceData.suggestions.slice(0, 3).map((suggestion: string, idx: number) => (
                     <View key={idx} style={styles.suggestionItem}>
                       <Text style={styles.suggestionText}>✓ {suggestion}</Text>
                     </View>
                   ))}
-              </>
-            )}
+                </>
+              )}
+
+              <Button
+                title="Refresh Analysis"
+                onPress={handleAnalyzeLogs}
+                variant="outline"
+                style={{ marginTop: 16 }}
+              />
+            </>
+          )}
         </Card>
 
         <Card style={styles.reportCard}>
-          <Text style={styles.tabTitle}>Generate Report & Analyze</Text>
+          <Text style={styles.tabTitle}>Generate Report</Text>
           <Text style={styles.tabSubtitle}>
-            Create comprehensive PDF report with compliance analysis
+            Create comprehensive report with activity logs and compliance data
           </Text>
 
+          <View style={styles.dateRangeContainer}>
+            <View style={styles.dateInputContainer}>
+              <Text style={styles.dateLabel}>From:</Text>
+              <Text style={styles.dateValue}>{startDate}</Text>
+            </View>
+            <View style={styles.dateInputContainer}>
+              <Text style={styles.dateLabel}>To:</Text>
+              <Text style={styles.dateValue}>{endDate}</Text>
+            </View>
+          </View>
+
           <Button
-            title="Generate Report"
-            onPress={handleGenerateReport}
+            title={isDownloading ? "Generating..." : "Generate Report"}
+            onPress={showDateRangeSelector}
             variant="secondary"
             size="large"
             style={{ marginTop: 16 }}
+            disabled={isDownloading}
           />
+
+          {isDownloading && (
+            <View style={styles.downloadingContainer}>
+              <ActivityIndicator color="#2563eb" />
+              <Text style={styles.downloadingText}>Preparing report...</Text>
+            </View>
+          )}
         </Card>
 
         <Card style={styles.historyCard}>
           <Text style={styles.tabTitle}>Recent Activity Logs</Text>
 
           {isLoadingLogs ? (
-            <ActivityIndicator
-              size="large"
-              color="#2563eb"
-              style={{ marginVertical: 20 }}
-            />
+            <ActivityIndicator size="large" color="#2563eb" style={{ marginVertical: 20 }} />
           ) : activityLogs.length === 0 ? (
-            <Text style={styles.noLogsText}>
-              No logs found. Start creating logs!
-            </Text>
+            <Text style={styles.noLogsText}>No logs found. Start creating logs!</Text>
           ) : (
             activityLogs.slice(0, 10).map((log) => (
               <View key={log.id} style={styles.logItem}>
@@ -1203,12 +1369,7 @@ export default function LogsScreen() {
           style={[styles.tab, activeTab === 'make' && styles.tabActive]}
           onPress={() => setActiveTab('make')}
         >
-          <Text
-            style={[
-              styles.tabText,
-              activeTab === 'make' && styles.tabTextActive,
-            ]}
-          >
+          <Text style={[styles.tabText, activeTab === 'make' && styles.tabTextActive]}>
             Make Log
           </Text>
         </TouchableOpacity>
@@ -1217,12 +1378,7 @@ export default function LogsScreen() {
           style={[styles.tab, activeTab === 'view' && styles.tabActive]}
           onPress={() => setActiveTab('view')}
         >
-          <Text
-            style={[
-              styles.tabText,
-              activeTab === 'view' && styles.tabTextActive,
-            ]}
-          >
+          <Text style={[styles.tabText, activeTab === 'view' && styles.tabTextActive]}>
             Reports & Analysis
           </Text>
         </TouchableOpacity>
@@ -1709,5 +1865,132 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginVertical: 20,
     fontStyle: 'italic',
+  },
+  analysisPrompt: {
+    padding: 20,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  analysisPromptText: {
+    fontSize: 14,
+    color: '#6b7280',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  loadingContainer: {
+    padding: 40,
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#6b7280',
+  },
+  errorContainer: {
+    padding: 20,
+    backgroundColor: '#fee2e2',
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  errorText: {
+    fontSize: 14,
+    color: '#991b1b',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  dateRangeContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginTop: 16,
+  },
+  dateInputContainer: {
+    flex: 1,
+    backgroundColor: '#f9fafb',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+  },
+  dateLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6b7280',
+    marginBottom: 4,
+  },
+  dateValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  downloadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 16,
+    padding: 12,
+    backgroundColor: '#f0f9ff',
+    borderRadius: 8,
+    gap: 8,
+  },
+  downloadingText: {
+    fontSize: 14,
+    color: '#2563eb',
+    fontWeight: '500',
+  },
+  inputGroup: {
+    marginBottom: 16,
+  },
+  segmentedControl: {
+    flexDirection: 'row',
+    backgroundColor: '#f3f4f6',
+    borderRadius: 8,
+    padding: 4,
+  },
+  segmentButton: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderRadius: 6,
+  },
+  segmentButtonActive: {
+    backgroundColor: '#2563eb',
+  },
+  segmentButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#6b7280',
+  },
+  segmentButtonTextActive: {
+    color: '#ffffff',
+  },
+  quickActionsOverlay: {
+    position: 'absolute',
+    top: 60,
+    right: 16,
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+    minWidth: 200,
+    zIndex: 1000,
+  },
+  quickActionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+  },
+  quickActionText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+    marginLeft: 12,
   },
 });
