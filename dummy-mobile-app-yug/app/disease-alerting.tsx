@@ -39,6 +39,13 @@ const COLORS = {
   textSub: '#64748B',
 };
 
+const SEVERITY_SCORE_RANGE: Record<string, [number, number]> = {
+  low: [1, 3],
+  medium: [4, 6],
+  high: [7, 8],
+  critical: [9, 10],
+};
+
 // Avatar colors for farmers
 const AVATAR_COLORS = ['#F59E0B', '#3B82F6', '#10B981', '#8B5CF6', '#EF4444', '#8B5CF6', '#10B981', '#F59E0B'];
 
@@ -208,10 +215,17 @@ export default function DiseaseAlertingScreen() {
         'Authorization': `Bearer ${user.token}`,
       };
 
+      const getRiskImpactScore = (severityInput: string) => {
+        const normalized = severityInput.toLowerCase();
+        const [min, max] = SEVERITY_SCORE_RANGE[normalized] || [4, 6];
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      };
+
       const requestBody = {
         diseaseType: diseaseTypeValue,
         severity: severityValue,
         reportedBy: user.id,
+        riskImpactScore: getRiskImpactScore(severityValue),
       };
 
       const response = await fetch(API_ENDPOINTS.sosDiseaseAlerts.create, {

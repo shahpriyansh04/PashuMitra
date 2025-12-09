@@ -75,6 +75,13 @@ const SYMPTOM_CHIPS = [
 
 const SEVERITIES = ['Low', 'Medium', 'High', 'Critical'] as const;
 
+const SEVERITY_SCORE_RANGE: Record<(typeof SEVERITIES)[number], [number, number]> = {
+  Low: [1, 3],
+  Medium: [4, 6],
+  High: [7, 8],
+  Critical: [9, 10],
+};
+
 export default function ReportScreen() {
   const { user } = useAuth();
   const [selectedCategory, setSelectedCategory] = useState(CATEGORY_TEMPLATES[0]);
@@ -105,6 +112,11 @@ export default function ReportScreen() {
     });
   };
 
+  const getRiskImpactScore = (sev: typeof SEVERITIES[number]) => {
+    const [min, max] = SEVERITY_SCORE_RANGE[sev];
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  };
+
   const handleSubmitReport = async () => {
     if (!user?.token) {
       Alert.alert('Error', 'You must be logged in to submit a report.');
@@ -121,6 +133,7 @@ export default function ReportScreen() {
         shed: shed,
         count: count,
         symptoms: selectedSymptoms,
+        riskImpactScore: getRiskImpactScore(severity),
       };
 
       const response = await fetch(`${API_BASE_URL}/diseaseconcern/create`, {
