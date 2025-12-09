@@ -38,5 +38,8 @@ export const API_ENDPOINTS = {
   compliance: {
     getAnalysis: `${API_BASE_URL}/activity/saved-analysis`,
   },
+  activity: {
+    getToday: `${API_BASE_URL}/activity/today`,
+  },
 };
 
