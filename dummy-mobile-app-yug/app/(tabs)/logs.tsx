@@ -15,46 +15,79 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Speech from 'expo-speech';
-import Voice, { SpeechResultsEvent, SpeechErrorEvent } from '@react-native-voice/voice';
+import Voice, {
+  SpeechResultsEvent,
+  SpeechErrorEvent,
+} from '@react-native-voice/voice';
 import { Card } from '@/components/Card';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import { useAuth } from '@/context/AuthContext';
 import {
-  Mic, Camera, FileText, List, TrendingUp, Eye, Scan,
-  RefreshCw, Zap, Volume2, StopCircle, X, ChevronDown, CheckCircle
+  Mic,
+  Camera,
+  FileText,
+  List,
+  TrendingUp,
+  Eye,
+  Scan,
+  RefreshCw,
+  Zap,
+  Volume2,
+  StopCircle,
+  X,
+  ChevronDown,
+  CheckCircle,
 } from 'lucide-react-native';
 import { router } from 'expo-router';
 
 // --- CONFIGURATION ---
-const BASE_URL = 'http://172.16.211.2:3000'; 
-
+const BASE_URL = 'http://172.16.211.2:3000';
 
 // --- TYPES ---
 type Tab = 'make' | 'view';
-type LogType = 'voice' | 'photo' | 'handwritten' | 'picklist' | 'manual' | 'viewlogs' | 'qrcode';
+type LogType =
+  | 'voice'
+  | 'photo'
+  | 'handwritten'
+  | 'picklist'
+  | 'manual'
+  | 'viewlogs'
+  | 'qrcode';
 type LogFormType =
-  | 'visitor_entry' | 'vehicle_entry' | 'vaccination' | 'mortality'
-  | 'footbath_disinfection' | 'shed_disinfection' | 'water_disinfection'
-  | 'waste_disposal' | 'disease_report' | 'morbidity' | 'egg_production'
-  | 'feed_check' | 'general_note';
+  | 'visitor_entry'
+  | 'vehicle_entry'
+  | 'vaccination'
+  | 'mortality'
+  | 'footbath_disinfection'
+  | 'shed_disinfection'
+  | 'water_disinfection'
+  | 'waste_disposal'
+  | 'disease_report'
+  | 'morbidity'
+  | 'egg_production'
+  | 'feed_check'
+  | 'general_note';
 
 // --- API SETUP ---
-const api = axios.create({ 
-  baseURL: BASE_URL, 
-  headers: { 'Content-Type': 'application/json' } 
+const api = axios.create({
+  baseURL: BASE_URL,
+  headers: { 'Content-Type': 'application/json' },
 });
 
-api.interceptors.request.use(async (config) => {
-  try {
-    const jsonValue = await AsyncStorage.getItem('@auth_user');
-    const token = jsonValue != null ? JSON.parse(jsonValue).token : null;
-    if (token) config.headers.Authorization = `Bearer ${token}`;
-  } catch (e) { 
-    console.error(e); 
-  }
-  return config;
-}, (error) => Promise.reject(error));
+api.interceptors.request.use(
+  async (config) => {
+    try {
+      const jsonValue = await AsyncStorage.getItem('@auth_user');
+      const token = jsonValue != null ? JSON.parse(jsonValue).token : null;
+      if (token) config.headers.Authorization = `Bearer ${token}`;
+    } catch (e) {
+      console.error(e);
+    }
+    return config;
+  },
+  (error) => Promise.reject(error),
+);
 
 // --- CONSTANTS ---
 const activityOptions = [
@@ -73,7 +106,7 @@ export default function LogsScreen() {
   const [logType, setLogType] = useState<LogType | null>(null);
   const [selectedActivityType, setSelectedActivityType] = useState<string>('');
   const [description, setDescription] = useState('');
-  
+
   // Camera States
   const [permission, requestPermission] = useCameraPermissions();
   const [isCameraVisible, setIsCameraVisible] = useState(false);
@@ -94,6 +127,13 @@ export default function LogsScreen() {
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
   const [complianceData, setComplianceData] = useState<any>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisComplete, setAnalysisComplete] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [startDate, setStartDate] = useState(
+    new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+  );
+  const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
 
   // Detailed Form States
   const [showDetailedForm, setShowDetailedForm] = useState(false);
@@ -115,7 +155,7 @@ export default function LogsScreen() {
       const jsonValue = await AsyncStorage.getItem('@auth_user');
       const userData = jsonValue != null ? JSON.parse(jsonValue) : null;
       const userId = userData?.id || user?.id;
-      
+
       if (!userId) return;
 
       const response = await api.get(`/activity/get-by-farmer/${userId}`);
@@ -128,40 +168,68 @@ export default function LogsScreen() {
         description: log.description || log.value || 'No description',
         metadata: { ...log.activity_json, ...log.meta },
         language: 'English',
-        title: log.activity_type?.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase()) || 'Activity Log',
+        title:
+          log.activity_type
+            ?.replace(/_/g, ' ')
+            .replace(/\b\w/g, (l: string) => l.toUpperCase()) || 'Activity Log',
       }));
       setActivityLogs(transformed);
-    } catch (error) { 
-      console.error('Error fetching logs:', error); 
-    } finally { 
-      setIsLoadingLogs(false); 
+    } catch (error) {
+      console.error('Error fetching logs:', error);
+    } finally {
+      setIsLoadingLogs(false);
     }
   };
 
   const fetchComplianceData = async () => {
     try {
       setIsAnalyzing(true);
+      setAnalysisError(null);
+
       const jsonValue = await AsyncStorage.getItem('@auth_user');
       const userData = jsonValue != null ? JSON.parse(jsonValue) : null;
       const userId = userData?.id || user?.id;
-      
-      if (!userId) return;
 
-      const response = await api.get('/activity/compliance-analysis/', { 
-        params: { farmer_id: userId } 
+      if (!userId) {
+        Alert.alert('Error', 'Please login to run compliance analysis');
+        setIsAnalyzing(false);
+        return;
+      }
+
+      const response = await api.get('/activity/compliance-analysis/', {
+        params: { farmer_id: userId },
+        timeout: 30000,
       });
-      setComplianceData(response.data?.data || response.data);
-    } catch (error) { 
-      console.error('Error fetching compliance:', error); 
-    } finally { 
-      setIsAnalyzing(false); 
+
+      const payload =
+        response.data?.method_name || response.data?.data || response.data;
+
+      if (!payload || typeof payload.overall_score === 'undefined') {
+        throw new Error('Unexpected response from compliance analysis');
+      }
+
+      setComplianceData(payload);
+      setAnalysisComplete(true);
+      Alert.alert('Success', 'Compliance analysis completed!');
+    } catch (error: any) {
+      console.error('Error fetching compliance:', error);
+      const message =
+        error?.response?.data?.message || error?.message || 'Analysis failed.';
+      setAnalysisError(message);
+      Alert.alert('Error', message);
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 
+  const handleAnalyzeLogs = async () => {
+    await fetchComplianceData();
+  };
+
   useEffect(() => {
-    if (activeTab === 'view') { 
-      fetchActivityLogs(); 
-      fetchComplianceData(); 
+    if (activeTab === 'view') {
+      fetchActivityLogs();
+      fetchComplianceData();
     }
   }, [activeTab]);
 
@@ -230,7 +298,10 @@ export default function LogsScreen() {
         setIsRecording(true);
       } catch (error: any) {
         console.error('Error starting voice:', error);
-        Alert.alert('Error', 'Failed to start speech recognition. Please check microphone permissions.');
+        Alert.alert(
+          'Error',
+          'Failed to start speech recognition. Please check microphone permissions.',
+        );
       }
     }
   };
@@ -242,7 +313,9 @@ export default function LogsScreen() {
     } else {
       setIsSpeaking(true);
       Speech.speak(transcribedText, {
-        onDone: () => { setIsSpeaking(false) },
+        onDone: () => {
+          setIsSpeaking(false);
+        },
         onError: () => setIsSpeaking(false),
       });
     }
@@ -252,19 +325,25 @@ export default function LogsScreen() {
     if (!transcribedText) return;
     try {
       await api.post('/activity/create', {
-        value: transcribedText
+        value: transcribedText,
       });
 
-      Alert.alert("Success", "Voice note saved!", [
-        { text: 'OK', onPress: () => {
-          setTranscribedText('');
-          setPartialResults('');
-          setLogType(null);
-          fetchActivityLogs();
-        }}
+      Alert.alert('Success', 'Voice note saved!', [
+        {
+          text: 'OK',
+          onPress: () => {
+            setTranscribedText('');
+            setPartialResults('');
+            setLogType(null);
+            fetchActivityLogs();
+          },
+        },
       ]);
     } catch (error: any) {
-      Alert.alert("Error", error.response?.data?.message || 'Failed to save voice log');
+      Alert.alert(
+        'Error',
+        error.response?.data?.message || 'Failed to save voice log',
+      );
     }
   };
 
@@ -273,9 +352,9 @@ export default function LogsScreen() {
     if (!permission) return;
     if (!permission.granted) {
       const result = await requestPermission();
-      if (!result.granted) { 
-        Alert.alert("Permission Required", "Camera access is needed."); 
-        return; 
+      if (!result.granted) {
+        Alert.alert('Permission Required', 'Camera access is needed.');
+        return;
       }
     }
     setIsCameraVisible(true);
@@ -284,13 +363,15 @@ export default function LogsScreen() {
   const takePicture = async () => {
     if (cameraRef.current) {
       try {
-        const photo = await cameraRef.current.takePictureAsync({ quality: 0.5 });
-        if (photo?.uri) { 
-          setCapturedImage(photo.uri); 
-          setIsCameraVisible(false); 
+        const photo = await cameraRef.current.takePictureAsync({
+          quality: 0.5,
+        });
+        if (photo?.uri) {
+          setCapturedImage(photo.uri);
+          setIsCameraVisible(false);
         }
-      } catch (error) { 
-        Alert.alert("Error", "Failed to take picture"); 
+      } catch (error) {
+        Alert.alert('Error', 'Failed to take picture');
       }
     }
   };
@@ -300,27 +381,33 @@ export default function LogsScreen() {
     setIsUploading(true);
     try {
       const formData = new FormData();
-      formData.append('note', { 
-        uri: capturedImage, 
-        name: 'photo.jpg', 
-        type: 'image/jpeg' 
+      formData.append('note', {
+        uri: capturedImage,
+        name: 'photo.jpg',
+        type: 'image/jpeg',
       } as any);
-      
-      await api.post('/activity/create-from-note', formData, { 
-        headers: { 'Content-Type': 'multipart/form-data' } 
+
+      await api.post('/activity/create-from-note', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
-      
-      Alert.alert("Success", "Photo uploaded and processed!", [
-        { text: 'OK', onPress: () => {
-          setCapturedImage(null);
-          setLogType(null);
-          fetchActivityLogs();
-        }}
+
+      Alert.alert('Success', 'Photo uploaded and processed!', [
+        {
+          text: 'OK',
+          onPress: () => {
+            setCapturedImage(null);
+            setLogType(null);
+            fetchActivityLogs();
+          },
+        },
       ]);
     } catch (error: any) {
-      Alert.alert("Error", "Upload failed. " + (error.response?.data?.message || error.message));
-    } finally { 
-      setIsUploading(false); 
+      Alert.alert(
+        'Error',
+        'Upload failed. ' + (error.response?.data?.message || error.message),
+      );
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -334,56 +421,161 @@ export default function LogsScreen() {
     try {
       const activity_json = showDetailedForm ? formData : { description };
       const entryDate = formData.date || new Date().toISOString();
-      
-      await api.post('/activity/create', { 
-        activity_type: selectedActivityType, 
-        activity_json, 
-        entryDate 
+
+      await api.post('/activity/create', {
+        activity_type: selectedActivityType,
+        activity_json,
+        entryDate,
       });
-      
+
       Alert.alert('Success', 'Log entry saved successfully', [
-        { text: 'OK', onPress: () => {
-          setSelectedActivityType('');
-          setDescription('');
-          setShowDetailedForm(false);
-          setFormData({
-            visitor_name: '',
-            purpose: '',
-            vehicle_number: '',
-            vaccination_name: '',
-            count: 0,
-            location: 'poultry_shed_1',
-            date: new Date().toISOString().slice(0, 10),
-            time: '',
-          });
-          setLogType(null);
-          fetchActivityLogs();
-        }}
+        {
+          text: 'OK',
+          onPress: () => {
+            setSelectedActivityType('');
+            setDescription('');
+            setShowDetailedForm(false);
+            setFormData({
+              visitor_name: '',
+              purpose: '',
+              vehicle_number: '',
+              vaccination_name: '',
+              count: 0,
+              location: 'poultry_shed_1',
+              date: new Date().toISOString().slice(0, 10),
+              time: '',
+            });
+            setLogType(null);
+            fetchActivityLogs();
+          },
+        },
       ]);
-    } catch (error: any) { 
-      Alert.alert('Error', error.response?.data?.message || 'Failed to save'); 
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.message || 'Failed to save');
     }
   };
 
   // --- REPORT GENERATION ---
-  const handleGenerateReport = () => {
-    Alert.alert(
-      'Generate Report',
-      'Select time period for report generation',
-      [
-        { text: 'Last Week', onPress: () => generateReport('week') },
-        { text: 'Last Month', onPress: () => generateReport('month') },
-        { text: 'Custom Range', onPress: () => Alert.alert('Info', 'Custom date selector will be added') },
-        { text: 'Cancel', style: 'cancel' },
-      ]
-    );
+  const handleGenerateReport = async () => {
+    try {
+      setIsDownloading(true);
+
+      // Get the logged-in farmer's ID
+      const jsonValue = await AsyncStorage.getItem('@auth_user');
+      if (!jsonValue) {
+        Alert.alert('Error', 'Please login to generate report');
+        setIsDownloading(false);
+        return;
+      }
+
+      const userData = JSON.parse(jsonValue);
+      const farmerId = userData?.id || user?.id;
+
+      if (!farmerId) {
+        Alert.alert('Error', 'Farmer ID not found. Please login again.');
+        setIsDownloading(false);
+        return;
+      }
+
+      Alert.alert('Generating Report', 'Fetching activity data...');
+
+      // Fetch data from the API endpoint
+      const response = await api.get(`/activity/get-by-farmer/${farmerId}`);
+
+      console.log('Fetched Activity Data:', response.data);
+      console.log('Number of activities:', response.data?.data?.length || 0);
+
+      // Parse the API response data
+      const apiActivities = response.data?.data || [];
+
+      // Filter activities by date range
+      const startDateObj = new Date(startDate);
+      const endDateObj = new Date(endDate);
+      endDateObj.setHours(23, 59, 59, 999);
+
+      const filteredActivities = apiActivities.filter((activity: any) => {
+        const activityDate = new Date(activity.entryDate || activity.createdAt);
+        return activityDate >= startDateObj && activityDate <= endDateObj;
+      });
+
+      console.log('Filtered Activities:', filteredActivities.length);
+
+      // Generate report summary
+      const reportSummary = {
+        totalActivities: filteredActivities.length,
+        period: `${startDate} to ${endDate}`,
+        farmerName: userData.name || 'Farmer',
+        farmerId: farmerId,
+        activityBreakdown: filteredActivities.reduce(
+          (acc: any, activity: any) => {
+            const type = activity.activity_type || 'other';
+            acc[type] = (acc[type] || 0) + 1;
+            return acc;
+          },
+          {},
+        ),
+      };
+
+      // For now, show a summary alert (in a real app, you'd generate PDF)
+      Alert.alert(
+        'Report Summary',
+        `Total Activities: ${reportSummary.totalActivities}\n` +
+          `Period: ${reportSummary.period}\n` +
+          `Farmer: ${reportSummary.farmerName}\n\n` +
+          `Activity Breakdown:\n` +
+          Object.entries(reportSummary.activityBreakdown)
+            .map(([type, count]) => `• ${type}: ${count}`)
+            .join('\n') +
+          // '\n\nNote: PDF generation requires additional setup for React Native.',
+          [{ text: 'OK' }],
+      );
+
+      console.log('Report Summary:', reportSummary);
+    } catch (error: any) {
+      console.error('Error generating report:', error);
+      Alert.alert(
+        'Error',
+        'Failed to generate report: ' + (error.message || 'Unknown error'),
+      );
+    } finally {
+      setIsDownloading(false);
+    }
   };
 
-  const generateReport = (period: string) => {
-    Alert.alert('Generating...', 'Creating comprehensive PDF report with:\n• Farm Overview\n• Visitor & Vehicle Logs\n• Sensor Data\n• Compliance Analysis');
-    setTimeout(() => {
-      Alert.alert('Success', 'Report generated successfully! Saved to device.');
-    }, 2000);
+  const showDateRangeSelector = () => {
+    Alert.alert('Select Report Period', 'Choose date range for the report', [
+      {
+        text: 'Last Week',
+        onPress: () => {
+          const end = new Date();
+          const start = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+          setStartDate(start.toISOString().slice(0, 10));
+          setEndDate(end.toISOString().slice(0, 10));
+          handleGenerateReport();
+        },
+      },
+      {
+        text: 'Last Month',
+        onPress: () => {
+          const end = new Date();
+          const start = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+          setStartDate(start.toISOString().slice(0, 10));
+          setEndDate(end.toISOString().slice(0, 10));
+          handleGenerateReport();
+        },
+      },
+      {
+        text: 'All Time',
+        onPress: () => {
+          const end = new Date();
+          const start = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
+          setStartDate(start.toISOString().slice(0, 10));
+          setEndDate(end.toISOString().slice(0, 10));
+          handleGenerateReport();
+        },
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   };
 
   // --- RENDER DETAILED FORM ---
@@ -395,13 +587,17 @@ export default function LogsScreen() {
             <Input
               label="Visitor Name"
               value={formData.visitor_name}
-              onChangeText={(text) => setFormData({ ...formData, visitor_name: text })}
+              onChangeText={(text) =>
+                setFormData({ ...formData, visitor_name: text })
+              }
               placeholder="Enter visitor name"
             />
             <Input
               label="Purpose"
               value={formData.purpose}
-              onChangeText={(text) => setFormData({ ...formData, purpose: text })}
+              onChangeText={(text) =>
+                setFormData({ ...formData, purpose: text })
+              }
               placeholder="Purpose of visit"
             />
           </View>
@@ -412,13 +608,17 @@ export default function LogsScreen() {
             <Input
               label="Vehicle Number"
               value={formData.vehicle_number}
-              onChangeText={(text) => setFormData({ ...formData, vehicle_number: text })}
+              onChangeText={(text) =>
+                setFormData({ ...formData, vehicle_number: text })
+              }
               placeholder="Enter vehicle number"
             />
             <Input
               label="Purpose"
               value={formData.purpose}
-              onChangeText={(text) => setFormData({ ...formData, purpose: text })}
+              onChangeText={(text) =>
+                setFormData({ ...formData, purpose: text })
+              }
               placeholder="Purpose of visit"
             />
           </View>
@@ -429,7 +629,9 @@ export default function LogsScreen() {
             <Input
               label="Vaccination Name"
               value={formData.vaccination_name}
-              onChangeText={(text) => setFormData({ ...formData, vaccination_name: text })}
+              onChangeText={(text) =>
+                setFormData({ ...formData, vaccination_name: text })
+              }
               placeholder="Enter vaccine name"
             />
           </View>
@@ -440,7 +642,9 @@ export default function LogsScreen() {
             <Input
               label="Count"
               value={formData.count.toString()}
-              onChangeText={(text) => setFormData({ ...formData, count: parseInt(text) || 0 })}
+              onChangeText={(text) =>
+                setFormData({ ...formData, count: parseInt(text) || 0 })
+              }
               placeholder="Number of deaths"
               keyboardType="numeric"
             />
@@ -456,7 +660,9 @@ export default function LogsScreen() {
     return (
       <View style={styles.tabContent}>
         <Text style={styles.tabTitle}>Make Log Entry</Text>
-        <Text style={styles.tabSubtitle}>Choose your preferred input method</Text>
+        <Text style={styles.tabSubtitle}>
+          Choose your preferred input method
+        </Text>
 
         {!logType && (
           <View style={styles.logTypeGrid}>
@@ -511,13 +717,15 @@ export default function LogsScreen() {
         {logType === 'voice' && (
           <Card style={styles.logFormCard}>
             <Text style={styles.formTitle}>Voice Log Entry</Text>
-            <Text style={styles.formSubtitle}>Language: English (Change in settings)</Text>
+            <Text style={styles.formSubtitle}>
+              Language: English (Change in settings)
+            </Text>
 
             <TouchableOpacity
               style={[
-                styles.voiceButton, 
+                styles.voiceButton,
                 isRecording && styles.voiceButtonActive,
-                isTranscribing && styles.voiceButtonTranscribing
+                isTranscribing && styles.voiceButtonTranscribing,
               ]}
               onPress={handleVoiceRecording}
               disabled={isTranscribing}
@@ -543,8 +751,17 @@ export default function LogsScreen() {
             {isRecording && partialResults ? (
               <View style={styles.transcriptionContainer}>
                 <Text style={styles.transcriptionLabel}>Hearing:</Text>
-                <View style={[styles.transcriptionBox, { backgroundColor: '#fef3c7', borderColor: '#fcd34d' }]}>
-                  <Text style={[styles.transcriptionText, { color: '#92400e' }]}>{partialResults}</Text>
+                <View
+                  style={[
+                    styles.transcriptionBox,
+                    { backgroundColor: '#fef3c7', borderColor: '#fcd34d' },
+                  ]}
+                >
+                  <Text
+                    style={[styles.transcriptionText, { color: '#92400e' }]}
+                  >
+                    {partialResults}
+                  </Text>
                 </View>
               </View>
             ) : null}
@@ -553,14 +770,23 @@ export default function LogsScreen() {
               <View style={styles.transcriptionContainer}>
                 <Text style={styles.transcriptionLabel}>Transcript:</Text>
                 <View style={styles.transcriptionBox}>
-                  <Text style={styles.transcriptionText}>{transcribedText}</Text>
+                  <Text style={styles.transcriptionText}>
+                    {transcribedText}
+                  </Text>
                 </View>
 
                 <View style={styles.transcriptionActions}>
-                  <TouchableOpacity style={styles.ttsButton} onPress={speakText}>
-                    {isSpeaking ? <StopCircle size={20} color="#2563eb" /> : <Volume2 size={20} color="#2563eb" />}
+                  <TouchableOpacity
+                    style={styles.ttsButton}
+                    onPress={speakText}
+                  >
+                    {isSpeaking ? (
+                      <StopCircle size={20} color="#2563eb" />
+                    ) : (
+                      <Volume2 size={20} color="#2563eb" />
+                    )}
                     <Text style={styles.ttsButtonText}>
-                      {isSpeaking ? "Stop" : "Read Aloud"}
+                      {isSpeaking ? 'Stop' : 'Read Aloud'}
                     </Text>
                   </TouchableOpacity>
 
@@ -594,10 +820,10 @@ export default function LogsScreen() {
             <Text style={styles.formTitle}>Photo Documentation</Text>
             {capturedImage ? (
               <View>
-                <Image 
-                  source={{ uri: capturedImage }} 
-                  style={styles.capturedImage} 
-                  resizeMode="cover" 
+                <Image
+                  source={{ uri: capturedImage }}
+                  style={styles.capturedImage}
+                  resizeMode="cover"
                 />
                 <View style={styles.photoActions}>
                   <Button
@@ -607,7 +833,7 @@ export default function LogsScreen() {
                     style={{ flex: 1, marginRight: 8 }}
                   />
                   <Button
-                    title={isUploading ? "Uploading..." : "Upload Photo"}
+                    title={isUploading ? 'Uploading...' : 'Upload Photo'}
                     onPress={savePhotoLog}
                     style={{ flex: 1, marginLeft: 8 }}
                     disabled={isUploading}
@@ -618,7 +844,9 @@ export default function LogsScreen() {
               <>
                 <View style={styles.photoPlaceholder}>
                   <Camera size={48} color="#9ca3af" />
-                  <Text style={styles.photoPlaceholderText}>No photo taken</Text>
+                  <Text style={styles.photoPlaceholderText}>
+                    No photo taken
+                  </Text>
                 </View>
                 <Button
                   title="Open Camera"
@@ -648,14 +876,18 @@ export default function LogsScreen() {
                   key={option.value}
                   style={[
                     styles.picklistOption,
-                    selectedActivityType === option.value && styles.picklistOptionActive
+                    selectedActivityType === option.value &&
+                      styles.picklistOptionActive,
                   ]}
                   onPress={() => setSelectedActivityType(option.value)}
                 >
-                  <Text style={[
-                    styles.picklistText,
-                    selectedActivityType === option.value && styles.picklistTextActive
-                  ]}>
+                  <Text
+                    style={[
+                      styles.picklistText,
+                      selectedActivityType === option.value &&
+                        styles.picklistTextActive,
+                    ]}
+                  >
                     {option.label}
                   </Text>
                 </TouchableOpacity>
@@ -671,10 +903,14 @@ export default function LogsScreen() {
                   <Text style={styles.detailedFormToggleText}>
                     {showDetailedForm ? 'Hide' : 'Show'} Detailed Form
                   </Text>
-                  <ChevronDown 
-                    size={20} 
-                    color="#2563eb" 
-                    style={{ transform: [{ rotate: showDetailedForm ? '180deg' : '0deg' }] }}
+                  <ChevronDown
+                    size={20}
+                    color="#2563eb"
+                    style={{
+                      transform: [
+                        { rotate: showDetailedForm ? '180deg' : '0deg' },
+                      ],
+                    }}
                   />
                 </TouchableOpacity>
 
@@ -730,15 +966,21 @@ export default function LogsScreen() {
             </View>
 
             {isLoadingLogs ? (
-              <ActivityIndicator size="large" color="#2563eb" style={{ marginVertical: 40 }} />
+              <ActivityIndicator
+                size="large"
+                color="#2563eb"
+                style={{ marginVertical: 40 }}
+              />
             ) : activityLogs.length === 0 ? (
               <View style={styles.emptyState}>
                 <Text style={styles.emptyStateText}>No logs found</Text>
-                <Text style={styles.emptyStateSubText}>Start creating logs to see them here</Text>
+                <Text style={styles.emptyStateSubText}>
+                  Start creating logs to see them here
+                </Text>
               </View>
             ) : (
-              <ScrollView 
-                style={styles.logsListScrollable} 
+              <ScrollView
+                style={styles.logsListScrollable}
                 showsVerticalScrollIndicator={true}
                 nestedScrollEnabled={true}
               >
@@ -746,25 +988,33 @@ export default function LogsScreen() {
                   <View key={log.id} style={styles.logEntryCard}>
                     <View style={styles.logEntryHeader}>
                       <View style={styles.logTypebadge}>
-                        <Text style={styles.logTypeBadgeText}>{log.logType}</Text>
+                        <Text style={styles.logTypeBadgeText}>
+                          {log.logType}
+                        </Text>
                       </View>
-                      <Text style={styles.logLanguageBadge}>{log.language}</Text>
+                      <Text style={styles.logLanguageBadge}>
+                        {log.language}
+                      </Text>
                     </View>
-                    
+
                     <Text style={styles.logEntryTitle}>{log.title}</Text>
-                    <Text style={styles.logEntryDescription}>{log.description}</Text>
-                    
+                    <Text style={styles.logEntryDescription}>
+                      {log.description}
+                    </Text>
+
                     {log.metadata && Object.keys(log.metadata).length > 0 && (
                       <View style={styles.metadataContainer}>
-                        {Object.entries(log.metadata).slice(0, 3).map(([key, value]) => (
-                          <Text key={key} style={styles.metadataText}>
-                            <Text style={styles.metadataKey}>{key}: </Text>
-                            {String(value)}
-                          </Text>
-                        ))}
+                        {Object.entries(log.metadata)
+                          .slice(0, 3)
+                          .map(([key, value]) => (
+                            <Text key={key} style={styles.metadataText}>
+                              <Text style={styles.metadataKey}>{key}: </Text>
+                              {String(value)}
+                            </Text>
+                          ))}
                       </View>
                     )}
-                    
+
                     <Text style={styles.logEntryTimestamp}>
                       {new Date(log.timestamp).toLocaleString('en-IN', {
                         year: 'numeric',
@@ -786,19 +1036,26 @@ export default function LogsScreen() {
           <View style={styles.cameraContainer}>
             <CameraView style={styles.camera} facing={facing} ref={cameraRef}>
               <View style={styles.cameraControls}>
-                <TouchableOpacity 
-                  style={styles.cameraCloseBtn} 
+                <TouchableOpacity
+                  style={styles.cameraCloseBtn}
                   onPress={() => setIsCameraVisible(false)}
                 >
                   <X size={28} color="#fff" />
                 </TouchableOpacity>
                 <View style={styles.cameraBottomBar}>
-                  <TouchableOpacity 
-                    onPress={() => setFacing(current => (current === 'back' ? 'front' : 'back'))}
+                  <TouchableOpacity
+                    onPress={() =>
+                      setFacing((current) =>
+                        current === 'back' ? 'front' : 'back',
+                      )
+                    }
                   >
                     <RefreshCw size={28} color="#fff" />
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.captureBtn} onPress={takePicture}>
+                  <TouchableOpacity
+                    style={styles.captureBtn}
+                    onPress={takePicture}
+                  >
                     <View style={styles.captureBtnInner} />
                   </TouchableOpacity>
                   <TouchableOpacity>
@@ -815,6 +1072,20 @@ export default function LogsScreen() {
 
   // --- RENDER VIEW TAB ---
   const renderViewLogs = () => {
+    const gradeChar =
+      complianceData?.grade?.toString()?.trim()?.[0]?.toUpperCase() ?? '';
+    const gradeOrder: Record<string, number> = {
+      A: 1,
+      B: 2,
+      C: 3,
+      D: 4,
+      E: 5,
+      F: 6,
+    };
+    const isLowGrade = gradeChar
+      ? (gradeOrder[gradeChar] ?? Infinity) >= gradeOrder['C']
+      : false;
+
     return (
       <View style={styles.tabContent}>
         <Card style={styles.complianceCard}>
@@ -824,10 +1095,16 @@ export default function LogsScreen() {
           </View>
 
           {isAnalyzing ? (
-            <ActivityIndicator color="#10b981" size="large" style={{ marginVertical: 20 }} />
+            <ActivityIndicator
+              color="#10b981"
+              size="large"
+              style={{ marginVertical: 20 }}
+            />
           ) : (
             <View style={styles.complianceScore}>
-              <Text style={styles.scoreValue}>
+              <Text
+                style={[styles.scoreValue, isLowGrade && { color: '#ef4444' }]}
+              >
                 {complianceData?.overall_score || '--'}%
               </Text>
               <Text style={styles.scoreLabel}>
@@ -836,27 +1113,33 @@ export default function LogsScreen() {
             </View>
           )}
 
-          {complianceData?.missed_tasks && complianceData.missed_tasks.length > 0 && (
-            <>
-              <Text style={styles.sectionTitle}>Missed Tasks</Text>
-              {complianceData.missed_tasks.slice(0, 3).map((task: string, idx: number) => (
-                <View key={idx} style={styles.issueItem}>
-                  <Text style={styles.issueText}>• {task}</Text>
-                </View>
-              ))}
-            </>
-          )}
+          {complianceData?.missed_tasks &&
+            complianceData.missed_tasks.length > 0 && (
+              <>
+                <Text style={styles.sectionTitle}>Missed Tasks</Text>
+                {complianceData.missed_tasks
+                  .slice(0, 3)
+                  .map((task: string, idx: number) => (
+                    <View key={idx} style={styles.issueItem}>
+                      <Text style={styles.issueText}>• {task}</Text>
+                    </View>
+                  ))}
+              </>
+            )}
 
-          {complianceData?.suggestions && complianceData.suggestions.length > 0 && (
-            <>
-              <Text style={styles.sectionTitle}>Improvement Suggestions</Text>
-              {complianceData.suggestions.slice(0, 3).map((suggestion: string, idx: number) => (
-                <View key={idx} style={styles.suggestionItem}>
-                  <Text style={styles.suggestionText}>✓ {suggestion}</Text>
-                </View>
-              ))}
-            </>
-          )}
+          {complianceData?.suggestions &&
+            complianceData.suggestions.length > 0 && (
+              <>
+                <Text style={styles.sectionTitle}>Improvement Suggestions</Text>
+                {complianceData.suggestions
+                  .slice(0, 3)
+                  .map((suggestion: string, idx: number) => (
+                    <View key={idx} style={styles.suggestionItem}>
+                      <Text style={styles.suggestionText}>✓ {suggestion}</Text>
+                    </View>
+                  ))}
+              </>
+            )}
         </Card>
 
         <Card style={styles.reportCard}>
@@ -878,9 +1161,15 @@ export default function LogsScreen() {
           <Text style={styles.tabTitle}>Recent Activity Logs</Text>
 
           {isLoadingLogs ? (
-            <ActivityIndicator size="large" color="#2563eb" style={{ marginVertical: 20 }} />
+            <ActivityIndicator
+              size="large"
+              color="#2563eb"
+              style={{ marginVertical: 20 }}
+            />
           ) : activityLogs.length === 0 ? (
-            <Text style={styles.noLogsText}>No logs found. Start creating logs!</Text>
+            <Text style={styles.noLogsText}>
+              No logs found. Start creating logs!
+            </Text>
           ) : (
             activityLogs.slice(0, 10).map((log) => (
               <View key={log.id} style={styles.logItem}>
@@ -914,7 +1203,12 @@ export default function LogsScreen() {
           style={[styles.tab, activeTab === 'make' && styles.tabActive]}
           onPress={() => setActiveTab('make')}
         >
-          <Text style={[styles.tabText, activeTab === 'make' && styles.tabTextActive]}>
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === 'make' && styles.tabTextActive,
+            ]}
+          >
             Make Log
           </Text>
         </TouchableOpacity>
@@ -923,7 +1217,12 @@ export default function LogsScreen() {
           style={[styles.tab, activeTab === 'view' && styles.tabActive]}
           onPress={() => setActiveTab('view')}
         >
-          <Text style={[styles.tabText, activeTab === 'view' && styles.tabTextActive]}>
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === 'view' && styles.tabTextActive,
+            ]}
+          >
             Reports & Analysis
           </Text>
         </TouchableOpacity>

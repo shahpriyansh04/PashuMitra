@@ -273,7 +273,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="ar"
         options={{
-          title: 'AR',
+          title: 'Diseases',
           tabBarIcon: ({ size, color }) => <Scan size={size} color={color} />,
           href: isFarmer ? undefined : null,
         }}
