@@ -15,9 +15,13 @@ import {
   Wind,
   Eye,
   FileText,
+  X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import ReactMarkdown from 'react-markdown';
 import { ChatMessage } from '../types';
 import { GlowCard } from '../components/ui/glow-card';
 import { GradientText } from '../components/ui/sparkles-text';
@@ -99,10 +103,11 @@ const AIAssistant = () => {
   const [selectedLanguage, setSelectedLanguage] = useState('english');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const pdfUrl = new URL('../../test.pdf', import.meta.url).href;
-  const highlightTerms = ['Head of the Information Technology Department', 'Leading a team'];
-  const highlightPage = 1; // 1-based page number
-  const highlightFollowingItems = 2; // approximate additional text items to highlight after the phrase
+
+  // PDF Preview Modal State
+  const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
+  const [currentPdfIndex, setCurrentPdfIndex] = useState(0);
+  const [pdfReferences, setPdfReferences] = useState<RAGResponse['references']>([]);
 
 
   const agentInfo = [
@@ -203,16 +208,84 @@ const AIAssistant = () => {
     );
   };
 
+  const handleOpenPdfPreview = (references: RAGResponse['references'], index: number = 0) => {
+    setPdfReferences(references);
+    setCurrentPdfIndex(index);
+    setIsPdfModalOpen(true);
+  };
+
+  const handleNextPdf = () => {
+    if (currentPdfIndex < pdfReferences.length - 1) {
+      setCurrentPdfIndex(currentPdfIndex + 1);
+    }
+  };
+
+  const handlePreviousPdf = () => {
+    if (currentPdfIndex > 0) {
+      setCurrentPdfIndex(currentPdfIndex - 1);
+    }
+  };
+
+  const getPdfUrl = (filename: string) => {
+    // Load PDF directly from frontend public folder
+    // Remove 'docs_for_rag/' prefix if present
+    const cleanFilename = filename.replace(/^docs_for_rag\//, '');
+    return `/docs_for_rag/${cleanFilename}`;
+  };
+
   const renderRAGCard = (data: RAGResponse) => (
     <div className="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm p-4 max-w-4xl">
-      <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">{data.response}</p>
+      <div className="text-sm text-slate-800 leading-relaxed markdown-content">
+        <ReactMarkdown
+          components={{
+            h1: ({ children }) => <h1 className="text-xl font-bold text-slate-800 mt-4 mb-2">{children}</h1>,
+            h2: ({ children }) => <h2 className="text-lg font-bold text-slate-800 mt-3 mb-2">{children}</h2>,
+            h3: ({ children }) => <h3 className="text-base font-semibold text-slate-800 mt-3 mb-2">{children}</h3>,
+            p: ({ children }) => <p className="mb-2 text-slate-800">{children}</p>,
+            ul: ({ children }) => <ul className="list-disc list-inside mb-2 space-y-1 ml-4">{children}</ul>,
+            ol: ({ children }) => <ol className="list-decimal list-inside mb-2 space-y-1 ml-4">{children}</ol>,
+            li: ({ children }) => <li className="text-slate-800">{children}</li>,
+            strong: ({ children }) => <strong className="font-semibold text-slate-900">{children}</strong>,
+            em: ({ children }) => <em className="italic">{children}</em>,
+            code: ({ children }) => (
+              <code className="bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded text-xs font-mono">
+                {children}
+              </code>
+            ),
+            pre: ({ children }) => (
+              <pre className="bg-slate-100 border border-slate-200 rounded p-3 overflow-x-auto mb-2">
+                {children}
+              </pre>
+            ),
+            blockquote: ({ children }) => (
+              <blockquote className="border-l-4 border-emerald-500 pl-4 italic text-slate-600 my-2">
+                {children}
+              </blockquote>
+            ),
+            a: ({ href, children }) => (
+              <a href={href} className="text-emerald-600 hover:text-emerald-700 underline" target="_blank" rel="noopener noreferrer">
+                {children}
+              </a>
+            ),
+          }}
+        >
+          {data.response}
+        </ReactMarkdown>
+      </div>
       {data.references.length > 0 && (
         <div className="mt-3 border-t border-slate-100 pt-2">
           <p className="text-xs font-semibold text-slate-500 mb-1">References</p>
           <ul className="space-y-1">
             {data.references.map((ref, idx) => (
-              <li key={`${ref.filename}-${idx}`} className="text-xs text-slate-600">
-                • {ref.filename} (Page {ref.page_number}) — highlight: {ref.keyword}
+              <li
+                key={`${ref.filename}-${idx}`}
+                className="text-xs text-slate-600 cursor-pointer hover:text-emerald-600 hover:underline transition-colors flex items-center gap-2"
+                onClick={() => handleOpenPdfPreview(data.references, idx)}
+              >
+                <FileText className="w-3 h-3" />
+                <span>
+                  {ref.filename.replace(/^docs_for_rag\//, '')} (Page {ref.page_number}) — highlight: "{ref.keyword}"
+                </span>
               </li>
             ))}
           </ul>
@@ -598,72 +671,177 @@ const AIAssistant = () => {
           </div>
         </div>
 
-        {/* PDF Viewer - Full Width Below */}
-        {/* <div className="mt-8">
-          <GlowCard glowColor="blue">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
-                <FileText className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h3 className="font-bold text-slate-800">Reference Document</h3>
-                <p className="text-xs text-slate-500">test.pdf</p>
-              </div>
-            </div>
-            <div className="relative border border-slate-200 rounded-xl bg-white overflow-hidden">
-              <Document file={pdfUrl} loading={<div className="p-6 text-slate-500">Loading PDF...</div>}>
-                <div className="relative w-full flex justify-center bg-slate-50 py-4">
-                  <div className="relative shadow-md">
-                    {(() => {
-                      // Track text item indices so we can highlight a span after the trigger phrase.
-                      let textItemCounter = -1;
-                      let highlightStartIndex: number | null = null;
-                      return (
-                        <Page
-                          pageNumber={highlightPage}
-                          renderTextLayer
-                          renderAnnotationLayer={false}
-                          customTextRenderer={(textItem) => {
-                            textItemCounter += 1;
-                            const text = textItem.str;
-                            const lowerText = text.toLowerCase();
-
-                            // If we've already started highlighting, continue for the configured span.
-                            let shouldHighlight =
-                              highlightStartIndex !== null &&
-                              textItemCounter <= highlightStartIndex + highlightFollowingItems;
-
-                            // If the current text contains any trigger term, start highlighting from here.
-                            const hitsTerm = highlightTerms.some(term => {
-                              const lowerTerm = term.toLowerCase();
-                              if (lowerText.includes(lowerTerm)) return true;
-                              // Also match if this text item is exactly one of the words in the term (in case the PDF splits words).
-                              return lowerTerm.split(' ').some(word => word && lowerText === word);
-                            });
-
-                            if (hitsTerm) {
-                              highlightStartIndex = textItemCounter;
-                              shouldHighlight = true;
-                            }
-
-                            return shouldHighlight
-                              ? `<span class="pdf-highlight">${text}</span>`
-                              : text;
-                          }}
-                          width={1200}
-                        />
-                      );
-                    })()}
+        {/* PDF Preview Modal */}
+        {isPdfModalOpen && pdfReferences.length > 0 && (
+          <div
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setIsPdfModalOpen(false);
+              }
+            }}
+          >
+            <div
+              className="relative w-full h-full max-w-6xl max-h-[90vh] m-4 bg-white rounded-lg shadow-lg flex flex-col overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-white">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <FileText className="w-5 h-5 text-slate-600 flex-shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-semibold text-slate-800 truncate text-sm">
+                      {pdfReferences[currentPdfIndex]?.filename.replace(/^docs_for_rag\//, '')}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Page {pdfReferences[currentPdfIndex]?.page_number}
+                    </p>
                   </div>
                 </div>
-              </Document>
-              <div className="p-3 text-xs text-slate-500 border-t border-slate-200 flex items-center justify-between">
-                <span>Highlighting snippet: "{highlightTerms[0]}" on page {highlightPage}</span>
-                <span className="text-amber-600">Highlight uses text matching; exact positioning depends on PDF text spans.</span>
+                <div className="flex items-center gap-2">
+                  {/* Navigation Buttons */}
+                  {pdfReferences.length > 1 && (
+                    <>
+                      <button
+                        onClick={handlePreviousPdf}
+                        disabled={currentPdfIndex === 0}
+                        className={cn(
+                          "w-8 h-8 rounded flex items-center justify-center transition-all",
+                          currentPdfIndex === 0
+                            ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        )}
+                        aria-label="Previous"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <span className="text-xs text-slate-500 px-1">
+                        {currentPdfIndex + 1} / {pdfReferences.length}
+                      </span>
+                      <button
+                        onClick={handleNextPdf}
+                        disabled={currentPdfIndex === pdfReferences.length - 1}
+                        className={cn(
+                          "w-8 h-8 rounded flex items-center justify-center transition-all",
+                          currentPdfIndex === pdfReferences.length - 1
+                            ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        )}
+                        aria-label="Next"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    onClick={() => setIsPdfModalOpen(false)}
+                    className="w-8 h-8 rounded bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center transition-all"
+                    aria-label="Close"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* PDF Content */}
+              <div className="flex-1 overflow-auto bg-slate-50 p-4">
+                <div className="flex justify-center">
+                  <div className="bg-white rounded border border-slate-200">
+                    <Document
+                      file={getPdfUrl(pdfReferences[currentPdfIndex]?.filename)}
+                      loading={
+                        <div className="p-12 text-slate-500 text-center">
+                          <div>Loading PDF...</div>
+                        </div>
+                      }
+                      error={
+                        <div className="p-12 text-red-500 text-center">
+                          Failed to load PDF. Please check if the file exists.
+                        </div>
+                      }
+                    >
+                      {(() => {
+                        const currentRef = pdfReferences[currentPdfIndex];
+                        const highlightPage = currentRef?.page_number || 1;
+                        const highlightKeyword = currentRef?.keyword || '';
+                        const highlightTerms = highlightKeyword ? [highlightKeyword.toLowerCase()] : [];
+                        // Increase the number of items to highlight for better visibility
+                        const highlightFollowingItems = 10;
+
+                        let textItemCounter = -1;
+                        let highlightStartIndex: number | null = null;
+                        let highlightEndIndex: number | null = null;
+
+                        return (
+                          <Page
+                            pageNumber={highlightPage}
+                            renderTextLayer
+                            renderAnnotationLayer={false}
+                            customTextRenderer={(textItem) => {
+                              textItemCounter += 1;
+                              const text = textItem.str;
+                              const lowerText = text.toLowerCase().trim();
+
+                              // Check if this text item contains any part of the keyword
+                              const hitsTerm = highlightTerms.some(term => {
+                                if (!term) return false;
+                                const lowerTerm = term.toLowerCase().trim();
+
+                                // Direct match
+                                if (lowerText.includes(lowerTerm)) return true;
+
+                                // Word-by-word match for multi-word phrases
+                                const termWords = lowerTerm.split(/\s+/).filter(w => w.length > 0);
+                                if (termWords.length > 1) {
+                                  // Check if any word from the term matches
+                                  return termWords.some(word => {
+                                    // Match whole word or part of word
+                                    return lowerText === word || lowerText.includes(word);
+                                  });
+                                } else if (termWords.length === 1) {
+                                  // Single word - check if it matches
+                                  return lowerText === termWords[0] || lowerText.includes(termWords[0]);
+                                }
+
+                                return false;
+                              });
+
+                              // If we found a match, set the highlight range
+                              if (hitsTerm && highlightStartIndex === null) {
+                                highlightStartIndex = Math.max(0, textItemCounter - 2); // Start a bit before
+                                highlightEndIndex = textItemCounter + highlightFollowingItems;
+                              }
+
+                              // Check if we're in the highlight range
+                              const shouldHighlight =
+                                highlightStartIndex !== null &&
+                                highlightEndIndex !== null &&
+                                textItemCounter >= highlightStartIndex &&
+                                textItemCounter <= highlightEndIndex;
+
+                              return shouldHighlight
+                                ? `<span class="pdf-highlight">${text}</span>`
+                                : text;
+                            }}
+                            width={900}
+                            className="border-0"
+                          />
+                        );
+                      })()}
+                    </Document>
+                  </div>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="px-4 py-2 border-t border-slate-200 bg-white">
+                <div className="text-xs text-slate-500">
+                  Highlighting: "{pdfReferences[currentPdfIndex]?.keyword}" on page {pdfReferences[currentPdfIndex]?.page_number}
+                </div>
               </div>
             </div>
-          </GlowCard>
-        </div> */}
+          </div>
+        )}
       </div>
     </div>
   );
