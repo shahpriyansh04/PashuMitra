@@ -531,7 +531,6 @@ const ExpertSystem = () => {
       if (cached) {
         setVaccineRoadmap(cached.data);
         setForecastCacheInfo({ cached: true, timestamp: new Date(cached.timestamp) });
-        toast.success('Loaded from cache', { id: 'vaccine-roadmap', duration: 2000 });
         return;
       }
     }
@@ -614,7 +613,6 @@ const ExpertSystem = () => {
       if (cached) {
         setData(cached.data);
         setCacheInfo({ cached: true, timestamp: new Date(cached.timestamp) });
-        toast.success('Loaded from cache', { id: 'expert-analysis', duration: 2000 });
         return;
       }
     }
@@ -750,7 +748,6 @@ const ExpertSystem = () => {
       const cached = getCachedNearbyAlerts();
       if (cached) {
         setNearbyAlerts(cached.data);
-        toast.success('Loaded from cache', { id: 'nearby-alerts', duration: 2000 });
         return;
       }
     }

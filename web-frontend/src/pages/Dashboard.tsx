@@ -19,11 +19,13 @@ import {
   Video,
   X,
   Zap,
-  Smartphone
+  Smartphone,
+  Activity
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
 import analysisResults from '../../analysis_results.json';
+import analysisResults2 from '../../analysis_results_2.json';
 import { useAuth } from '../context/AuthContext';
 import {
   mockAlerts,
@@ -59,6 +61,7 @@ const Dashboard = () => {
   const [cctvVideoRef] = useState(useRef<HTMLVideoElement>(null));
   const [selectedCamera, setSelectedCamera] = useState<string | null>(null);
   const [showCameraModal, setShowCameraModal] = useState(false);
+  const [movementSummary, setMovementSummary] = useState<any>(null);
   const [apiWeatherData, setApiWeatherData] = useState<{
     farmer_profile?: {
       pincode?: string;
@@ -268,21 +271,24 @@ const Dashboard = () => {
     return 'healthy';
   };
 
-  // Load movement tracking data from JSON file
-  const fetchMovementData = async () => {
+  // Load movement tracking data based on selected camera
+  useEffect(() => {
     try {
-      // Import directly from JSON file
-      // Wrap in success format to match expected structure
-      const data = {
-        status: 'success',
-        ...analysisResults
-      };
-      setMovementData(data);
+      let data = null;
+      if (selectedCamera === 'main') {
+        data = { status: 'success', ...analysisResults };
+      } else if (selectedCamera === 'main_2') {
+        data = { status: 'success', ...analysisResults2 };
+      }
+
+      if (data) {
+        setMovementData(data);
+      }
     } catch (error: any) {
       console.error('Error loading movement data:', error);
       toast.error('Failed to load movement tracking data');
     }
-  };
+  }, [selectedCamera]);
 
   useEffect(() => {
     const video = cctvVideoRef.current;
@@ -311,9 +317,112 @@ const Dashboard = () => {
   };
 
   useEffect(() => {
-    fetchMovementData();
+    // Initial load for main camera (default) if needed, or just wait for selection
+    // fetchMovementData(); // Removed, handled by selectedCamera effect
     fetchWeatherData();
   }, []);
+
+  // Calculate movement summary when data is loaded
+  useEffect(() => {
+    if (movementData?.movement_tracking) {
+      const summary: any = {};
+      Object.entries(movementData.movement_tracking).forEach(([id, movements]: [string, any]) => {
+        const total = movements.length;
+        const moving = movements.filter((m: any) => m.is_moving).length;
+        summary[id] = {
+          percent_moving: Math.round((moving / total) * 100),
+          frames_moving: moving,
+          total_frames_tracked: total
+        };
+      });
+      setMovementSummary(summary);
+    }
+  }, [movementData]);
+
+  // Get stationary animals statistics - memoized for performance
+  const stationaryStats = useMemo(() => {
+    if (!movementData || !movementData.movement_tracking) {
+      return {
+        total: 0,
+        totalAnimals: 0,
+        percentage: 0,
+        idRanges: [] as Array<{ range: string; count: number }>,
+        sampleIds: [] as string[],
+      };
+    }
+
+    const stationaryAnimals: Array<{ id: string; numericId: number }> = [];
+    const allTrackIds = Object.keys(movementData.movement_tracking);
+    const totalAnimals = allTrackIds.length;
+
+    Object.entries(movementData.movement_tracking).forEach(([trackId, movements]: [string, any]) => {
+      // Find the closest frame to current video time (assuming 8 FPS)
+      const currentFrame = Math.floor(currentVideoTime * 8);
+
+      // Find movement data for current frame or closest frame
+      if (movements && movements.length > 0) {
+        const closestMovement = movements.reduce((prev: any, curr: any) => {
+          return Math.abs(curr.frame - currentFrame) < Math.abs(prev.frame - currentFrame) ? curr : prev;
+        });
+
+        if (closestMovement && !closestMovement.is_moving) {
+          const numericId = parseInt(trackId) || 0;
+          stationaryAnimals.push({
+            id: trackId,
+            numericId,
+          });
+        }
+      }
+    });
+
+    // Sort by ID for range calculation
+    stationaryAnimals.sort((a, b) => a.numericId - b.numericId);
+
+    // Calculate ID ranges (group by 50s)
+    const idRanges: Array<{ range: string; count: number }> = [];
+    const rangeMap = new Map<string, number>();
+
+    stationaryAnimals.forEach((animal) => {
+      const rangeStart = Math.floor(animal.numericId / 50) * 50;
+      const rangeEnd = rangeStart + 49;
+      const rangeKey = `${rangeStart}-${rangeEnd}`;
+      rangeMap.set(rangeKey, (rangeMap.get(rangeKey) || 0) + 1);
+    });
+
+    rangeMap.forEach((count, range) => {
+      idRanges.push({ range: `#${range}`, count });
+    });
+
+    idRanges.sort((a, b) => {
+      const aStart = parseInt(a.range.split('-')[0].replace('#', ''));
+      const bStart = parseInt(b.range.split('-')[0].replace('#', ''));
+      return aStart - bStart;
+    });
+
+    // Get sample IDs (first 5, middle 2, last 5)
+    const sampleIds: string[] = [];
+    if (stationaryAnimals.length > 0) {
+      const first = stationaryAnimals.slice(0, 5).map(a => a.id);
+      const middle = stationaryAnimals.length > 10
+        ? stationaryAnimals.slice(Math.floor(stationaryAnimals.length / 2), Math.floor(stationaryAnimals.length / 2) + 2).map(a => a.id)
+        : [];
+      const last = stationaryAnimals.length > 5
+        ? stationaryAnimals.slice(-5).map(a => a.id)
+        : [];
+      sampleIds.push(...first, ...middle, ...last);
+    }
+
+    const total = stationaryAnimals.length;
+    const percentage = totalAnimals > 0 ? (total / totalAnimals) * 100 : 0;
+
+    return {
+      total,
+      totalAnimals,
+      percentage,
+      idRanges,
+      sampleIds: [...new Set(sampleIds)], // Remove duplicates
+    };
+  }, [movementData, currentVideoTime]);
 
   // Trigger activity logs for specific video feeds
   useEffect(() => {
@@ -328,9 +437,19 @@ const Dashboard = () => {
               activity_type: 'vehicle_entry',
               value: 'Vehicle not disinfected properly at entry/exit. Vehicle Number: MH12AB1234'
             });
-            toast.success('Vehicle intrusion logged', { id: 'vehicle-log' });
           } catch (error) {
             console.error('Error logging vehicle entry:', error);
+          }
+
+          try {
+            await api.post('/cctvalert/create', {
+              alertType: 'Vehicle Entry',
+              alertDesc: 'Vehicle not disinfected properly at entry/exit. Vehicle Number: MH12AB1234',
+              riskImpactScore: 8
+            });
+            toast.success('Vehicle intrusion logged', { id: 'vehicle-log' });
+          } catch (error) {
+            console.error('Error creating vehicle alert:', error);
           }
         }, 6000);
       } else if (selectedCamera === 'entry') {
@@ -341,9 +460,19 @@ const Dashboard = () => {
               activity_type: 'visitor_entry',
               value: 'PPE kit not worn during exit.'
             });
-            toast.success('PPE violation logged', { id: 'ppe-log' });
           } catch (error) {
             console.error('Error logging visitor entry:', error);
+          }
+
+          try {
+            await api.post('/cctvalert/create', {
+              alertType: 'Visitor Entry',
+              alertDesc: 'PPE kit not worn during exit.',
+              riskImpactScore: 8
+            });
+            toast.success('PPE violation logged', { id: 'ppe-log' });
+          } catch (error) {
+            console.error('Error creating visitor alert:', error);
           }
         }, 8000);
       }
@@ -690,6 +819,14 @@ const Dashboard = () => {
                     badgeColor: 'bg-purple-500',
                     isMobile: true,
                   },
+                  {
+                    id: 'main_2',
+                    title: 'Main Feeding Area 2',
+                    subtitle: currentTime.toLocaleTimeString(),
+                    badge: 'HD 1080p',
+                    src: '/output_simple_2.mp4',
+                    className: 'md:col-span-2',
+                  },
                 ].map((feed) => (
                   <button
                     key={feed.id}
@@ -697,7 +834,10 @@ const Dashboard = () => {
                       setSelectedCamera(feed.id);
                       setShowCameraModal(true);
                     }}
-                    className="relative rounded-xl overflow-hidden group border border-slate-200 text-left h-48 bg-slate-100"
+                    className={cn(
+                      "relative rounded-xl overflow-hidden group border border-slate-200 text-left h-48 bg-slate-100",
+                      (feed as any).className
+                    )}
                   >
                     {feed.isMobile ? (
                       <div className="w-full h-full flex flex-col items-center justify-center bg-slate-50">
@@ -1044,77 +1184,269 @@ const Dashboard = () => {
               </button>
             </div>
 
-            <div className="flex-1 overflow-auto p-5 space-y-4">
-              {selectedCamera === 'mobile' ? (
-                <div className="h-[60vh] bg-slate-900 rounded-xl overflow-hidden">
-                  {/* Viewer with close callback */}
-                  <MobileStreamViewer onClose={() => {
-                    setShowCameraModal(false);
-                    setSelectedCamera(null);
-                  }} />
+            <div className="flex-1 overflow-auto p-5">
+              {/* If main camera is selected, show split view */}
+              {(selectedCamera === 'main' || selectedCamera === 'main_2') ? (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-full">
+                  {/* Left Column: Video Feed */}
+                  <div className="space-y-4">
+                    <div className="relative rounded-xl overflow-hidden border border-slate-200">
+                      <video
+                        ref={cctvVideoRef}
+                        className="w-full max-h-[60vh] object-cover bg-slate-900"
+                        autoPlay
+                        muted
+                        loop
+                        src={selectedCamera === 'main_2' ? '/output_simple_2.mp4' : '/output_simple.webm'}
+                      />
+                      <div className="absolute bottom-4 left-4 text-white">
+                        <p className="text-sm font-semibold">{selectedCamera === 'main_2' ? 'Main Feeding Area 2' : 'Main Feeding Area'}</p>
+                        <p className="text-xs text-white/80">{currentTime.toLocaleTimeString()}</p>
+                      </div>
+                      <div className="absolute top-4 right-4">
+                        <div className="px-2 py-1 rounded-lg bg-black/50 backdrop-blur-sm text-white text-xs">
+                          HD 1080p
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {movementData?.huddle_events && movementData.huddle_events.length > 0 && (
+                        <div className="p-4 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-100">
+                          <div className="flex items-start gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
+                              <AlertTriangle className="w-4 h-4 text-amber-600" />
+                            </div>
+                            <div>
+                              <p className="font-medium text-amber-800 text-sm">Huddle Alert</p>
+                              <p className="text-xs text-amber-700 mt-1">
+                                {movementData.huddle_events.length} huddle events detected
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                      <div className="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-100">
+                        <div className="flex items-start gap-3">
+                          <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
+                            <Clock className="w-4 h-4 text-blue-600" />
+                          </div>
+                          <div>
+                            <p className="font-medium text-blue-800 text-sm">Video Time</p>
+                            <p className="text-xs text-blue-700 mt-1">{currentVideoTime.toFixed(2)}s</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right Column: Analysis Results (Stats Visualization) */}
+                  <div className="h-full max-h-[70vh] overflow-y-auto custom-scrollbar bg-slate-50 rounded-xl border border-slate-200 p-4">
+                    <h4 className="font-bold text-slate-800 mb-3 flex items-center gap-2">
+                      <Cpu className="w-4 h-4 text-purple-600" />
+                      Movement Status
+                    </h4>
+                    {movementData ? (
+                      <div className="space-y-4">
+                        {/* Stationary Animals Section */}
+                        {stationaryStats.total > 0 ? (
+                          <div className="p-5 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200">
+                            {/* Header */}
+                            <div className="flex items-start gap-3 mb-4">
+                              <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
+                                <AlertTriangle className="w-5 h-5 text-amber-600" />
+                              </div>
+                              <div className="flex-1">
+                                <p className="font-semibold text-amber-900 text-base">Stationary Animals Detected</p>
+                                <p className="text-xs text-amber-700 mt-1">
+                                  {stationaryStats.total} of {stationaryStats.totalAnimals} animals not moving at current timestamp
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Key Statistics */}
+                            <div className="grid grid-cols-2 gap-4 mb-4">
+                              <div className="p-3 rounded-lg bg-white/60 border border-amber-200">
+                                <p className="text-xs text-amber-600 mb-1">Stationary Rate</p>
+                                <p className="text-2xl font-bold text-amber-800">{stationaryStats.percentage.toFixed(1)}%</p>
+                              </div>
+                              <div className="p-3 rounded-lg bg-white/60 border border-amber-200">
+                                <p className="text-xs text-amber-600 mb-1">Total Stationary</p>
+                                <p className="text-2xl font-bold text-amber-800">{stationaryStats.total}</p>
+                              </div>
+                            </div>
+
+                            {/* Progress Bar */}
+                            <div className="mb-4">
+                              <div className="flex items-center justify-between text-xs text-amber-700 mb-2">
+                                <span>Activity Status</span>
+                                <span>{stationaryStats.totalAnimals - stationaryStats.total} active</span>
+                              </div>
+                              <div className="w-full h-3 bg-white/60 rounded-full overflow-hidden border border-amber-200">
+                                <div
+                                  className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
+                                  style={{ width: `${100 - stationaryStats.percentage}%` }}
+                                />
+                              </div>
+                              <div className="flex items-center justify-between text-xs text-amber-600 mt-1">
+                                <span>Active: {stationaryStats.totalAnimals - stationaryStats.total}</span>
+                                <span>Stationary: {stationaryStats.total}</span>
+                              </div>
+                            </div>
+
+                            {/* ID Range Distribution */}
+                            {stationaryStats.idRanges.length > 0 && (
+                              <div className="mb-4">
+                                <p className="text-xs font-semibold text-amber-800 mb-2">Distribution by ID Range</p>
+                                <div className="space-y-2">
+                                  {stationaryStats.idRanges.slice(0, 5).map((range, idx) => (
+                                    <div key={idx} className="flex items-center gap-2">
+                                      <div className="flex-1">
+                                        <div className="flex items-center justify-between text-xs mb-1">
+                                          <span className="text-amber-700 font-medium">{range.range}</span>
+                                          <span className="text-amber-600">{range.count} animals</span>
+                                        </div>
+                                        <div className="w-full h-2 bg-white/60 rounded-full overflow-hidden">
+                                          <div
+                                            className="h-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-300"
+                                            style={{ width: `${(range.count / stationaryStats.total) * 100}%` }}
+                                          />
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ))}
+                                  {stationaryStats.idRanges.length > 5 && (
+                                    <p className="text-xs text-amber-600 text-center">
+                                      +{stationaryStats.idRanges.length - 5} more range(s)
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Sample IDs */}
+                            {stationaryStats.sampleIds.length > 0 && (
+                              <div className="pt-3 border-t border-amber-200">
+                                <p className="text-xs font-semibold text-amber-800 mb-2">Sample IDs (showing representative selection)</p>
+                                <div className="flex flex-wrap gap-2">
+                                  {stationaryStats.sampleIds.slice(0, 12).map((id) => (
+                                    <span
+                                      key={id}
+                                      className="px-2 py-1 rounded-md bg-white/80 border border-amber-200 text-xs font-medium text-amber-700"
+                                    >
+                                      #{id}
+                                    </span>
+                                  ))}
+                                  {stationaryStats.total > 12 && (
+                                    <span className="px-2 py-1 rounded-md bg-white/80 border border-amber-200 text-xs font-medium text-amber-600">
+                                      +{stationaryStats.total - 12} more
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200">
+                            <div className="flex items-start gap-3">
+                              <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                                <Activity className="w-4 h-4 text-emerald-600" />
+                              </div>
+                              <div>
+                                <p className="font-medium text-emerald-800 text-sm">All Animals Active</p>
+                                <p className="text-xs text-emerald-700 mt-1">
+                                  No stationary animals detected at current timestamp
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Movement Summary Bars */}
+                        {movementSummary && (
+                          <div className="space-y-2">
+                            <h5 className="text-sm font-semibold text-slate-700">Movement Summary</h5>
+                            <div className="grid grid-cols-1 gap-2">
+                              {Object.entries(movementSummary).slice(0, 6).map(([id, data]: [string, any]) => (
+                                <div
+                                  key={id}
+                                  className="p-3 rounded-lg bg-white border border-slate-200"
+                                >
+                                  <div className="flex items-center justify-between mb-1">
+                                    <span className="text-xs font-semibold text-slate-700">Animal #{id}</span>
+                                    <span className={cn(
+                                      "text-xs font-bold",
+                                      data.percent_moving > 50 ? "text-emerald-600" : "text-amber-600"
+                                    )}>
+                                      {data.percent_moving}%
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                    <div
+                                      className={cn(
+                                        "h-full rounded-full transition-all",
+                                        data.percent_moving > 50 ? "bg-emerald-500" : "bg-amber-500"
+                                      )}
+                                      style={{ width: `${data.percent_moving}%` }}
+                                    />
+                                  </div>
+                                  <p className="text-[10px] text-slate-500 mt-1 text-right">
+                                    {data.frames_moving}/{data.total_frames_tracked} frames active
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center h-40 text-slate-500">
+                        <Loader2 className="w-6 h-6 animate-spin mb-2" />
+                        <p>Loading analysis data...</p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ) : (
-                <div className="relative rounded-xl overflow-hidden border border-slate-200">
-                  <video
-                    ref={selectedCamera === 'main' ? cctvVideoRef : undefined}
-                    className="w-full max-h-[60vh] object-cover bg-slate-900"
-                    autoPlay
-                    muted
-                    loop
-                    src={
-                      selectedCamera === 'main'
-                        ? '/output_simple.webm'
-                        : selectedCamera === 'vehicle'
-                          ? '/vehicle.mp4'
-                          : '/ppe.mp4'
-                    }
-                  />
-                  <div className="absolute bottom-4 left-4 text-white">
-                    <p className="text-sm font-semibold">
-                      {selectedCamera === 'main' && 'Main Feeding Area'}
-                      {selectedCamera === 'vehicle' && 'Vehicle Intrusion'}
-                      {selectedCamera === 'entry' && 'Individual Entry'}
-                    </p>
-                    <p className="text-xs text-white/80">{currentTime.toLocaleTimeString()}</p>
-                  </div>
-                  <div className="absolute top-4 right-4">
-                    <div className="px-2 py-1 rounded-lg bg-black/50 backdrop-blur-sm text-white text-xs">
-                      {selectedCamera === 'vehicle'
-                        ? 'Motion Alert'
-                        : selectedCamera === 'entry'
-                          ? 'Access Control'
-                          : 'HD 1080p'}
+                /* Layout for other cameras (Vehicle, Entry, Mobile) */
+                <div className="space-y-4">
+                  {selectedCamera === 'mobile' ? (
+                    <div className="h-[60vh] bg-slate-900 rounded-xl overflow-hidden">
+                      <MobileStreamViewer onClose={() => {
+                        setShowCameraModal(false);
+                        setSelectedCamera(null);
+                      }} />
                     </div>
-                  </div>
-                </div>
-              )}
-
-              {selectedCamera === 'main' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100">
-                    <div className="flex items-start gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      </div>
-                      <div>
-                        <p className="font-medium text-emerald-800 text-sm">Live Analysis</p>
-                        <p className="text-xs text-emerald-700 mt-1">
-                          {movementData ? `${movementData.total_chickens} animals detected` : 'Loading...'}
+                  ) : (
+                    <div className="relative rounded-xl overflow-hidden border border-slate-200">
+                      <video
+                        ref={undefined}
+                        className="w-full max-h-[60vh] object-cover bg-slate-900"
+                        autoPlay
+                        muted
+                        loop
+                        src={
+                          selectedCamera === 'vehicle'
+                            ? '/vehicle.mp4'
+                            : '/ppe.mp4'
+                        }
+                      />
+                      <div className="absolute bottom-4 left-4 text-white">
+                        <p className="text-sm font-semibold">
+                          {selectedCamera === 'vehicle' && 'Vehicle Intrusion'}
+                          {selectedCamera === 'entry' && 'Individual Entry'}
                         </p>
+                        <p className="text-xs text-white/80">{currentTime.toLocaleTimeString()}</p>
+                      </div>
+                      <div className="absolute top-4 right-4">
+                        <div className="px-2 py-1 rounded-lg bg-black/50 backdrop-blur-sm text-white text-xs">
+                          {selectedCamera === 'vehicle'
+                            ? 'Motion Alert'
+                            : 'Access Control'}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-100">
-                    <div className="flex items-start gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
-                        <Users className="w-4 h-4 text-blue-600" />
-                      </div>
-                      <div>
-                        <p className="font-medium text-blue-800 text-sm">Video Time</p>
-                        <p className="text-xs text-blue-700 mt-1">{currentVideoTime.toFixed(2)}s</p>
-                      </div>
-                    </div>
-                  </div>
+                  )}
                 </div>
               )}
             </div>
