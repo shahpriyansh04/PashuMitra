@@ -75,11 +75,11 @@ const SYMPTOM_CHIPS = [
 
 const SEVERITIES = ['Low', 'Medium', 'High', 'Critical'] as const;
 
-const SEVERITY_SCORE_RANGE: Record<(typeof SEVERITIES)[number], [number, number]> = {
-  Low: [1, 3],
-  Medium: [4, 6],
-  High: [7, 8],
-  Critical: [9, 10],
+const SEVERITY_SCORE_MAP: Record<(typeof SEVERITIES)[number], number> = {
+  Low: 2,
+  Medium: 4,
+  High: 5,
+  Critical: 6,
 };
 
 export default function ReportScreen() {
@@ -113,8 +113,8 @@ export default function ReportScreen() {
   };
 
   const getRiskImpactScore = (sev: typeof SEVERITIES[number]) => {
-    const [min, max] = SEVERITY_SCORE_RANGE[sev];
-    return Math.floor(Math.random() * (max - min + 1)) + min;
+    const value = SEVERITY_SCORE_MAP[sev] ?? 4;
+    return Number.isFinite(value) ? value : 4;
   };
 
   const handleSubmitReport = async () => {

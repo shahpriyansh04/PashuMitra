@@ -39,11 +39,11 @@ const COLORS = {
   textSub: '#64748B',
 };
 
-const SEVERITY_SCORE_RANGE: Record<string, [number, number]> = {
-  low: [1, 3],
-  medium: [4, 6],
-  high: [7, 8],
-  critical: [9, 10],
+const SEVERITY_SCORE_MAP: Record<string, number> = {
+  low: 2,
+  medium: 4,
+  high: 5,
+  critical: 6,
 };
 
 // Avatar colors for farmers
@@ -216,9 +216,9 @@ export default function DiseaseAlertingScreen() {
       };
 
       const getRiskImpactScore = (severityInput: string) => {
-        const normalized = severityInput.toLowerCase();
-        const [min, max] = SEVERITY_SCORE_RANGE[normalized] || [4, 6];
-        return Math.floor(Math.random() * (max - min + 1)) + min;
+        const normalized = String(severityInput || "").toLowerCase();
+        const value = SEVERITY_SCORE_MAP[normalized] ?? 4;
+        return Number.isFinite(value) ? value : 4;
       };
 
       const requestBody = {
