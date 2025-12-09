@@ -3,6 +3,7 @@ import { Shield, Check, X, AlertTriangle, ArrowRight, ChevronLeft } from 'lucide
 import { GlowCard } from './ui/glow-card';
 import { cn } from '../lib/utils';
 import { Toaster, toast } from 'react-hot-toast';
+import { questionnaireAPI } from '../services/api';
 
 interface Question {
   id: number;
@@ -96,6 +97,7 @@ const BiosecurityAssessment: React.FC<BiosecurityAssessmentProps> = ({ onComplet
   const [answers, setAnswers] = useState<Record<number, boolean | null>>({});
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [score, setScore] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleAnswer = (questionId: number, answer: boolean) => {
     setAnswers(prev => ({
@@ -134,10 +136,32 @@ const BiosecurityAssessment: React.FC<BiosecurityAssessmentProps> = ({ onComplet
     // onComplete(calculatedScore, level);
   };
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     const calculatedScore = calculateScore();
     const level = getComplianceLevel(calculatedScore).label;
-    onComplete(calculatedScore, level);
+
+    try {
+      setIsSaving(true);
+      await Promise.all(
+        questions
+          .filter((q) => answers[q.id] !== undefined && answers[q.id] !== null)
+          .map((q) =>
+            questionnaireAPI.create({
+              text: q.text,
+              documentRef: q.documentRef,
+              weight: q.weight,
+              userChoice: answers[q.id] ? 'Yes' : 'No',
+            })
+          )
+      );
+      toast.success('Questionnaire responses saved');
+      onComplete(calculatedScore, level);
+    } catch (error) {
+      console.error('Error saving questionnaire', error);
+      toast.error('Could not save questionnaire responses. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const allAnswered = questions.every(q => answers[q.id] !== undefined && answers[q.id] !== null);
@@ -169,10 +193,14 @@ const BiosecurityAssessment: React.FC<BiosecurityAssessmentProps> = ({ onComplet
 
           <button
             onClick={handleContinue}
-            className="w-full py-4 rounded-xl font-semibold text-white bg-gradient-to-r from-emerald-500 to-teal-600 shadow-lg shadow-emerald-500/25 hover:shadow-xl hover:shadow-emerald-500/30 transition-all flex items-center justify-center gap-2"
+            disabled={isSaving}
+            className={cn(
+              "w-full py-4 rounded-xl font-semibold text-white bg-gradient-to-r from-emerald-500 to-teal-600 shadow-lg shadow-emerald-500/25 hover:shadow-xl hover:shadow-emerald-500/30 transition-all flex items-center justify-center gap-2",
+              isSaving && "opacity-70 cursor-not-allowed"
+            )}
           >
-            Complete Registration
-            <ArrowRight className="w-5 h-5" />
+            {isSaving ? 'Saving...' : 'Complete Registration'}
+            {!isSaving && <ArrowRight className="w-5 h-5" />}
           </button>
         </div>
       </GlowCard>
