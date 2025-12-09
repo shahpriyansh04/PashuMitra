@@ -22,13 +22,16 @@ const GovernmentSchemes = () => {
   useEffect(() => {
     const fetchSchemes = async () => {
       try {
+        console.log('GovernmentSchemes: Starting fetch...');
         setLoading(true);
-        const data = await schemesApi.getAllSchemes();
-        setSchemes(data);
         setError(null);
+        const data = await schemesApi.getAllSchemes();
+        console.log('GovernmentSchemes: Received schemes:', data.length);
+        setSchemes(data);
       } catch (err) {
-        setError('Failed to load schemes. Please try again later.');
-        console.error(err);
+        console.error('GovernmentSchemes: Error:', err);
+        const errorMessage = err instanceof Error ? err.message : 'Failed to load schemes. Please try again later.';
+        setError(errorMessage);
       } finally {
         setLoading(false);
       }
