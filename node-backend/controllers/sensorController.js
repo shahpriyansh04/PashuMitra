@@ -5,18 +5,28 @@ const Messages = require("../constants/Message");
   const WhatsappNotification = require ("../helper/WhatsappNotification");
 const jwt = require("jsonwebtoken");
 
+let alerted = false;
+let counter = 0;
+
 exports.createSensor = async function(req, res){
   let sensor = new Sensor(req.body)
  let sensorDoc = await sensor.createSensor();
  console.log(req.body);
   sensorData = req.body;
- if(sensorData.temperature > 35 || sensorData.humidity > 60 || sensorData.water_level_cm < 10){
+ if( !alerted && (sensorData.temperature > 28 || sensorData.humidity > 60 || sensorData.water_level_cm < 10)){
 console.log("Alert: Temperature is too high");
   //send alert to farmer c
   console.log("Alert sent to farmer on whats app");
    
-  let whatsappNotification = new WhatsappNotification("919930990504", "Alert: Temperature is too high");
+  let whatsappNotification = new WhatsappNotification("919930990504", `Alert: Temperature: ${sensorData.temperature} and Humidity: ${sensorData.humidity} and Water Level: ${sensorData.water_level_cm} `);
   whatsappNotification.sendWhatsappNotification();
+  alerted = true;
+  counter++;
+ }
+
+ if(counter > 100){
+  alerted = false;
+  counter = 0;
  }
  //@divam Implementyour alert api here.
  //dummy data (Console)
