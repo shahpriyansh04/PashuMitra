@@ -35,6 +35,8 @@ export interface Farmer {
     cctv: boolean;
     microphones: boolean;
   };
+  biosecurity_score?: number;
+  biosecurity_compliance_level?: string;
   createdAt: string;
 }
 

@@ -35,7 +35,6 @@ import {
   Thermometer,
   Droplets,
   Radio,
-  Wifi,
   DollarSign,
   FileText,
   BadgeCheck,
@@ -48,6 +47,7 @@ import { cn } from '../lib/utils';
 import toast, { Toaster } from 'react-hot-toast';
 import { GlowCard } from '../components/ui/glow-card';
 import { GradientText } from '../components/ui/sparkles-text';
+import BiosecurityAssessment from '../components/BiosecurityAssessment';
 
 type RegistrationMethod = 'select' | 'aadhar' | 'mobile';
 
@@ -153,8 +153,10 @@ const Register = () => {
     insurance_type: '' as string,
   });
   const [isSendingOtp, setIsSendingOtp] = useState(false);
-  const [mobileStep, setMobileStep] = useState(1); // 1-8 steps
-  const totalMobileSteps = 8;
+  const [mobileStep, setMobileStep] = useState(1); // 1-9 steps
+  const totalMobileSteps = 9;
+
+  const [biosecurityData, setBiosecurityData] = useState<{ score: number, complianceLevel: string } | null>(null);
 
   const [aadharFile, setAadharFile] = useState<File | null>(null);
   const [aadharPreview, setAadharPreview] = useState<string | null>(null);
@@ -167,7 +169,7 @@ const Register = () => {
   const [useSimpleMap, setUseSimpleMap] = useState(false);
 
 
-  const totalSteps = 6;
+  const totalSteps = 7;
 
   const handleInputChange = (field: string, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -177,30 +179,12 @@ const Register = () => {
     setMobileFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleMobileSensorToggle = (sensor: string) => {
-    setMobileFormData(prev => ({
-      ...prev,
-      sensors: prev.sensors.includes(sensor)
-        ? prev.sensors.filter(s => s !== sensor)
-        : [...prev.sensors, sensor]
-    }));
-  };
-
   const handleMobileMonitoringToggle = (equipment: string) => {
     setMobileFormData(prev => ({
       ...prev,
       monitoring_equipment: prev.monitoring_equipment.includes(equipment)
         ? prev.monitoring_equipment.filter(e => e !== equipment)
         : [...prev.monitoring_equipment, equipment]
-    }));
-  };
-
-  const handleSensorToggle = (sensor: string) => {
-    setFormData(prev => ({
-      ...prev,
-      sensors: prev.sensors.includes(sensor)
-        ? prev.sensors.filter(s => s !== sensor)
-        : [...prev.sensors, sensor]
     }));
   };
 
@@ -321,7 +305,7 @@ const Register = () => {
     setMobileStep(3);
   };
 
-  const handleMobileRegister = async () => {
+  const handleMobileRegister = async (biosecurityDataArg?: { score: number, complianceLevel: string }) => {
     // Validate required fields
     if (!mobileFormData.name || !mobileFormData.password) {
       toast.error('Please fill all required fields');
@@ -404,6 +388,12 @@ const Register = () => {
         registrationData.insurance_type = mobileFormData.insurance_type;
       }
 
+      // Biosecurity
+      if (biosecurityDataArg || biosecurityData) {
+        registrationData.biosecurity_score = (biosecurityDataArg || biosecurityData)?.score;
+        registrationData.biosecurity_compliance_level = (biosecurityDataArg || biosecurityData)?.complianceLevel;
+      }
+
       const result = await authAPI.verifyOtpAndRegister(registrationData);
 
       if (result.success) {
@@ -422,7 +412,7 @@ const Register = () => {
     }
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (biosecurityDataArg?: { score: number, complianceLevel: string }) => {
     if (!aadharFile) {
       toast.error('Please upload Aadhaar card');
       return;
@@ -481,6 +471,12 @@ const Register = () => {
       formDataSubmit.append('has_insurance', formData.has_insurance.toString());
       if (formData.loan_type) formDataSubmit.append('loan_type', formData.loan_type);
       if (formData.insurance_type) formDataSubmit.append('insurance_type', formData.insurance_type);
+
+      // Biosecurity
+      if (biosecurityDataArg || biosecurityData) {
+        formDataSubmit.append('biosecurity_score', ((biosecurityDataArg || biosecurityData)?.score || 0).toString());
+        formDataSubmit.append('biosecurity_compliance_level', (biosecurityDataArg || biosecurityData)?.complianceLevel || '');
+      }
 
       const response = await authAPI.register(formDataSubmit);
 
@@ -731,7 +727,7 @@ const Register = () => {
     );
   }
 
-  // Mobile OTP Registration Flow - 8 Steps
+  // Mobile OTP Registration Flow - 9 Steps
   if (registrationMethod === 'mobile') {
     const mobileStepLabels = [
       { step: 1, label: 'Phone', icon: Phone },
@@ -742,6 +738,7 @@ const Register = () => {
       { step: 6, label: 'Farm', icon: Home },
       { step: 7, label: 'Equipment', icon: Activity },
       { step: 8, label: 'Finance', icon: DollarSign },
+      { step: 9, label: 'Biosecurity', icon: Shield },
     ];
 
     const nextMobileStep = () => {
@@ -1530,21 +1527,32 @@ const Register = () => {
                     Back
                   </button>
                   <button
-                    onClick={handleMobileRegister}
+                    onClick={nextMobileStep}
                     className={cn(
                       'flex-1 py-4 rounded-xl font-semibold text-white',
-                      'bg-gradient-to-r from-emerald-500 to-teal-600',
-                      'shadow-lg shadow-emerald-500/25',
-                      'hover:shadow-xl hover:shadow-emerald-500/30',
+                      'bg-gradient-to-r from-blue-500 to-cyan-500',
+                      'shadow-lg shadow-blue-500/25',
+                      'hover:shadow-xl hover:shadow-blue-500/30',
                       'flex items-center justify-center gap-2 transition-all'
                     )}
                   >
-                    <Shield className="w-5 h-5" />
-                    Complete Registration
+                    Continue
+                    <ChevronRight className="w-5 h-5" />
                   </button>
                 </div>
               </div>
             </GlowCard>
+          )}
+
+          {/* Step 9: Biosecurity Assessment */}
+          {mobileStep === 9 && (
+            <BiosecurityAssessment
+              onComplete={(score, complianceLevel) => {
+                setBiosecurityData({ score, complianceLevel });
+                handleMobileRegister({ score, complianceLevel });
+              }}
+              onBack={prevMobileStep}
+            />
           )}
 
           {/* Login Link */}
@@ -2156,40 +2164,52 @@ const Register = () => {
               </div>
             )}
 
-            {/* Navigation Buttons */}
-            <div className="flex justify-between mt-8 pt-6 border-t border-slate-200">
-              <button
-                onClick={prevStep}
-                className={cn(
-                  'flex items-center gap-2 px-6 py-3 rounded-xl font-medium transition-all',
-                  currentStep === 1
-                    ? 'text-slate-400 cursor-not-allowed'
-                    : 'text-slate-700 bg-slate-100 hover:bg-slate-200'
-                )}
-                disabled={currentStep === 1}
-              >
-                <ChevronLeft className="w-5 h-5" />
-                Previous
-              </button>
+            {currentStep === 7 && (
+              <BiosecurityAssessment
+                onComplete={(score, complianceLevel) => {
+                  setBiosecurityData({ score, complianceLevel });
+                  handleSubmit({ score, complianceLevel });
+                }}
+                onBack={prevStep}
+              />
+            )}
 
-              {currentStep === totalSteps ? (
+            {/* Navigation Buttons */}
+            {currentStep < totalSteps && (
+              <div className="flex justify-between mt-8 pt-6 border-t border-slate-200">
                 <button
-                  onClick={handleSubmit}
-                  className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl shadow-lg shadow-emerald-500/30 hover:shadow-xl hover:shadow-emerald-500/40 transition-all font-semibold"
+                  onClick={prevStep}
+                  className={cn(
+                    'flex items-center gap-2 px-6 py-3 rounded-xl font-medium transition-all',
+                    currentStep === 1
+                      ? 'text-slate-400 cursor-not-allowed'
+                      : 'text-slate-700 bg-slate-100 hover:bg-slate-200'
+                  )}
+                  disabled={currentStep === 1}
                 >
-                  <Shield className="w-5 h-5" />
-                  Complete Registration
+                  <ChevronLeft className="w-5 h-5" />
+                  Previous
                 </button>
-              ) : (
-                <button
-                  onClick={nextStep}
-                  className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl shadow-lg shadow-emerald-500/30 hover:shadow-xl hover:shadow-emerald-500/40 transition-all font-medium"
-                >
-                  Next Step
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              )}
-            </div>
+
+                {currentStep === totalSteps ? (
+                  <button
+                    onClick={() => handleSubmit()}
+                    className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl shadow-lg shadow-emerald-500/30 hover:shadow-xl hover:shadow-emerald-500/40 transition-all font-semibold"
+                  >
+                    <Shield className="w-5 h-5" />
+                    Complete Registration
+                  </button>
+                ) : (
+                  <button
+                    onClick={nextStep}
+                    className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl shadow-lg shadow-emerald-500/30 hover:shadow-xl hover:shadow-emerald-500/40 transition-all font-medium"
+                  >
+                    Next Step
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
