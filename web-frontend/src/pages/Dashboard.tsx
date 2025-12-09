@@ -1211,19 +1211,21 @@ const Dashboard = () => {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100">
-                        <div className="flex items-start gap-3">
-                          <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                          </div>
-                          <div>
-                            <p className="font-medium text-emerald-800 text-sm">Live Analysis</p>
-                            <p className="text-xs text-emerald-700 mt-1">
-                              {movementData ? `${movementData.total_chickens} animals detected` : 'Loading...'}
-                            </p>
+                      {movementData?.huddle_events && movementData.huddle_events.length > 0 && (
+                        <div className="p-4 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-100">
+                          <div className="flex items-start gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
+                              <AlertTriangle className="w-4 h-4 text-amber-600" />
+                            </div>
+                            <div>
+                              <p className="font-medium text-amber-800 text-sm">Huddle Alert</p>
+                              <p className="text-xs text-amber-700 mt-1">
+                                {movementData.huddle_events.length} huddle events detected
+                              </p>
+                            </div>
                           </div>
                         </div>
-                      </div>
+                      )}
                       <div className="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-100">
                         <div className="flex items-start gap-3">
                           <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
