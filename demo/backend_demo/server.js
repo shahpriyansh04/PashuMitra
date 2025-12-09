@@ -36,7 +36,6 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('answer', answer);
   });
 
-  // Relay ICE Candidates (Network details)
   socket.on('ice-candidate', ({ candidate, roomId }) => {
     socket.to(roomId).emit('ice-candidate', candidate);
   });
