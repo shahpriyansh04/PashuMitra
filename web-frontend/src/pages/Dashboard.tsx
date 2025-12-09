@@ -1,5 +1,4 @@
 import {
-  Activity,
   AlertTriangle,
   Bell,
   Building2,
@@ -18,19 +17,12 @@ import {
   Thermometer,
   Users,
   Video,
-  Zap
+  X,
+  Zap,
+  Smartphone
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis
-} from 'recharts';
 import analysisResults from '../../analysis_results.json';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -51,6 +43,7 @@ import { GradientText } from '../components/ui/sparkles-text';
 import { StatCard } from '../components/ui/stat-card';
 import { TaskModal } from '../components/ui/task-modal';
 import { cn } from '../lib/utils';
+import { MobileStreamViewer } from '../components/MobileStreamViewer';
 
 const Dashboard = () => {
   const { farmer } = useAuth();
@@ -61,13 +54,11 @@ const Dashboard = () => {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoadingChecklist, setIsLoadingChecklist] = useState(false);
-  const [isSubmittingTask, setIsSubmittingTask] = useState(false);
-  const [sensorTemps, setSensorTemps] = useState<{ time: string; temperature: number }[]>([]);
-  const [isLoadingTemps, setIsLoadingTemps] = useState(false);
   const [movementData, setMovementData] = useState<any>(null);
-  const [isLoadingMovement, setIsLoadingMovement] = useState(false);
   const [currentVideoTime, setCurrentVideoTime] = useState(0);
   const [cctvVideoRef] = useState(useRef<HTMLVideoElement>(null));
+  const [selectedCamera, setSelectedCamera] = useState<string | null>(null);
+  const [showCameraModal, setShowCameraModal] = useState(false);
   const [apiWeatherData, setApiWeatherData] = useState<{
     farmer_profile?: {
       pincode?: string;
@@ -94,7 +85,6 @@ const Dashboard = () => {
     };
     last_updated?: string;
   } | null>(null);
-  const [isLoadingWeather, setIsLoadingWeather] = useState(false);
   // Fetch daily checklist from API
   const fetchDailyChecklist = async () => {
     try {
@@ -148,17 +138,6 @@ const Dashboard = () => {
     : mockWeatherData[mockWeatherData.length - 1];
   const healthySheds = mockSheds.filter((s) => s.status === 'healthy').length;
   const totalSheds = mockSheds.length;
-
-  // Prepare chart data
-  const weatherData = mockWeatherData.slice(-7).map((data) => {
-    const date = new Date(data.date);
-    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    return {
-      day: dayNames[date.getDay()],
-      temp: data.temperature,
-      humidity: data.humidity,
-    };
-  });
 
   const handleTaskClick = (task: Task) => {
     // Only allow clicking on incomplete tasks
@@ -224,7 +203,6 @@ const Dashboard = () => {
     if (!selectedTask || !selectedTask.taskType) return;
 
     try {
-      setIsSubmittingTask(true);
       toast.loading('Submitting task...', { id: 'task-submit' });
 
       const activityType = getActivityType(selectedTask.taskType);
@@ -249,8 +227,6 @@ const Dashboard = () => {
       console.error('Error submitting task:', error);
       const errorMessage = error.response?.data?.message || 'Failed to submit task';
       toast.error(errorMessage, { id: 'task-submit' });
-    } finally {
-      setIsSubmittingTask(false);
     }
   };
 
@@ -270,11 +246,6 @@ const Dashboard = () => {
       default:
         return 'bg-slate-500';
     }
-  };
-
-  const getVitalColor = (value: number, normal: [number, number]) => {
-    if (value < normal[0] || value > normal[1]) return 'text-red-500';
-    return 'text-emerald-500';
   };
 
   // Helper functions for sensor data validation
@@ -297,36 +268,9 @@ const Dashboard = () => {
     return 'healthy';
   };
 
-  // Fetch temperature time series from sensors
-  const fetchSensorTemps = async () => {
-    try {
-      setIsLoadingTemps(true);
-      const res = await api.get('/sensor/get-all');
-      const raw = res.data?.data || [];
-      const mapped = raw
-        .map((item: any) => {
-          const tempVal = item?.sensorData?.temperature;
-          const parsed = Number(tempVal);
-          const temperature = Number.isFinite(parsed) ? parsed : 50; // default to 50 when absent/invalid
-          return {
-            time: new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            temperature,
-            createdAt: item.createdAt,
-          };
-        })
-        .sort((a: any, b: any) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-      setSensorTemps(mapped);
-    } catch (error: any) {
-      console.error('Error fetching sensor temps:', error);
-      toast.error(error.response?.data?.message || 'Failed to load sensor data');
-    } finally {
-      setIsLoadingTemps(false);
-    }
-  };
   // Load movement tracking data from JSON file
   const fetchMovementData = async () => {
     try {
-      setIsLoadingMovement(true);
       // Import directly from JSON file
       // Wrap in success format to match expected structure
       const data = {
@@ -337,93 +281,8 @@ const Dashboard = () => {
     } catch (error: any) {
       console.error('Error loading movement data:', error);
       toast.error('Failed to load movement tracking data');
-    } finally {
-      setIsLoadingMovement(false);
     }
   };
-
-  // Get stationary animals statistics - memoized for performance
-  const stationaryStats = useMemo(() => {
-    if (!movementData || !movementData.movement_tracking) {
-      return {
-        total: 0,
-        totalAnimals: 0,
-        percentage: 0,
-        idRanges: [] as Array<{ range: string; count: number }>,
-        sampleIds: [] as string[],
-      };
-    }
-
-    const stationaryAnimals: Array<{ id: string; numericId: number }> = [];
-    const allTrackIds = Object.keys(movementData.movement_tracking);
-    const totalAnimals = allTrackIds.length;
-
-    Object.entries(movementData.movement_tracking).forEach(([trackId, movements]: [string, any]) => {
-      // Find the closest frame to current video time (assuming 8 FPS)
-      const currentFrame = Math.floor(currentVideoTime * 8);
-
-      // Find movement data for current frame or closest frame
-      const closestMovement = movements.reduce((prev: any, curr: any) => {
-        return Math.abs(curr.frame - currentFrame) < Math.abs(prev.frame - currentFrame) ? curr : prev;
-      });
-
-      if (closestMovement && !closestMovement.is_moving) {
-        const numericId = parseInt(trackId) || 0;
-        stationaryAnimals.push({
-          id: trackId,
-          numericId,
-        });
-      }
-    });
-
-    // Sort by ID for range calculation
-    stationaryAnimals.sort((a, b) => a.numericId - b.numericId);
-
-    // Calculate ID ranges (group by 50s)
-    const idRanges: Array<{ range: string; count: number }> = [];
-    const rangeMap = new Map<string, number>();
-
-    stationaryAnimals.forEach((animal) => {
-      const rangeStart = Math.floor(animal.numericId / 50) * 50;
-      const rangeEnd = rangeStart + 49;
-      const rangeKey = `${rangeStart}-${rangeEnd}`;
-      rangeMap.set(rangeKey, (rangeMap.get(rangeKey) || 0) + 1);
-    });
-
-    rangeMap.forEach((count, range) => {
-      idRanges.push({ range: `#${range}`, count });
-    });
-
-    idRanges.sort((a, b) => {
-      const aStart = parseInt(a.range.split('-')[0].replace('#', ''));
-      const bStart = parseInt(b.range.split('-')[0].replace('#', ''));
-      return aStart - bStart;
-    });
-
-    // Get sample IDs (first 5, middle 2, last 5)
-    const sampleIds: string[] = [];
-    if (stationaryAnimals.length > 0) {
-      const first = stationaryAnimals.slice(0, 5).map(a => a.id);
-      const middle = stationaryAnimals.length > 10
-        ? stationaryAnimals.slice(Math.floor(stationaryAnimals.length / 2), Math.floor(stationaryAnimals.length / 2) + 2).map(a => a.id)
-        : [];
-      const last = stationaryAnimals.length > 5
-        ? stationaryAnimals.slice(-5).map(a => a.id)
-        : [];
-      sampleIds.push(...first, ...middle, ...last);
-    }
-
-    const total = stationaryAnimals.length;
-    const percentage = totalAnimals > 0 ? (total / totalAnimals) * 100 : 0;
-
-    return {
-      total,
-      totalAnimals,
-      percentage,
-      idRanges,
-      sampleIds: [...new Set(sampleIds)], // Remove duplicates
-    };
-  }, [movementData, currentVideoTime]);
 
   useEffect(() => {
     const video = cctvVideoRef.current;
@@ -441,7 +300,6 @@ const Dashboard = () => {
   // Fetch weather data from API
   const fetchWeatherData = async () => {
     try {
-      setIsLoadingWeather(true);
       const response = await api.get('/activity/weather/');
       if (response.data?.success && response.data?.data?.weather) {
         setApiWeatherData(response.data.data);
@@ -449,16 +307,52 @@ const Dashboard = () => {
     } catch (error: any) {
       console.error('Error fetching weather data:', error);
       // Don't show error toast - fallback to mock data
-    } finally {
-      setIsLoadingWeather(false);
     }
   };
 
   useEffect(() => {
-    fetchSensorTemps();
     fetchMovementData();
     fetchWeatherData();
   }, []);
+
+  // Trigger activity logs for specific video feeds
+  useEffect(() => {
+    let timeoutId: NodeJS.Timeout;
+
+    if (showCameraModal && selectedCamera) {
+      if (selectedCamera === 'vehicle') {
+        // Trigger after 6 seconds for vehicle
+        timeoutId = setTimeout(async () => {
+          try {
+            await api.post('/activity/create', {
+              activity_type: 'vehicle_entry',
+              value: 'Vehicle not disinfected properly at entry/exit. Vehicle Number: MH12AB1234'
+            });
+            toast.success('Vehicle intrusion logged', { id: 'vehicle-log' });
+          } catch (error) {
+            console.error('Error logging vehicle entry:', error);
+          }
+        }, 6000);
+      } else if (selectedCamera === 'entry') {
+        // Trigger after 8 seconds for PPE (entry)
+        timeoutId = setTimeout(async () => {
+          try {
+            await api.post('/activity/create', {
+              activity_type: 'visitor_entry',
+              value: 'PPE kit not worn during exit.'
+            });
+            toast.success('PPE violation logged', { id: 'ppe-log' });
+          } catch (error) {
+            console.error('Error logging visitor entry:', error);
+          }
+        }, 8000);
+      }
+    }
+
+    return () => {
+      if (timeoutId) clearTimeout(timeoutId);
+    };
+  }, [showCameraModal, selectedCamera]);
 
 
   return (
@@ -744,7 +638,7 @@ const Dashboard = () => {
               </div>
             </GlowCard>
 
-            {/* Live CCTV Feed */}
+            {/* CCTV Monitoring */}
             <GlowCard glowColor="blue">
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
@@ -752,8 +646,8 @@ const Dashboard = () => {
                     <Video className="w-5 h-5 text-white" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-semibold text-slate-800">Live CCTV Feed</h2>
-                    <p className="text-sm text-slate-500">Real-time farm monitoring</p>
+                    <h2 className="text-lg font-semibold text-slate-800">CCTV Monitoring</h2>
+                    <p className="text-sm text-slate-500">Click a feed for details</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500 text-white">
@@ -762,26 +656,77 @@ const Dashboard = () => {
                 </div>
               </div>
 
-              <div className="relative rounded-xl overflow-hidden mb-4 group">
-                <video
-                  ref={cctvVideoRef}
-                  className="w-full h-64 object-cover rounded-xl"
-                  autoPlay
-                  muted
-                  loop
-                  src="/output_simple.webm"
-                />
-                {/* Overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                <div className="absolute bottom-4 left-4 text-white">
-                  <p className="text-sm font-medium">Camera 1 - Main Feeding Area</p>
-                  <p className="text-xs text-white/80">{currentTime.toLocaleTimeString()}</p>
-                </div>
-                <div className="absolute top-4 right-4">
-                  <div className="px-2 py-1 rounded-lg bg-black/50 backdrop-blur-sm text-white text-xs">
-                    HD 1080p
-                  </div>
-                </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-2">
+                {[
+                  {
+                    id: 'main',
+                    title: 'Main Feeding Area',
+                    subtitle: currentTime.toLocaleTimeString(),
+                    badge: 'HD 1080p',
+                    src: '/output_simple.webm',
+                    ref: cctvVideoRef,
+                  },
+                  {
+                    id: 'vehicle',
+                    title: 'Vehicle Intrusion',
+                    subtitle: 'Gate & perimeter watch',
+                    badge: 'Motion Alert',
+                    badgeColor: 'bg-red-500',
+                    src: '/vehicle.mp4',
+                  },
+                  {
+                    id: 'entry',
+                    title: 'Individual Entry',
+                    subtitle: 'Staff & visitor tracking',
+                    badge: 'Access Control',
+                    badgeColor: 'bg-emerald-500',
+                    src: '/ppe.mp4',
+                  },
+                  {
+                    id: 'mobile',
+                    title: 'Mobile Camera',
+                    subtitle: 'Connect device',
+                    badge: 'Remote Stream',
+                    badgeColor: 'bg-purple-500',
+                    isMobile: true,
+                  },
+                ].map((feed) => (
+                  <button
+                    key={feed.id}
+                    onClick={() => {
+                      setSelectedCamera(feed.id);
+                      setShowCameraModal(true);
+                    }}
+                    className="relative rounded-xl overflow-hidden group border border-slate-200 text-left h-48 bg-slate-100"
+                  >
+                    {feed.isMobile ? (
+                      <div className="w-full h-full flex flex-col items-center justify-center bg-slate-50">
+                        <div className="w-12 h-12 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center mb-2">
+                          <Smartphone className="w-6 h-6" />
+                        </div>
+                        <p className="text-slate-500 font-medium">Connect Mobile Camera</p>
+                      </div>
+                    ) : (
+                      <video
+                        ref={feed.ref as any}
+                        className="w-full h-full object-cover"
+                        autoPlay
+                        muted
+                        loop
+                        src={feed.src}
+                      />
+                    )}
+
+                    <div className={cn("absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent", feed.isMobile && "from-black/40")} />
+                    <div className={cn("absolute bottom-3 left-3 text-white", feed.isMobile && "text-slate-800")}>
+                      <p className={cn("text-sm font-semibold", feed.isMobile && "text-white")}>{feed.title}</p>
+                      <p className={cn("text-xs text-white/80", feed.isMobile && "text-white/80")}>{feed.subtitle}</p>
+                    </div>
+                    <div className="absolute top-3 right-3 px-2 py-1 rounded-lg bg-black/50 backdrop-blur-sm text-white text-xs">
+                      {feed.badge}
+                    </div>
+                  </button>
+                ))}
               </div>
 
               {/* Analysis Results */}
@@ -809,202 +754,6 @@ const Dashboard = () => {
                   </div>
                 </div>
               </div> */}
-              {/* Analysis Results */}
-              <div className="grid grid-cols-2 gap-4 mb-4">
-                <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100">
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-emerald-800 text-sm">Live Analysis</p>
-                      <p className="text-xs text-emerald-700 mt-1">
-                        {movementData ? `${movementData.total_chickens} animals detected` : 'Loading...'}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div className="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-100">
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
-                      <Users className="w-4 h-4 text-blue-600" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-blue-800 text-sm">Video Time</p>
-                      <p className="text-xs text-blue-700 mt-1">{currentVideoTime.toFixed(2)}s</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Movement Tracking - Stationary Animals */}
-              {isLoadingMovement ? (
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="flex items-center justify-center gap-2 text-slate-500">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span className="text-sm">Loading movement data...</span>
-                  </div>
-                </div>
-              ) : movementData ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold text-slate-800">Movement Status</h3>
-                    <button
-                      onClick={fetchMovementData}
-                      className="text-xs text-blue-600 hover:text-blue-700 font-medium"
-                    >
-                      Refresh
-                    </button>
-                  </div>
-
-                  {stationaryStats.total > 0 ? (
-                    <div className="p-5 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200">
-                      {/* Header */}
-                      <div className="flex items-start gap-3 mb-4">
-                        <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
-                          <AlertTriangle className="w-5 h-5 text-amber-600" />
-                        </div>
-                        <div className="flex-1">
-                          <p className="font-semibold text-amber-900 text-base">Stationary Animals Detected</p>
-                          <p className="text-xs text-amber-700 mt-1">
-                            {stationaryStats.total} of {stationaryStats.totalAnimals} animals not moving at current timestamp
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Key Statistics */}
-                      <div className="grid grid-cols-2 gap-4 mb-4">
-                        <div className="p-3 rounded-lg bg-white/60 border border-amber-200">
-                          <p className="text-xs text-amber-600 mb-1">Stationary Rate</p>
-                          <p className="text-2xl font-bold text-amber-800">{stationaryStats.percentage.toFixed(1)}%</p>
-                        </div>
-                        <div className="p-3 rounded-lg bg-white/60 border border-amber-200">
-                          <p className="text-xs text-amber-600 mb-1">Total Stationary</p>
-                          <p className="text-2xl font-bold text-amber-800">{stationaryStats.total}</p>
-                        </div>
-                      </div>
-
-                      {/* Progress Bar */}
-                      <div className="mb-4">
-                        <div className="flex items-center justify-between text-xs text-amber-700 mb-2">
-                          <span>Activity Status</span>
-                          <span>{stationaryStats.totalAnimals - stationaryStats.total} active</span>
-                        </div>
-                        <div className="w-full h-3 bg-white/60 rounded-full overflow-hidden border border-amber-200">
-                          <div
-                            className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
-                            style={{ width: `${100 - stationaryStats.percentage}%` }}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between text-xs text-amber-600 mt-1">
-                          <span>Active: {stationaryStats.totalAnimals - stationaryStats.total}</span>
-                          <span>Stationary: {stationaryStats.total}</span>
-                        </div>
-                      </div>
-
-                      {/* ID Range Distribution */}
-                      {stationaryStats.idRanges.length > 0 && (
-                        <div className="mb-4">
-                          <p className="text-xs font-semibold text-amber-800 mb-2">Distribution by ID Range</p>
-                          <div className="space-y-2">
-                            {stationaryStats.idRanges.slice(0, 5).map((range, idx) => (
-                              <div key={idx} className="flex items-center gap-2">
-                                <div className="flex-1">
-                                  <div className="flex items-center justify-between text-xs mb-1">
-                                    <span className="text-amber-700 font-medium">{range.range}</span>
-                                    <span className="text-amber-600">{range.count} animals</span>
-                                  </div>
-                                  <div className="w-full h-2 bg-white/60 rounded-full overflow-hidden">
-                                    <div
-                                      className="h-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-300"
-                                      style={{ width: `${(range.count / stationaryStats.total) * 100}%` }}
-                                    />
-                                  </div>
-                                </div>
-                              </div>
-                            ))}
-                            {stationaryStats.idRanges.length > 5 && (
-                              <p className="text-xs text-amber-600 text-center">
-                                +{stationaryStats.idRanges.length - 5} more range(s)
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Sample IDs */}
-                      {stationaryStats.sampleIds.length > 0 && (
-                        <div className="pt-3 border-t border-amber-200">
-                          <p className="text-xs font-semibold text-amber-800 mb-2">Sample IDs (showing representative selection)</p>
-                          <div className="flex flex-wrap gap-2">
-                            {stationaryStats.sampleIds.slice(0, 12).map((id) => (
-                              <span
-                                key={id}
-                                className="px-2 py-1 rounded-md bg-white/80 border border-amber-200 text-xs font-medium text-amber-700"
-                              >
-                                #{id}
-                              </span>
-                            ))}
-                            {stationaryStats.total > 12 && (
-                              <span className="px-2 py-1 rounded-md bg-white/80 border border-amber-200 text-xs font-medium text-amber-600">
-                                +{stationaryStats.total - 12} more
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200">
-                      <div className="flex items-start gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
-                          <Activity className="w-4 h-4 text-emerald-600" />
-                        </div>
-                        <div>
-                          <p className="font-medium text-emerald-800 text-sm">All Animals Active</p>
-                          <p className="text-xs text-emerald-700 mt-1">
-                            No stationary animals detected at current timestamp
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Movement Summary */}
-                  {movementData.summary && (
-                    <div className="grid grid-cols-2 gap-2 mt-3">
-                      {Object.entries(movementData.summary).slice(0, 4).map(([id, data]: [string, any]) => (
-                        <div
-                          key={id}
-                          className="p-3 rounded-lg bg-slate-50 border border-slate-200"
-                        >
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-semibold text-slate-700">Animal #{id}</span>
-                            <span className={cn(
-                              "text-xs font-bold",
-                              data.percent_moving > 50 ? "text-emerald-600" : "text-amber-600"
-                            )}>
-                              {data.percent_moving}%
-                            </span>
-                          </div>
-                          <div className="h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                            <div
-                              className={cn(
-                                "h-full rounded-full transition-all",
-                                data.percent_moving > 50 ? "bg-emerald-500" : "bg-amber-500"
-                              )}
-                              style={{ width: `${data.percent_moving}%` }}
-                            />
-                          </div>
-                          <p className="text-xs text-slate-500 mt-1">
-                            {data.frames_moving}/{data.total_frames_tracked} frames active
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ) : null}
             </GlowCard>
 
             {/* Activity Logs */}
@@ -1260,78 +1009,118 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Temperature Time Series (below IoT Sensors & Critical Alerts) */}
-      <div className="relative z-10 space-y-6 pb-8 px-0 md:px-0 max-w-7xl mx-auto">
-        <GlowCard glowColor="blue">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/25">
-                <Thermometer className="w-5 h-5 text-white" />
+      {/* CCTV Modal */}
+      {showCameraModal && selectedCamera && (
+        <div className="fixed inset-0 z-[7000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                  <Video className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-slate-800">
+                    {selectedCamera === 'main' && 'Main Feeding Area'}
+                    {selectedCamera === 'vehicle' && 'Vehicle Intrusion'}
+                    {selectedCamera === 'entry' && 'Individual Entry'}
+                    {selectedCamera === 'mobile' && 'Mobile Camera Stream'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {selectedCamera === 'main' && 'Livestock activity & feed area'}
+                    {selectedCamera === 'vehicle' && 'Gate and perimeter monitoring'}
+                    {selectedCamera === 'entry' && 'Staff/visitor access control'}
+                    {selectedCamera === 'mobile' && 'Real-time feed from mobile device'}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-lg font-semibold text-slate-800">Temperature Trend</h3>
-                <p className="text-xs text-slate-500">Live readings from sensors (°C)</p>
-              </div>
+              <button
+                onClick={() => {
+                  setShowCameraModal(false);
+                  setSelectedCamera(null);
+                }}
+                className="p-2 rounded-lg hover:bg-slate-100 transition-colors"
+              >
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
             </div>
-            <button
-              onClick={fetchSensorTemps}
-              disabled={isLoadingTemps}
-              className={cn(
-                'px-3 py-2 text-sm font-semibold rounded-xl border transition-all',
-                isLoadingTemps
-                  ? 'border-slate-200 text-slate-400 bg-slate-50 cursor-not-allowed'
-                  : 'border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-700'
-              )}
-            >
-              {isLoadingTemps ? 'Refreshing...' : 'Refresh'}
-            </button>
-          </div>
 
-          <div className="h-[360px] bg-gradient-to-b from-white via-slate-50 to-white rounded-xl border border-slate-100 px-4 py-3">
-            {isLoadingTemps ? (
-              <div className="h-full flex flex-col items-center justify-center gap-3 text-slate-500">
-                <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
-                <span className="text-sm font-medium">Loading temperature data...</span>
-              </div>
-            ) : sensorTemps.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center gap-2 text-slate-500">
-                <Thermometer className="w-7 h-7 text-slate-300" />
-                <span className="text-sm font-medium">No sensor data available</span>
-                <span className="text-xs text-slate-400">Check your sensors or refresh</span>
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={sensorTemps} margin={{ top: 20, right: 20, left: 0, bottom: 10 }}>
-                  <defs>
-                    <linearGradient id="tempGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="time" tick={{ fill: '#94a3b8', fontSize: 12 }} />
-                  <YAxis tick={{ fill: '#94a3b8', fontSize: 12 }} domain={['auto', 'auto']} />
-                  <Tooltip
-                    contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0' }}
-                    labelStyle={{ color: '#475569', fontWeight: 600 }}
-                    formatter={(value: any) => [`${value} °C`, 'Temperature']}
+            <div className="flex-1 overflow-auto p-5 space-y-4">
+              {selectedCamera === 'mobile' ? (
+                <div className="h-[60vh] bg-slate-900 rounded-xl overflow-hidden">
+                  {/* Viewer with close callback */}
+                  <MobileStreamViewer onClose={() => {
+                    setShowCameraModal(false);
+                    setSelectedCamera(null);
+                  }} />
+                </div>
+              ) : (
+                <div className="relative rounded-xl overflow-hidden border border-slate-200">
+                  <video
+                    ref={selectedCamera === 'main' ? cctvVideoRef : undefined}
+                    className="w-full max-h-[60vh] object-cover bg-slate-900"
+                    autoPlay
+                    muted
+                    loop
+                    src={
+                      selectedCamera === 'main'
+                        ? '/output_simple.webm'
+                        : selectedCamera === 'vehicle'
+                          ? '/vehicle.mp4'
+                          : '/ppe.mp4'
+                    }
                   />
-                  <Area
-                    type="monotone"
-                    dataKey="temperature"
-                    stroke="#0ea5e9"
-                    strokeWidth={2.2}
-                    fillOpacity={1}
-                    fill="url(#tempGradient)"
-                    dot={{ r: 3, fill: '#0ea5e9', strokeWidth: 0 }}
-                    activeDot={{ r: 5, stroke: '#0ea5e9', strokeWidth: 2 }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            )}
+                  <div className="absolute bottom-4 left-4 text-white">
+                    <p className="text-sm font-semibold">
+                      {selectedCamera === 'main' && 'Main Feeding Area'}
+                      {selectedCamera === 'vehicle' && 'Vehicle Intrusion'}
+                      {selectedCamera === 'entry' && 'Individual Entry'}
+                    </p>
+                    <p className="text-xs text-white/80">{currentTime.toLocaleTimeString()}</p>
+                  </div>
+                  <div className="absolute top-4 right-4">
+                    <div className="px-2 py-1 rounded-lg bg-black/50 backdrop-blur-sm text-white text-xs">
+                      {selectedCamera === 'vehicle'
+                        ? 'Motion Alert'
+                        : selectedCamera === 'entry'
+                          ? 'Access Control'
+                          : 'HD 1080p'}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {selectedCamera === 'main' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100">
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      </div>
+                      <div>
+                        <p className="font-medium text-emerald-800 text-sm">Live Analysis</p>
+                        <p className="text-xs text-emerald-700 mt-1">
+                          {movementData ? `${movementData.total_chickens} animals detected` : 'Loading...'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-100">
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
+                        <Users className="w-4 h-4 text-blue-600" />
+                      </div>
+                      <div>
+                        <p className="font-medium text-blue-800 text-sm">Video Time</p>
+                        <p className="text-xs text-blue-700 mt-1">{currentVideoTime.toFixed(2)}s</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </GlowCard>
-      </div>
+        </div>
+      )}
 
       {/* Task Modal */}
       {selectedTask && (

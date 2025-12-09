@@ -95,6 +95,8 @@ export const authAPI = {
     loan_type?: string;
     has_insurance?: boolean;
     insurance_type?: string;
+    biosecurity_score?: number;
+    biosecurity_compliance_level?: string;
   }) => {
     // Note: User specified GET but registration with body should be POST
     // Using POST here - change to GET if backend requires it
