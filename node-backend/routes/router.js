@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 
 //imports here
+const questionnaireRoutes = require("./questionnaireRoutes");
 const cctvalertRoutes = require("./cctvalertRoutes");
 const diseaseconcernRoutes = require("./diseaseconcernRoutes");
 const sosdiseasealertsRoutes = require("./sosdiseasealertsRoutes");
@@ -19,6 +20,7 @@ const schemeRoutes = require('./schemeRoutes');
 
 
 //code here
+router.use("/questionnaire", questionnaireRoutes);
 router.use("/cctvalert", cctvalertRoutes);
 router.use("/diseaseconcern", diseaseconcernRoutes);
 router.use("/sosdiseasealerts", sosdiseasealertsRoutes);
