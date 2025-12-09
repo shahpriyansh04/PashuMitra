@@ -288,7 +288,7 @@ export default function ARScreen() {
       // @ts-ignore
       formData.append('file', { uri: imageUri, type: 'image/jpeg', name: 'scan.jpg' });
 
-      const apiPromise = fetch(`${API_URL}/predict/pig`, {
+      const apiPromise = fetch(`${API_URL}/predict/chicken`, {
         method: 'POST',
         body: formData,
         headers: { 'Content-Type': 'multipart/form-data' },
