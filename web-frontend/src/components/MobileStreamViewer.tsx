@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Monitor, User, AlertCircle, Video, Check, Loader2, Signal } from 'lucide-react';
+import { Monitor, User, AlertCircle, Video, Check, Loader2, Signal, Camera, Copy } from 'lucide-react';
 import io from 'socket.io-client';
 import { cn } from '../lib/utils';
 
@@ -7,7 +7,9 @@ import { cn } from '../lib/utils';
 const SIGNALING_SERVER_URL = 'https://haematoxylic-kyndall-lightheadedly.ngrok-free.dev';
 
 export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
+  const [mode, setMode] = useState<'select' | 'camera' | 'viewer'>('select');
   const [roomId, setRoomId] = useState('');
+  const [inputRoomId, setInputRoomId] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [model, setModel] = useState<any>(null);
@@ -15,63 +17,73 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
   const [detections, setDetections] = useState<any[]>([]);
   const [peopleCount, setPeopleCount] = useState(0);
   const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const animationRef = useRef<number | null>(null);
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const socketRef = useRef<any>(null);
+  const iceCandidatesQueue = useRef<any[]>([]);
 
-  // Load TensorFlow.js and COCO-SSD model
+  // Load TensorFlow.js and COCO-SSD model (Only for Viewer)
   useEffect(() => {
-    const loadModel = async () => {
-      setModelLoading(true);
-      try {
-        // Load TensorFlow.js
-        if (!(window as any).tf) {
-          await new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0/dist/tf.min.js';
-            script.onload = resolve;
-            script.onerror = reject;
-            document.body.appendChild(script);
-          });
-        }
+    if (mode === 'viewer') {
+      const loadModel = async () => {
+        setModelLoading(true);
+        try {
+          // Load TensorFlow.js
+          if (!(window as any).tf) {
+            await new Promise((resolve, reject) => {
+              const script = document.createElement('script');
+              script.src = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0/dist/tf.min.js';
+              script.onload = resolve;
+              script.onerror = reject;
+              document.body.appendChild(script);
+            });
+          }
 
-        // Load COCO-SSD
-        if (!(window as any).cocoSsd) {
-          await new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js';
-            script.onload = resolve;
-            script.onerror = reject;
-            document.body.appendChild(script);
-          });
-        }
+          // Load COCO-SSD
+          if (!(window as any).cocoSsd) {
+            await new Promise((resolve, reject) => {
+              const script = document.createElement('script');
+              script.src = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js';
+              script.onload = resolve;
+              script.onerror = reject;
+              document.body.appendChild(script);
+            });
+          }
 
-        // Load the model
-        if ((window as any).cocoSsd) {
-          const loadedModel = await (window as any).cocoSsd.load();
-          setModel(loadedModel);
-          console.log('Detection model loaded successfully');
+          // Load the model
+          if ((window as any).cocoSsd) {
+            const loadedModel = await (window as any).cocoSsd.load();
+            setModel(loadedModel);
+            console.log('Detection model loaded successfully');
+          }
+        } catch (err: any) {
+          setError('Failed to load detection model: ' + err.message);
+          console.error('Model loading error:', err);
+        } finally {
+          setModelLoading(false);
         }
-      } catch (err: any) {
-        setError('Failed to load detection model: ' + err.message);
-        console.error('Model loading error:', err);
-      } finally {
-        setModelLoading(false);
-      }
-    };
-    loadModel();
-
-    return () => {
-      // Cleanup script tags if needed, but usually fine to leave them
-    };
-  }, []);
+      };
+      loadModel();
+    }
+  }, [mode]);
 
   // Initialize Socket.io
   useEffect(() => {
-    socketRef.current = io(SIGNALING_SERVER_URL);
+    socketRef.current = io(SIGNALING_SERVER_URL, {
+      transports: ['polling', 'websocket'],
+      transportOptions: {
+        polling: {
+          extraHeaders: {
+            "ngrok-skip-browser-warning": true
+          }
+        }
+      }
+    });
 
     socketRef.current.on('connect', () => {
       console.log('Connected to signaling server');
@@ -87,9 +99,9 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
     };
   }, []);
 
-  // Start object detection when streaming begins
+  // Start object detection when streaming begins (Viewer Mode)
   useEffect(() => {
-    if (isStreaming && model) {
+    if (isStreaming && model && mode === 'viewer') {
       console.log('Starting object detection...');
       detectObjects();
     }
@@ -98,42 +110,47 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [isStreaming, model]);
+  }, [isStreaming, model, mode]);
 
-  const joinStream = () => {
-    if (!roomId) {
-      setError('Please enter a Room ID');
-      return;
-    }
-    setError('');
+  const generateRoomId = () => Math.random().toString(36).substring(2, 8).toUpperCase();
 
-    socketRef.current.emit('join-room', roomId);
-
-    socketRef.current.on('offer', async (offer: any) => {
-      console.log('Received offer from camera');
-      await setupViewerPeer(offer, roomId);
-    });
-
-    socketRef.current.on('ice-candidate', async (candidate: any) => {
-      if (peerConnectionRef.current) {
-        await peerConnectionRef.current.addIceCandidate(new RTCIceCandidate(candidate));
-      }
-    });
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(roomId);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
-  const setupViewerPeer = async (offer: any, roomId: string) => {
+  const processIceQueue = async () => {
+    if (peerConnectionRef.current && peerConnectionRef.current.remoteDescription) {
+      while (iceCandidatesQueue.current.length > 0) {
+        const candidate = iceCandidatesQueue.current.shift();
+        try {
+          await peerConnectionRef.current.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch (e) {
+          console.error('Error adding queued ice candidate', e);
+        }
+      }
+    }
+  };
+
+  const setupPeerConnection = async (roomId: string, isInitiator: boolean, localStream: MediaStream | null = null, remoteOffer: any = null) => {
     const pc = new RTCPeerConnection({
       iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
     });
     peerConnectionRef.current = pc;
 
+    // 1. Add Local Tracks (Camera only)
+    if (localStream) {
+      localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+    }
+
+    // 2. Handle Remote Stream (Viewer only)
     pc.ontrack = (event) => {
-      console.log('Received video track');
       if (videoRef.current && event.streams[0]) {
         videoRef.current.srcObject = event.streams[0];
         videoRef.current.onloadedmetadata = () => {
           if (videoRef.current) {
-            videoRef.current.play();
+            videoRef.current.play().catch(e => console.error("Play error:", e));
             setIsStreaming(true);
             setIsConnected(true);
           }
@@ -141,21 +158,107 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
       }
     };
 
+    // 3. Handle ICE Candidates
     pc.onicecandidate = (event) => {
       if (event.candidate) {
         socketRef.current.emit('ice-candidate', { candidate: event.candidate, roomId });
       }
     };
 
-    await pc.setRemoteDescription(new RTCSessionDescription(offer));
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
+    // 4. Create Offer or Answer
+    if (isInitiator) {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      socketRef.current.emit('offer', { offer, roomId });
+    } else if (remoteOffer) {
+      await pc.setRemoteDescription(new RTCSessionDescription(remoteOffer));
+      await processIceQueue(); // Process any queued candidates
 
-    socketRef.current.emit('answer', { answer, roomId });
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      socketRef.current.emit('answer', { answer, roomId });
+    }
+  };
+
+  // --- MODE: CAMERA (SENDER) ---
+  const startCameraMode = async () => {
+    const newRoomId = generateRoomId();
+    setRoomId(newRoomId);
+    setMode('camera');
+
+    socketRef.current.emit('join-room', newRoomId);
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play();
+      }
+      setIsStreaming(true);
+
+      // Wait for viewer to join
+      socketRef.current.on('user-connected', async () => {
+        console.log("Viewer joined, creating offer...");
+        await setupPeerConnection(newRoomId, true, stream);
+      });
+
+      // Handle Answer from Viewer
+      socketRef.current.on('answer', async (answer: any) => {
+        if (peerConnectionRef.current) {
+          await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(answer));
+          await processIceQueue(); // Process any candidates waiting
+          setIsConnected(true);
+        }
+      });
+
+      // Handle ICE Candidates from Viewer
+      socketRef.current.on('ice-candidate', async (candidate: any) => {
+        if (peerConnectionRef.current && peerConnectionRef.current.remoteDescription) {
+          await peerConnectionRef.current.addIceCandidate(new RTCIceCandidate(candidate));
+        } else {
+          iceCandidatesQueue.current.push(candidate);
+        }
+      });
+
+    } catch (err: any) {
+      setError('Camera access denied: ' + err.message);
+    }
+  };
+
+  // --- MODE: VIEWER (RECEIVER) ---
+  const startViewerMode = () => {
+    if (!inputRoomId) {
+      setError('Please enter a Room ID');
+      return;
+    }
+    setRoomId(inputRoomId);
+    setMode('viewer');
+
+    socketRef.current.emit('join-room', inputRoomId);
+
+    // Wait for Offer from Camera
+    socketRef.current.on('offer', async (offer: any) => {
+      console.log('Received offer, creating answer...');
+      await setupPeerConnection(inputRoomId, false, null, offer);
+    });
+
+    // Handle ICE Candidates from Camera
+    socketRef.current.on('ice-candidate', async (candidate: any) => {
+      if (peerConnectionRef.current && peerConnectionRef.current.remoteDescription) {
+        await peerConnectionRef.current.addIceCandidate(new RTCIceCandidate(candidate));
+      } else {
+        iceCandidatesQueue.current.push(candidate);
+      }
+    });
   };
 
   const detectObjects = async () => {
-    if (!model || !videoRef.current || !canvasRef.current) {
+    if (!model || !videoRef.current || !canvasRef.current || mode !== 'viewer') {
       return;
     }
 
@@ -165,11 +268,13 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
     if (!ctx) return;
 
     // Set canvas size to match video
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
+    if (video.videoWidth > 0) {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+    }
 
     const detect = async () => {
-      if (!isStreaming || !videoRef.current) return;
+      if (!isStreaming || !videoRef.current || mode !== 'viewer') return;
 
       try {
         const predictions = await model.detect(video);
@@ -179,8 +284,6 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
         setPeopleCount(people.length);
 
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        // We don't need to draw the video again if the video element is visible below
-        // But for overlay we just draw boxes
 
         people.forEach((person: any) => {
           const [x, y, width, height] = person.bbox;
@@ -189,7 +292,7 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
           ctx.lineWidth = 3;
           ctx.strokeRect(x, y, width, height);
 
-          ctx.fillStyle = '#00ff00';
+          ctx.fillStyle = 'rgba(0, 255, 0, 0.7)';
           const text = `Person ${Math.round(person.score * 100)}%`;
           const textWidth = ctx.measureText(text).width;
           ctx.fillRect(x, y - 25, textWidth + 10, 25);
@@ -209,125 +312,163 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
     detect();
   };
 
-  const stopStream = () => {
-    if (peerConnectionRef.current) {
-      peerConnectionRef.current.close();
-    }
-    if (animationRef.current) {
-      cancelAnimationFrame(animationRef.current);
-    }
-    if (socketRef.current) {
-      socketRef.current.emit('leave-room', roomId);
-    }
+  const stopEverything = () => {
+    if (streamRef.current) streamRef.current.getTracks().forEach(t => t.stop());
+    if (peerConnectionRef.current) peerConnectionRef.current.close();
+    if (animationRef.current) cancelAnimationFrame(animationRef.current);
+    if (socketRef.current) socketRef.current.emit('leave-room', roomId);
 
+    setMode('select');
     setIsStreaming(false);
     setIsConnected(false);
+    setRoomId('');
+    setInputRoomId('');
     setPeopleCount(0);
     setDetections([]);
     setError('');
+    iceCandidatesQueue.current = [];
   };
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Connection Controls */}
-      {!isStreaming ? (
-        <div className="flex flex-col items-center justify-center h-full p-8 text-center bg-slate-50 rounded-xl border-2 border-dashed border-slate-200">
-          <div className="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mb-4">
-            <Monitor className="w-8 h-8" />
-          </div>
-          <h3 className="text-xl font-bold text-slate-800 mb-2">Connect to Mobile Camera</h3>
-          <p className="text-slate-500 mb-6 max-w-md">
-            Enter the Room ID displayed on your mobile device to view the live stream with person detection.
-          </p>
+    <div className="flex flex-col h-full bg-slate-900 rounded-xl overflow-hidden text-white">
 
-          <div className="flex gap-2 w-full max-w-xs mb-4">
-            <input
-              type="text"
-              placeholder="Enter Room ID"
-              value={roomId}
-              onChange={(e) => setRoomId(e.target.value.toUpperCase())}
-              className="flex-1 px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-center uppercase"
-              maxLength={6}
-            />
+      {/* SELECTION SCREEN */}
+      {mode === 'select' && (
+        <div className="flex flex-col items-center justify-center h-full p-8 text-center">
+          <div className="mb-8">
+            <h1 className="text-2xl font-bold mb-2">Camera Streaming</h1>
+            <p className="text-slate-400">Select a mode to continue</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-2xl">
+            {/* Camera Mode Button */}
             <button
-              onClick={joinStream}
-              disabled={!roomId || modelLoading}
-              className={cn(
-                "px-4 py-2.5 bg-blue-600 text-white rounded-xl font-medium transition-colors hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2",
-              )}
+              onClick={startCameraMode}
+              className="flex flex-col items-center p-6 bg-slate-800 rounded-xl border border-slate-700 hover:border-emerald-500 hover:bg-slate-750 transition-all group"
             >
-              {modelLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Join'}
+              <div className="w-16 h-16 bg-emerald-500/20 text-emerald-500 rounded-full flex items-center justify-center mb-4 group-hover:bg-emerald-500 group-hover:text-white transition-colors">
+                <Camera className="w-8 h-8" />
+              </div>
+              <h2 className="text-lg font-bold mb-1">Camera Device</h2>
+              <p className="text-sm text-slate-400">Stream video from this device</p>
             </button>
+
+            {/* Viewer Mode Button */}
+            <div className="flex flex-col items-center p-6 bg-slate-800 rounded-xl border border-slate-700">
+              <div className="w-16 h-16 bg-blue-500/20 text-blue-500 rounded-full flex items-center justify-center mb-4">
+                <Monitor className="w-8 h-8" />
+              </div>
+              <h2 className="text-lg font-bold mb-4">Viewer Device</h2>
+              <div className="w-full flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Room ID"
+                  value={inputRoomId}
+                  onChange={(e) => setInputRoomId(e.target.value.toUpperCase())}
+                  className="flex-1 px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-center font-mono uppercase text-sm focus:outline-none focus:border-blue-500"
+                  maxLength={6}
+                />
+                <button
+                  onClick={startViewerMode}
+                  disabled={!inputRoomId}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Join
+                </button>
+              </div>
+            </div>
           </div>
 
           {onClose && (
-            <button
-              onClick={onClose}
-              className="mb-4 text-sm text-slate-500 hover:text-slate-700 underline"
-            >
+            <button onClick={onClose} className="mt-8 text-slate-500 hover:text-white text-sm">
               Cancel
             </button>
           )}
 
           {error && (
-            <div className="flex items-center gap-2 text-red-600 bg-red-50 px-4 py-2 rounded-lg text-sm">
+            <div className="mt-6 flex items-center gap-2 text-red-400 bg-red-500/10 px-4 py-2 rounded-lg text-sm border border-red-500/20">
               <AlertCircle className="w-4 h-4" />
               {error}
             </div>
           )}
-
-          <div className="mt-8 text-xs text-slate-400">
-            {modelLoading ? 'Loading AI Model...' : 'AI Model Ready'}
-          </div>
         </div>
-      ) : (
-        <div className="relative h-full bg-black rounded-xl overflow-hidden group">
-          {/* Video Feed */}
-          <video
-            ref={videoRef}
-            className="w-full h-full object-contain"
-            playsInline
-            muted
-          />
-          <canvas
-            ref={canvasRef}
-            className="absolute inset-0 w-full h-full object-contain pointer-events-none"
-          />
+      )}
 
-          {/* Overlays */}
-          <div className="absolute top-4 left-4 flex gap-2">
-            <div className="px-2 py-1 bg-black/50 backdrop-blur-md rounded-lg text-white text-xs font-medium flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-              LIVE
-            </div>
-            <div className="px-2 py-1 bg-black/50 backdrop-blur-md rounded-lg text-white text-xs font-medium flex items-center gap-1.5">
-              <Signal className="w-3 h-3 text-emerald-400" />
-              Stable
-            </div>
-          </div>
-
-          <div className="absolute top-4 right-4 flex gap-2">
-            <div className="px-2 py-1 bg-blue-500/80 backdrop-blur-md rounded-lg text-white text-xs font-medium flex items-center gap-1.5">
-              <User className="w-3 h-3" />
-              {peopleCount} Detected
-            </div>
-          </div>
-
-          <div className="absolute bottom-4 left-4 right-4 flex justify-between items-center opacity-0 group-hover:opacity-100 transition-opacity">
-            <div className="text-white text-xs bg-black/50 px-2 py-1 rounded-lg">
-              Room: <span className="font-mono">{roomId}</span>
-            </div>
+      {/* STREAMING SCREEN (Camera or Viewer) */}
+      {mode !== 'select' && (
+        <div className="relative h-full flex flex-col">
+          {/* Header */}
+          <div className="absolute top-0 left-0 right-0 z-20 p-4 flex justify-between items-start bg-gradient-to-b from-black/70 to-transparent">
             <div className="flex gap-2">
+              <div className="px-2 py-1 bg-black/50 backdrop-blur-md rounded-lg text-white text-xs font-medium flex items-center gap-1.5 border border-white/10">
+                <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                {mode === 'camera' ? 'BROADCASTING' : 'LIVE VIEW'}
+              </div>
+              {isConnected && (
+                <div className="px-2 py-1 bg-black/50 backdrop-blur-md rounded-lg text-emerald-400 text-xs font-medium flex items-center gap-1.5 border border-white/10">
+                  <Signal className="w-3 h-3" />
+                  Connected
+                </div>
+              )}
+            </div>
+
+            {mode === 'camera' && (
+              <div className="flex items-center gap-2 bg-blue-500/20 backdrop-blur-md border border-blue-500/30 px-3 py-1.5 rounded-lg">
+                <span className="text-xs text-blue-200">Room ID:</span>
+                <span className="font-mono font-bold text-sm text-white">{roomId}</span>
+                <button onClick={copyToClipboard} className="ml-2 text-white/80 hover:text-white">
+                  {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                </button>
+              </div>
+            )}
+
+            {mode === 'viewer' && (
+              <div className="px-2 py-1 bg-blue-500/20 backdrop-blur-md rounded-lg text-white text-xs font-medium flex items-center gap-1.5 border border-blue-500/30">
+                <User className="w-3 h-3" />
+                {peopleCount} Detected
+              </div>
+            )}
+          </div>
+
+          {/* Video Area */}
+          <div className="relative flex-1 bg-black overflow-hidden flex items-center justify-center">
+            {!isStreaming && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center z-10 bg-slate-900 text-slate-400">
+                <Loader2 className="w-8 h-8 animate-spin mb-4 text-blue-500" />
+                <p>{mode === 'camera' ? 'Initializing Camera...' : 'Connecting to Stream...'}</p>
+                {mode === 'viewer' && modelLoading && <p className="text-xs mt-2">Loading AI Model...</p>}
+              </div>
+            )}
+
+            <video
+              ref={videoRef}
+              className="absolute w-full h-full object-contain"
+              playsInline
+              muted
+            />
+            <canvas
+              ref={canvasRef}
+              className="absolute w-full h-full object-contain pointer-events-none"
+              style={{ display: mode === 'viewer' && isStreaming ? 'block' : 'none' }}
+            />
+          </div>
+
+          {/* Footer Controls */}
+          <div className="p-4 bg-slate-800 border-t border-slate-700 flex justify-between items-center">
+            <div className="text-xs text-slate-400">
+              {mode === 'viewer' ? `Room: ${roomId}` : 'Broadcasting'}
+            </div>
+            <div className="flex gap-3">
               <button
-                onClick={stopStream}
-                className="px-3 py-1.5 bg-red-500 hover:bg-red-600 text-white text-xs font-medium rounded-lg transition-colors"
+                onClick={stopEverything}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors"
               >
-                Disconnect
+                Stop
               </button>
               {onClose && (
                 <button
                   onClick={onClose}
-                  className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-medium rounded-lg transition-colors"
+                  className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium rounded-lg transition-colors"
                 >
                   Close
                 </button>

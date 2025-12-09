@@ -20,6 +20,7 @@ from nearby_disease_alerts import (
     filter_records
 )
 import scrape_gov_schemes
+from recommend_schemes import recommend_schemes, load_schemes
 
 app = FastAPI(title="Vaccine Roadmap & Disease Forecast API")
 
@@ -290,6 +291,83 @@ async def get_all_schemes():
     
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error fetching schemes: {str(e)}")
+
+
+@app.get("/recommend_schemes")
+async def get_recommended_schemes():
+    """
+    Get top 8 recommended schemes based on static Vedica's profile
+    Returns personalized scheme recommendations
+    """
+    try:
+        # Static user profile (Vedica's profile with recommended fields)
+        user_profile = {
+            "personal_details": {
+                "name": "Vedica Naduvallappil Mrudul",
+                "phone": "8828250125",
+                "gender": "female",
+                "category": "General",
+                "annual_income": 150000
+            },
+            "location": {
+                "land_size_acres": 0.5,
+                "village": "Borivali",
+                "district": "Mumbai",
+                "state": "Maharashtra",
+                "pincode": "400066"
+            },
+            "species": {
+                "species_type": "poultry",
+                "poultry_details": {
+                    "production_type": "broilers",
+                    "flock_size": 1000,
+                    "housing_type": "open",
+                    "batching_system": "all-in-all-out"
+                },
+                "pig_details": {
+                    "production_type": None,
+                    "herd_size": None,
+                    "housing_type": None
+                }
+            },
+            "financial_profile": {
+                "has_loan": False,
+                "has_insurance": False,
+                "loan_type": None,
+                "insurance_type": None,
+                "seeking_loan": True,
+                "can_provide_bank_guarantee": False,
+                "has_own_capital": False,
+                "capital_available": 0
+            }
+        }
+        
+        # Load schemes
+        schemes_data = load_schemes()
+        
+        # Get recommendations
+        recommendations = recommend_schemes(user_profile, schemes_data, top_n=8)
+        
+        return {
+            "success": True,
+            "message": f"Found {len(recommendations)} recommended schemes for {user_profile['personal_details']['name']}",
+            "user_profile": {
+                "name": user_profile['personal_details']['name'],
+                "species": user_profile['species']['species_type'],
+                "production_type": user_profile['species']['poultry_details']['production_type'],
+                "state": user_profile['location']['state']
+            },
+            "total_schemes_analyzed": len(schemes_data),
+            "data": recommendations
+        }
+    
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=404, 
+            detail="Schemes data not found. Please run /get_all_schemes first to fetch schemes."
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error generating recommendations: {str(e)}")
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
