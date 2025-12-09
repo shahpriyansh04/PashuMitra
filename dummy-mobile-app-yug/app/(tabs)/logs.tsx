@@ -14,9 +14,8 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-// DISABLED: Speech-to-text and text-to-speech functionality
-// import * as Speech from 'expo-speech';
-// import Voice, { SpeechResultsEvent, SpeechErrorEvent } from '@react-native-voice/voice';
+import * as Speech from 'expo-speech';
+import Voice, { SpeechResultsEvent, SpeechErrorEvent } from '@react-native-voice/voice';
 import { Card } from '@/components/Card';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
@@ -83,12 +82,12 @@ export default function LogsScreen() {
   const [isUploading, setIsUploading] = useState(false);
   const cameraRef = useRef<CameraView>(null);
 
-  // Voice & TTS States - DISABLED
-  // const [isRecording, setIsRecording] = useState(false);
-  // const [isSpeaking, setIsSpeaking] = useState(false);
-  // const [transcribedText, setTranscribedText] = useState('');
-  // const [partialResults, setPartialResults] = useState('');
-  // const [isTranscribing, setIsTranscribing] = useState(false);
+  // Voice & TTS States
+  const [isRecording, setIsRecording] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [transcribedText, setTranscribedText] = useState('');
+  const [partialResults, setPartialResults] = useState('');
+  const [isTranscribing, setIsTranscribing] = useState(false);
 
   // Data States
   const [activityLogs, setActivityLogs] = useState<any[]>([]);
@@ -166,108 +165,108 @@ export default function LogsScreen() {
     }
   }, [activeTab]);
 
-  // Voice recognition setup - DISABLED
-  // useEffect(() => {
-  //   const onSpeechResults = (e: SpeechResultsEvent) => {
-  //     if (e.value && e.value.length > 0) {
-  //       setTranscribedText(e.value[0]);
-  //       setIsTranscribing(false);
-  //     }
-  //   };
+  // Voice recognition setup
+  useEffect(() => {
+    const onSpeechResults = (e: SpeechResultsEvent) => {
+      if (e.value && e.value.length > 0) {
+        setTranscribedText(e.value[0]);
+        setIsTranscribing(false);
+      }
+    };
 
-  //   const onSpeechPartialResults = (e: SpeechResultsEvent) => {
-  //     if (e.value && e.value.length > 0) {
-  //       setPartialResults(e.value[0]);
-  //     }
-  //   };
+    const onSpeechPartialResults = (e: SpeechResultsEvent) => {
+      if (e.value && e.value.length > 0) {
+        setPartialResults(e.value[0]);
+      }
+    };
 
-  //   const onSpeechError = (e: SpeechErrorEvent) => {
-  //     console.error('Speech recognition error:', e.error);
-  //     setIsRecording(false);
-  //     setIsTranscribing(false);
-  //     if (e.error?.message) {
-  //       Alert.alert('Speech Error', e.error.message);
-  //     }
-  //   };
+    const onSpeechError = (e: SpeechErrorEvent) => {
+      console.error('Speech recognition error:', e.error);
+      setIsRecording(false);
+      setIsTranscribing(false);
+      if (e.error?.message) {
+        Alert.alert('Speech Error', e.error.message);
+      }
+    };
 
-  //   const onSpeechEnd = () => {
-  //     setIsRecording(false);
-  //     if (partialResults && !transcribedText) {
-  //       setTranscribedText(partialResults);
-  //     }
-  //     setIsTranscribing(false);
-  //   };
+    const onSpeechEnd = () => {
+      setIsRecording(false);
+      if (partialResults && !transcribedText) {
+        setTranscribedText(partialResults);
+      }
+      setIsTranscribing(false);
+    };
 
-  //   Voice.onSpeechResults = onSpeechResults;
-  //   Voice.onSpeechPartialResults = onSpeechPartialResults;
-  //   Voice.onSpeechError = onSpeechError;
-  //   Voice.onSpeechEnd = onSpeechEnd;
+    Voice.onSpeechResults = onSpeechResults;
+    Voice.onSpeechPartialResults = onSpeechPartialResults;
+    Voice.onSpeechError = onSpeechError;
+    Voice.onSpeechEnd = onSpeechEnd;
 
-  //   return () => {
-  //     Voice.destroy().then(Voice.removeAllListeners);
-  //   };
-  // }, [partialResults, transcribedText]);
+    return () => {
+      Voice.destroy().then(Voice.removeAllListeners);
+    };
+  }, [partialResults, transcribedText]);
 
-  // --- VOICE LOGIC --- DISABLED
-  // const handleVoiceRecording = async () => {
-  //   if (isRecording) {
-  //     try {
-  //       await Voice.stop();
-  //       setIsRecording(false);
-  //       setIsTranscribing(true);
-  //       if (!transcribedText && partialResults) {
-  //         setTranscribedText(partialResults);
-  //       }
-  //     } catch (error) {
-  //       console.error('Error stopping voice:', error);
-  //       setIsRecording(false);
-  //       setIsTranscribing(false);
-  //     }
-  //   } else {
-  //     try {
-  //       setTranscribedText('');
-  //       setPartialResults('');
-  //       await Voice.start('en-US');
-  //       setIsRecording(true);
-  //     } catch (error: any) {
-  //       console.error('Error starting voice:', error);
-  //       Alert.alert('Error', 'Failed to start speech recognition. Please check microphone permissions.');
-  //     }
-  //   }
-  // };
+  // --- VOICE LOGIC ---
+  const handleVoiceRecording = async () => {
+    if (isRecording) {
+      try {
+        await Voice.stop();
+        setIsRecording(false);
+        setIsTranscribing(true);
+        if (!transcribedText && partialResults) {
+          setTranscribedText(partialResults);
+        }
+      } catch (error) {
+        console.error('Error stopping voice:', error);
+        setIsRecording(false);
+        setIsTranscribing(false);
+      }
+    } else {
+      try {
+        setTranscribedText('');
+        setPartialResults('');
+        await Voice.start('en-US');
+        setIsRecording(true);
+      } catch (error: any) {
+        console.error('Error starting voice:', error);
+        Alert.alert('Error', 'Failed to start speech recognition. Please check microphone permissions.');
+      }
+    }
+  };
 
-  // const speakText = () => {
-  //   if (isSpeaking) {
-  //     Speech.stop();
-  //     setIsSpeaking(false);
-  //   } else {
-  //     setIsSpeaking(true);
-  //     Speech.speak(transcribedText, {
-  //       onDone: () => { setIsSpeaking(false) },
-  //       onError: () => setIsSpeaking(false),
-  //     });
-  //   }
-  // };
+  const speakText = () => {
+    if (isSpeaking) {
+      Speech.stop();
+      setIsSpeaking(false);
+    } else {
+      setIsSpeaking(true);
+      Speech.speak(transcribedText, {
+        onDone: () => { setIsSpeaking(false) },
+        onError: () => setIsSpeaking(false),
+      });
+    }
+  };
 
-  // const saveVoiceLog = async () => {
-  //   if (!transcribedText) return;
-  //   try {
-  //     await api.post('/activity/create', {
-  //       value: transcribedText
-  //     });
+  const saveVoiceLog = async () => {
+    if (!transcribedText) return;
+    try {
+      await api.post('/activity/create', {
+        value: transcribedText
+      });
 
-  //     Alert.alert("Success", "Voice note saved!", [
-  //       { text: 'OK', onPress: () => {
-  //         setTranscribedText('');
-  //         setPartialResults('');
-  //         setLogType(null);
-  //         fetchActivityLogs();
-  //       }}
-  //     ]);
-  //   } catch (error: any) {
-  //     Alert.alert("Error", error.response?.data?.message || 'Failed to save voice log');
-  //   }
-  // };
+      Alert.alert("Success", "Voice note saved!", [
+        { text: 'OK', onPress: () => {
+          setTranscribedText('');
+          setPartialResults('');
+          setLogType(null);
+          fetchActivityLogs();
+        }}
+      ]);
+    } catch (error: any) {
+      Alert.alert("Error", error.response?.data?.message || 'Failed to save voice log');
+    }
+  };
 
   // --- CAMERA LOGIC ---
   const openCamera = async () => {
@@ -508,20 +507,7 @@ export default function LogsScreen() {
           </View>
         )}
 
-        {/* VOICE INPUT - DISABLED */}
-        {logType === 'voice' && (
-          <Card style={styles.logFormCard}>
-            <Text style={styles.formTitle}>Voice Log Entry (Disabled)</Text>
-            <Text style={styles.formSubtitle}>Voice entry functionality has been disabled.</Text>
-            <Button
-              title="Back to Options"
-              onPress={() => {
-                setLogType(null);
-              }}
-            />
-          </Card>
-        )}
-        {/* ORIGINAL VOICE INPUT CODE - COMMENTED OUT
+        {/* VOICE INPUT */}
         {logType === 'voice' && (
           <Card style={styles.logFormCard}>
             <Text style={styles.formTitle}>Voice Log Entry</Text>
@@ -591,17 +577,16 @@ export default function LogsScreen() {
               title="Back to Options"
               onPress={() => {
                 setLogType(null);
-                // setTranscribedText('');
-                // setPartialResults('');
-                // setIsRecording(false);
-                // setIsTranscribing(false);
+                setTranscribedText('');
+                setPartialResults('');
+                setIsRecording(false);
+                setIsTranscribing(false);
               }}
               variant="outline"
               style={styles.backButton}
             />
           </Card>
         )}
-        */}
 
         {/* PHOTO INPUT */}
         {logType === 'photo' && (
@@ -729,13 +714,34 @@ export default function LogsScreen() {
         {/* VIEW LOGS */}
         {logType === 'viewlogs' && (
           <Card style={styles.logFormCard}>
-            <Text style={styles.formTitle}>Browse Log Entries</Text>
-            <Text style={styles.formSubtitle}>Recent log entries from your farm</Text>
+            <View style={styles.viewLogsHeader}>
+              <View>
+                <Text style={styles.formTitle}>Browse Log Entries</Text>
+                <Text style={styles.formSubtitle}>
+                  {activityLogs.length} log entries from your farm
+                </Text>
+              </View>
+              <Button
+                title="Back"
+                onPress={() => setLogType(null)}
+                variant="outline"
+                style={styles.backButtonSmall}
+              />
+            </View>
 
             {isLoadingLogs ? (
               <ActivityIndicator size="large" color="#2563eb" style={{ marginVertical: 40 }} />
+            ) : activityLogs.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyStateText}>No logs found</Text>
+                <Text style={styles.emptyStateSubText}>Start creating logs to see them here</Text>
+              </View>
             ) : (
-              <ScrollView style={styles.logsList} showsVerticalScrollIndicator={false}>
+              <ScrollView 
+                style={styles.logsListScrollable} 
+                showsVerticalScrollIndicator={true}
+                nestedScrollEnabled={true}
+              >
                 {activityLogs.map((log) => (
                   <View key={log.id} style={styles.logEntryCard}>
                     <View style={styles.logEntryHeader}>
@@ -747,6 +753,17 @@ export default function LogsScreen() {
                     
                     <Text style={styles.logEntryTitle}>{log.title}</Text>
                     <Text style={styles.logEntryDescription}>{log.description}</Text>
+                    
+                    {log.metadata && Object.keys(log.metadata).length > 0 && (
+                      <View style={styles.metadataContainer}>
+                        {Object.entries(log.metadata).slice(0, 3).map(([key, value]) => (
+                          <Text key={key} style={styles.metadataText}>
+                            <Text style={styles.metadataKey}>{key}: </Text>
+                            {String(value)}
+                          </Text>
+                        ))}
+                      </View>
+                    )}
                     
                     <Text style={styles.logEntryTimestamp}>
                       {new Date(log.timestamp).toLocaleString('en-IN', {
@@ -761,13 +778,6 @@ export default function LogsScreen() {
                 ))}
               </ScrollView>
             )}
-
-            <Button
-              title="Back to Options"
-              onPress={() => setLogType(null)}
-              variant="outline"
-              style={styles.backButton}
-            />
           </Card>
         )}
 
@@ -1168,6 +1178,52 @@ const styles = StyleSheet.create({
   logsList: {
     maxHeight: 400,
     marginTop: 16,
+  },
+  logsListScrollable: {
+    maxHeight: 500,
+    marginTop: 16,
+  },
+  viewLogsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
+  backButtonSmall: {
+    paddingHorizontal: 16,
+    minWidth: 80,
+  },
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+  },
+  emptyStateText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#6b7280',
+    marginBottom: 4,
+  },
+  emptyStateSubText: {
+    fontSize: 14,
+    color: '#9ca3af',
+  },
+  metadataContainer: {
+    marginTop: 8,
+    padding: 8,
+    backgroundColor: '#f0f9ff',
+    borderRadius: 6,
+    borderLeftWidth: 3,
+    borderLeftColor: '#2563eb',
+  },
+  metadataText: {
+    fontSize: 12,
+    color: '#374151',
+    marginBottom: 2,
+  },
+  metadataKey: {
+    fontWeight: '600',
+    color: '#1e40af',
   },
   logEntryCard: {
     backgroundColor: '#f9fafb',
