@@ -16,6 +16,7 @@ router.get('/get-by-id/:id', AuthHelper.verifyToken, new TryCatch(cctvalertContr
 router.get('/get-all', AuthHelper.verifyToken, new TryCatch(cctvalertController.getAllCctvAlerts).tryCatchGlobe());
 router.delete('/delete-by-id/:id', AuthHelper.verifyToken, new TryCatch(cctvalertController.deleteById).tryCatchGlobe());
 router.post("/update-by-id/:id", AuthHelper.verifyToken, new TryCatch(cctvalertController.updateById).tryCatchGlobe());
+router.get('/get-all-real-time', AuthHelper.verifyToken, new TryCatch(cctvalertController.getAllCctvAlertsRealTime).tryCatchGlobe());
 //Entity - CctvAlert - End
 
 module.exports = router;

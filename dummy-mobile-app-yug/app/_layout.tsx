@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Platform } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { Audio } from 'expo-av';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { LanguageProvider } from '@/context/LanguageContext';
@@ -188,6 +189,31 @@ function RealTimeCctvAlertsHandler() {
   const [cctvAlert, setCctvAlert] = useState<any | null>(null);
   const lastFetchRef = useRef<number>(0);
   const cooldownUntilRef = useRef<number>(0);
+  const soundRef = useRef<Audio.Sound | null>(null);
+
+  const playAlertSound = useCallback(async () => {
+    try {
+      const { sound } = await Audio.Sound.createAsync(require('../assets/sos-alert.mp3'), { shouldPlay: true });
+      soundRef.current = sound;
+      sound.setOnPlaybackStatusUpdate((status) => {
+        if (status.isLoaded && status.didJustFinish) {
+          sound.unloadAsync().catch(() => {});
+          soundRef.current = null;
+        }
+      });
+    } catch (error) {
+      console.error('Error playing CCTV alert sound:', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (soundRef.current) {
+        soundRef.current.unloadAsync().catch(() => {});
+        soundRef.current = null;
+      }
+    };
+  }, []);
 
   // Background polling for CCTV alerts
   const fetchCctvAlerts = useCallback(async () => {
@@ -228,6 +254,7 @@ function RealTimeCctvAlertsHandler() {
         setCctvAlert(data.data[0]);
         setShowCctvAlertModal(true);
         cooldownUntilRef.current = Date.now() + 5 * 60 * 1000; // 5-minute cooldown
+        playAlertSound();
       }
     } catch (error) {
       if (error instanceof TypeError && error.message === 'Network request failed') {
