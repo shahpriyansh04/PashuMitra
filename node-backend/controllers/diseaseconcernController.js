@@ -1,12 +1,15 @@
 const Messages = require("../constants/Message");
   const JsonResponse = require("../helper/JsonResponse");
   const TryCatch = require("../helper/TryCatch");
+const WhatsappNotification = require("../helper/WhatsappNotification");
   const DiseaseConcern = require("../models/DiseaseConcern");
 const jwt = require("jsonwebtoken");
 
 exports.createDiseaseConcern = async function(req, res){
   let diseaseconcern = new DiseaseConcern(req.body)
  let diseaseconcernDoc = await diseaseconcern.createDiseaseConcern();
+ let whatsappNotification = new WhatsappNotification("919930990504", `Alert: Disease Concern: Disease Type: ${req.body.category} and Severity: ${req.body.severity} and Symptoms: ${req.body.symptoms} Reported by VET for farm type: ${req.body.speciesType}`);
+ await whatsappNotification.sendWhatsappNotification();
  new JsonResponse(req, res).jsonSuccess(diseaseconcernDoc, "Created")
 }
 
