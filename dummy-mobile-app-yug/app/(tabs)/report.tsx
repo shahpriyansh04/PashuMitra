@@ -123,7 +123,7 @@ export default function ReportScreen() {
         symptoms: selectedSymptoms,
       };
 
-      const response = await fetch(`${API_BASE_URL}/diseaseConcern/create`, {
+      const response = await fetch(`${API_BASE_URL}/diseaseconcern/create`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
