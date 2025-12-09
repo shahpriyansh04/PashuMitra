@@ -431,22 +431,28 @@ const Dashboard = () => {
     if (showCameraModal && selectedCamera) {
       if (selectedCamera === 'vehicle') {
         // Trigger after 6 seconds for vehicle
+        console.log('Starting timer for vehicle alert...');
         timeoutId = setTimeout(async () => {
+          console.log('Timer fired for vehicle alert');
           try {
+            console.log('Sending activity log...');
             await api.post('/activity/create', {
               activity_type: 'vehicle_entry',
               value: 'Vehicle not disinfected properly at entry/exit. Vehicle Number: MH12AB1234'
             });
+            console.log('Activity log sent');
           } catch (error) {
             console.error('Error logging vehicle entry:', error);
           }
 
           try {
+            console.log('Sending CCTV alert...');
             await api.post('/cctvalert/create', {
               alertType: 'Vehicle Entry',
               alertDesc: 'Vehicle not disinfected properly at entry/exit. Vehicle Number: MH12AB1234',
               riskImpactScore: 8
             });
+            console.log('CCTV alert sent');
             toast.success('Vehicle intrusion logged', { id: 'vehicle-log' });
           } catch (error) {
             console.error('Error creating vehicle alert:', error);
