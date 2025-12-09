@@ -4,7 +4,7 @@ import io from 'socket.io-client';
 
 // CHANGE THIS TO YOUR PC'S LOCAL IP ADDRESS IF TESTING ON MOBILE
 // e.g., 'http://192.168.1.5:3001'
-const SIGNALING_SERVER_URL = 'http://172.16.211.2:3000'; 
+const SIGNALING_SERVER_URL = 'https://haematoxylic-kyndall-lightheadedly.ngrok-free.dev'; 
  
 
 export default function CameraStreamingApp() {
