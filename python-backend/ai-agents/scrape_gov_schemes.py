@@ -2,8 +2,8 @@ import requests
 import json
 
 # List of keywords to search
-# keywords = ["poultry", "pig", "pigs", "chicken", "chickens", "animal husbandary"]
-keywords = ["pig"]
+keywords = ["poultry", "pig", "pigs", "chicken", "chickens", "animal husbandary"]
+# keywords = ["pig"]
 
 payload = {}
 headers = {
