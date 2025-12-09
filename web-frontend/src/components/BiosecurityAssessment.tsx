@@ -15,76 +15,75 @@ interface Question {
 const questions: Question[] = [
   {
     id: 1,
-    text: "Does your farm have a secured perimeter with boundary wall or fence?",
-    documentRef: "The perimeter of the farm and hatchery must be secured with boundary wall and other measures.",
+    text: "Is your farm located at least 1-2 km away from other commercial poultry facilities?",
+    documentRef: "Ideally it should be located at least 1-2 km away from other commercial facilities.",
     weight: 10
   },
   {
     id: 2,
-    text: "Are all poultry sheds kept locked at all times?",
-    documentRef: "Keep poultry houses locked; fasten from inside while inside.",
-    weight: 8
-  },
-  {
-    id: 3,
-    text: "Do you have foot dips at the entry of all poultry sheds that are renewed daily?",
-    documentRef: "Foot dips of uniform size must be provided at the entry of all the poultry sheds... It should be ensured that the baths are renewed on daily basis.",
-    weight: 7
-  },
-  {
-    id: 4,
-    text: "Do you isolate new birds for at least 21 days before mixing with existing stock?",
-    documentRef: "New birds should be kept separate from old stock for at least 21 days and they should be observed for any disease symptoms",
+    text: "Does your farm have a secured boundary wall or perimeter fence?",
+    documentRef: "The perimeter of the farm and hatchery must be secured with boundary wall and other measures. The production area must have a perimeter fence or otherwise well defined boundary",
     weight: 10
   },
   {
-    id: 5,
-    text: "Do your farm workers have their own poultry operations or visit other poultry farms?",
-    documentRef: "Make sure that employees should not have a commercial or private bird operation as they may transmit disease to the birds kept at the farm.",
-    weight: 9,
-    reverse: true
-  },
-  {
-    id: 6,
-    text: "Are all vehicles cleaned and disinfected before entering the farm premises?",
-    documentRef: "Since many poultry diseases are known to be spread by transportation and thus it is of paramount importance to clean and disinfect vehicles before entry into farm premises.",
-    weight: 8
-  },
-  {
-    id: 7,
-    text: "Do you maintain a visitors' log and provide protective clothing/footwear for all visitors?",
-    documentRef: "Visitor's entry log... Provide boots and coveralls for staff and visitors for each shed.",
-    weight: 7
-  },
-  {
-    id: 8,
-    text: "Do you allow at least 10 days of rest period after removing one flock before introducing a new batch?",
-    documentRef: "A free period of atleast 10 days should be given after destocking before arrival of new batch.",
-    weight: 8
-  },
-  {
-    id: 9,
-    text: "Do you remove dead birds daily and dispose them by approved methods?",
-    documentRef: "Remove poultry mortality daily. Store or dispose them off by an approved method.",
+    id: 3,
+    text: "Are poultry sheds at least 30 feet apart (same type) and 100 feet apart (different types)?",
+    documentRef: "From biosecurity point of view, distance between two different sheds of same type should be 30 ft. and of different type should be 100ft.",
     weight: 9
   },
   {
-    id: 10,
-    text: "Do you regularly sanitize drinking water and test water quality at regular intervals?",
-    documentRef: "Regularly sanitize the drinking water... Water Testing should be done at regular intervals.",
+    id: 4,
+    text: "Does your farm have concrete roads (not mud/dirt roads)?",
+    documentRef: "Roads should be of concrete material so that transport of organisms with shoes and tyres can be reduced.",
+    weight: 7
+  },
+  {
+    id: 5,
+    text: "Do all poultry sheds have concrete floors?",
+    documentRef: "Houses should be provided with concrete floor for easy and proper cleaning.",
     weight: 8
   },
   {
+    id: 6,
+    text: "Is the hatchery located at least 500 feet away from other sheds?",
+    documentRef: "Hatchery should be located at least 500 ft. away from other sheds.",
+    weight: 9
+  },
+  {
+    id: 7,
+    text: "Does your farm have a single entry/exit point with wheel dip and walkway for personnel?",
+    documentRef: "To improve control on the access of the farm, there should only be one entrance and one exit... Provision of wheel dip and walk way for personnel is required at the entrance",
+    weight: 8
+  },
+  {
+    id: 8,
+    text: "Is your farm located away from water bodies that attract wild birds?",
+    documentRef: "It should be located away from water bodies that can be source of water for wild birds and animals and these wild birds and animals and these wild birds ultimately may become source of infection",
+    weight: 9
+  },
+  {
+    id: 9,
+    text: "Does your farm have proper drainage to prevent water stagnation?",
+    documentRef: "There should be proper drainage facility and water should not stagnate. The production area should be adequately drained to prevent accumulation and stagnation of water likely to attract other birds",
+    weight: 8
+  },
+  {
+    id: 10,
+    text: "Are there no trees with overhanging branches or dense foliage around poultry sheds?",
+    documentRef: "Overhanging branches of trees over run-area of poultry like turkey, ducks etc. should strictly be pruned/ removed to avoid falling of droppings of feral birds. Ideally no dense foliage and trees should be there.",
+    weight: 7
+  },
+  {
     id: 11,
-    text: "Do you have bird-proofing nets/screens to prevent entry of wild birds into sheds?",
-    documentRef: "Ensure bird-proofing nets in all units to prevent entry of small feral birds into sheds",
+    text: "Is there a changing room facility at the farm entry point?",
+    documentRef: "Farm/ production area entry-point: there should be facility for changing room with hand washing facility (if required, showering facility may be provided).",
     weight: 8
   },
   {
     id: 12,
-    text: "Do you have an active rodent control program with numbered bait stations?",
-    documentRef: "Maintain a strong vector control program for insect, mammalian and avian vectors. Maintain bait stations (bait stations must be numbered and a map kept of their location)",
-    weight: 8
+    text: "Is the sale counter located at the entrance gate (not inside the farm)?",
+    documentRef: "There should be single window system for sale of all poultry & poultry products with sale counter at gate. Client and their vehicle should not be allowed in any case to visit farm or hatchery.",
+    weight: 7
   }
 ];
 
@@ -119,9 +118,9 @@ const BiosecurityAssessment: React.FC<BiosecurityAssessmentProps> = ({ onComplet
   };
 
   const getComplianceLevel = (score: number) => {
-    if (score >= 80) return { label: 'Excellent Compliance', color: 'text-emerald-600', icon: Check };
-    if (score >= 60) return { label: 'Good Compliance', color: 'text-yellow-600', icon: AlertTriangle };
-    if (score >= 40) return { label: 'Moderate Risk', color: 'text-orange-600', icon: AlertTriangle };
+    if (score >= 85) return { label: 'Excellent Infrastructure Compliance', color: 'text-emerald-600', icon: Check };
+    if (score >= 70) return { label: 'Good Compliance', color: 'text-yellow-600', icon: AlertTriangle };
+    if (score >= 50) return { label: 'Moderate Risk', color: 'text-orange-600', icon: AlertTriangle };
     return { label: 'High Risk - Urgent Action Required', color: 'text-red-600', icon: X };
   };
 
@@ -129,7 +128,7 @@ const BiosecurityAssessment: React.FC<BiosecurityAssessmentProps> = ({ onComplet
     const calculatedScore = calculateScore();
     setScore(calculatedScore);
     setIsSubmitted(true);
-    const level = getComplianceLevel(calculatedScore).label;
+    // const level = getComplianceLevel(calculatedScore).label;
 
     // Auto-proceed after a delay or let user click continue
     // onComplete(calculatedScore, level);
