@@ -28,3 +28,4 @@ langchain-tavily
 beautifulsoup4
 pillow
 pytesseract
+requests

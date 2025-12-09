@@ -5,6 +5,8 @@ import requests
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 import uvicorn
+import json
+import os
 from vaccine_prediction import (
     get_farmer_context,
     get_disease_data,
@@ -17,6 +19,7 @@ from nearby_disease_alerts import (
     calculate_distances_and_save,
     filter_records
 )
+import scrape_gov_schemes
 
 app = FastAPI(title="Vaccine Roadmap & Disease Forecast API")
 
@@ -251,6 +254,43 @@ async def chat(request:Request):
     except Exception as e:
         print(e)
         raise e 
+
+@app.get("/get_all_schemes")
+async def get_all_schemes():
+    """
+    Get all government schemes. Returns cached data if available, otherwise scrapes fresh data.
+    """
+    try:
+        json_file = "government_schemes_detailed.json"
+        
+        # Check if JSON file exists
+        if os.path.exists(json_file):
+            print(f"Loading schemes from {json_file}")
+            with open(json_file, 'r', encoding='utf-8') as f:
+                schemes_data = json.load(f)
+            
+            return {
+                "success": True,
+                "message": "Schemes loaded from cache",
+                "total_schemes": len(schemes_data),
+                "data": schemes_data
+            }
+        else:
+            print("Schemes file not found. Scraping fresh data...")
+            
+            # Run the scraping process
+            schemes_data = scrape_gov_schemes.main()
+            
+            return {
+                "success": True,
+                "message": "Schemes scraped successfully",
+                "total_schemes": len(schemes_data),
+                "data": schemes_data
+            }
+    
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error fetching schemes: {str(e)}")
+
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)
 

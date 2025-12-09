@@ -2,8 +2,8 @@ import requests
 import json
 
 # List of keywords to search
-keywords = ["poultry", "pig", "pigs", "chicken", "chickens", "animal husbandary"]
-# keywords = ["pig"]
+# keywords = ["poultry", "pig", "pigs", "chicken", "chickens", "animal husbandary"]
+keywords = ["pig"]
 
 payload = {}
 headers = {
@@ -194,25 +194,33 @@ def scrape_scheme_details(slug):
         return None
 
 
-# Scrape details for all slugs
-print("\n" + "="*50)
-print("Scraping detailed information for all schemes...")
-print("="*50)
+def main():
+    """Main function to scrape all schemes and return data"""
+    # Scrape details for all slugs
+    print("\n" + "="*50)
+    print("Scraping detailed information for all schemes...")
+    print("="*50)
 
-all_schemes_data = {}
+    all_schemes_data = {}
 
-for slug in slug_set:
-    print(f"\nScraping details for: {slug}")
-    scheme_data = scrape_scheme_details(slug)
-    if scheme_data:
-        all_schemes_data[slug] = scheme_data
-        print(f"✓ Successfully scraped {slug}")
+    for slug in slug_set:
+        print(f"\nScraping details for: {slug}")
+        scheme_data = scrape_scheme_details(slug)
+        if scheme_data:
+            all_schemes_data[slug] = scheme_data
+            print(f"✓ Successfully scraped {slug}")
 
-# Save to JSON file
-output_filename = "government_schemes_detailed.json"
-with open(output_filename, 'w', encoding='utf-8') as f:
-    json.dump(all_schemes_data, f, indent=2, ensure_ascii=False)
+    # Save to JSON file
+    output_filename = "government_schemes_detailed.json"
+    with open(output_filename, 'w', encoding='utf-8') as f:
+        json.dump(all_schemes_data, f, indent=2, ensure_ascii=False)
 
-print("\n" + "="*50)
-print(f"✓ Saved {len(all_schemes_data)} schemes to {output_filename}")
-print("="*50)
+    print("\n" + "="*50)
+    print(f"✓ Saved {len(all_schemes_data)} schemes to {output_filename}")
+    print("="*50)
+    
+    return all_schemes_data
+
+
+if __name__ == "__main__":
+    main()
