@@ -31,6 +31,9 @@ export const API_ENDPOINTS = {
     getAlertsRealTime: `${API_BASE_URL}/sosdiseasealerts/get-alerts-real-time`,
     getAlerts30d: `${API_BASE_URL}/sosdiseasealerts/get-alerts-30d`,
   },
+  cctvAlerts: {
+    getRealTime: `${API_BASE_URL}/cctvalert/get-all-real-time`,
+  },
   diseaseConcern: {
     create: `${API_BASE_URL}/diseaseconcern/create`,
     getDiseaseConcernRealTime: `${API_BASE_URL}/diseaseconcern/get-disease-concern-real-time`,

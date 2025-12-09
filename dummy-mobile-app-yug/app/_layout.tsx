@@ -181,6 +181,142 @@ function RealTimeAlertsHandler() {
   );
 }
 
+// Real-time CCTV alerts component (runs globally)
+function RealTimeCctvAlertsHandler() {
+  const { user } = useAuth();
+  const [showCctvAlertModal, setShowCctvAlertModal] = useState(false);
+  const [cctvAlert, setCctvAlert] = useState<any | null>(null);
+  const lastFetchRef = useRef<number>(0);
+  const cooldownUntilRef = useRef<number>(0);
+
+  // Background polling for CCTV alerts
+  const fetchCctvAlerts = useCallback(async () => {
+    if (!user?.token) return;
+
+    const now = Date.now();
+    if (now < cooldownUntilRef.current) return;
+    if (now - lastFetchRef.current < 5 * 1000) return;
+    lastFetchRef.current = now;
+
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${user.token}`,
+      };
+
+      const response = await fetch(API_ENDPOINTS.cctvAlerts.getRealTime, {
+        method: 'GET',
+        headers,
+      });
+
+      if (!response.ok) {
+        if (response.status >= 500) {
+          console.error(`CCTV alerts API server error: ${response.status}`);
+        }
+        return;
+      }
+
+      let data;
+      try {
+        data = await response.json();
+      } catch (jsonError) {
+        console.error('Invalid JSON response from CCTV alerts API:', jsonError);
+        return;
+      }
+
+      if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+        setCctvAlert(data.data[0]);
+        setShowCctvAlertModal(true);
+        cooldownUntilRef.current = Date.now() + 5 * 60 * 1000; // 5-minute cooldown
+      }
+    } catch (error) {
+      if (error instanceof TypeError && error.message === 'Network request failed') {
+        return;
+      }
+      console.error('Error fetching CCTV alerts:', error);
+    }
+  }, [user?.token]);
+
+  useEffect(() => {
+    if (!user?.token) return;
+    fetchCctvAlerts();
+    const intervalId = setInterval(() => {
+      fetchCctvAlerts();
+    }, 5 * 1000);
+    return () => clearInterval(intervalId);
+  }, [fetchCctvAlerts, user?.token]);
+
+  const COLORS = {
+    info: '#2563EB',
+    textMain: '#0F172A',
+    textSub: '#64748B',
+  };
+
+  return (
+    <>
+      {showCctvAlertModal && cctvAlert && (
+        <View style={realTimeAlertStyles.modalOverlay}>
+          <Animated.View entering={SlideInDown.springify()} style={realTimeAlertStyles.modalContainer}>
+            <View style={realTimeAlertStyles.modalHeader}>
+              <Text style={realTimeAlertStyles.modalTitle}>New CCTV Alert</Text>
+              <TouchableOpacity 
+                onPress={() => {
+                  setShowCctvAlertModal(false);
+                  setCctvAlert(null);
+                }}
+                style={realTimeAlertStyles.modalCloseButton}
+              >
+                <X size={24} color={COLORS.textMain} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ paddingHorizontal: 24, paddingBottom: 24, gap: 12 }}>
+              <View style={[realTimeAlertStyles.severityBadge, { backgroundColor: '#EFF6FF', alignSelf: 'flex-start' }]}>
+                <View style={[realTimeAlertStyles.severityDot, { backgroundColor: COLORS.info }]} />
+                <Text style={[realTimeAlertStyles.severityText, { color: COLORS.info }]}>
+                  {(cctvAlert.alertType || 'CCTV ALERT').toString().toUpperCase()}
+                </Text>
+              </View>
+
+              <Text style={realTimeAlertStyles.alertDisease}>
+                {cctvAlert.alertDesc || 'CCTV alert detected'}
+              </Text>
+
+              <View style={realTimeAlertStyles.alertDetails}>
+                {cctvAlert.createdAt && (
+                  <View style={realTimeAlertStyles.alertDetailRow}>
+                    <Text style={realTimeAlertStyles.alertDetailLabel}>Detected:</Text>
+                    <Text style={realTimeAlertStyles.alertDetailValue}>
+                      {new Date(cctvAlert.createdAt).toLocaleString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              <TouchableOpacity
+                style={[realTimeAlertStyles.modalPrimaryButton, { backgroundColor: COLORS.info }]}
+                onPress={() => {
+                  setShowCctvAlertModal(false);
+                  setCctvAlert(null);
+                }}
+                activeOpacity={0.9}
+              >
+                <Text style={realTimeAlertStyles.modalPrimaryButtonText}>Acknowledge</Text>
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+        </View>
+      )}
+    </>
+  );
+}
+
 // Real-time disease concern component (runs globally)
 function RealTimeDiseaseConcernHandler() {
   const { user } = useAuth();
@@ -460,6 +596,8 @@ export default function RootLayout() {
       <LanguageProvider>
         {/* Real-time alerts handler (runs globally) */}
         <RealTimeAlertsHandler />
+        {/* Real-time CCTV alerts handler (runs globally) */}
+        <RealTimeCctvAlertsHandler />
         {/* Real-time disease concern handler (runs globally) */}
         <RealTimeDiseaseConcernHandler />
         

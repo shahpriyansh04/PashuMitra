@@ -35,3 +35,15 @@ exports.deleteById = async function (req, res) {
 await cctvalert.deleteById()
 new JsonResponse(req, res).jsonSuccess(true, new Messages().SUCCESSFULLY_DELETED)
 }
+
+
+
+exports.getAllCctvAlertsRealTime = async function (req, res) {
+  let cctvalert = new CctvAlert ()
+  let cctvalerts = await cctvalert.getAllCctvAlerts()
+  //get most lastest (only 1)
+  cctvalerts = cctvalerts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+  cctvalerts = cctvalerts.slice(0, 1)
+  new JsonResponse(req, res).jsonSuccess(cctvalerts, new Messages().SUCCESSFULLY_RECEIVED)
+  return cctvalerts
+}
