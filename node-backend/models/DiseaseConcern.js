@@ -19,6 +19,7 @@ notes: this.data.notes,
 shed: this.data.shed,
 count: this.data.count,
 symptoms: this.data.symptoms,
+riskImpactScore: Number(this.data.riskImpactScore),
 
                 //predfined start
                     createdAt: new Date(),

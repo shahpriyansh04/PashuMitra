@@ -18,7 +18,7 @@ const bcrypt = require("bcryptjs");
                     pincode: this.data.pincode,
                     severity: this.data.severity,
                     user_id: this.data.reportedBy,
-
+                    riskImpactScore: Number(this.data.riskImpactScore),
                 //predfined start
                     reported_date: new Date(),
                 //predefined end
