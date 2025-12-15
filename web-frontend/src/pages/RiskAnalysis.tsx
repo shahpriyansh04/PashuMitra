@@ -104,7 +104,7 @@ const RiskAnalysis: React.FC = () => {
       if (!token) return;
       setIsLoadingScore(true);
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5001/api'}/activity/saved-analysis`, {
+        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/activity/saved-analysis`, {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
@@ -131,7 +131,7 @@ const RiskAnalysis: React.FC = () => {
       if (!token) return;
       setIsLoadingAlerts(true);
       try {
-        const base = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+        const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
         const headers = {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
@@ -376,67 +376,74 @@ const RiskAnalysis: React.FC = () => {
             </div>
           </div>
 
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 text-slate-800">
-              <AlertTriangle className="w-5 h-5 text-amber-600" />
-              <span className="font-semibold">All alerts (SOS, Disease Concern, CCTV)</span>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
-              <div className="overflow-auto">
-                <table className="min-w-full divide-y divide-slate-200">
-                  <thead className="bg-slate-50">
-                    <tr>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Source</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Title</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Description</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Severity</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Risk Impact</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Created</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {isLoadingAlerts && (
-                      <tr>
-                        <td className="px-4 py-3 text-sm text-slate-500" colSpan={6}>
-                          Loading alerts...
-                        </td>
-                      </tr>
-                    )}
-                    {!isLoadingAlerts && allAlerts.length === 0 && (
-                      <tr>
-                        <td className="px-4 py-3 text-sm text-slate-500" colSpan={6}>
-                          No alerts found.
-                        </td>
-                      </tr>
-                    )}
-                    {!isLoadingAlerts &&
-                      allAlerts.map((row) => (
-                        <tr key={row.id} className="hover:bg-slate-50">
-                          <td className="px-4 py-3 text-sm font-semibold text-slate-800">{row.source}</td>
-                          <td className="px-4 py-3 text-sm text-slate-800">{row.title}</td>
-                          <td className="px-4 py-3 text-sm text-slate-600">{row.desc || '-'}</td>
-                          <td className="px-4 py-3 text-sm">
-                            {row.severity ? (
-                              <span className={`px-2 py-1 rounded-full text-xs font-semibold ${severityColor(row.severity as any)}`}>
-                                {row.severity}
-                              </span>
-                            ) : (
-                              <span className="text-slate-500">-</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-slate-800">
-                            {Number.isFinite(Number(row.riskImpactScore)) ? row.riskImpactScore : '-'}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-slate-500">
-                            {row.createdAt ? new Date(row.createdAt).toLocaleString() : '-'}
-                          </td>
+          {[
+            { label: 'SOS Disease Alerts', source: 'SOS' as const },
+            { label: 'Disease Concerns', source: 'DiseaseConcern' as const },
+            { label: 'CCTV Alerts', source: 'CCTV' as const },
+          ].map(({ label, source }) => {
+            const rows = allAlerts.filter((a) => a.source === source);
+            return (
+              <div key={source} className="space-y-3">
+                <div className="flex items-center gap-2 text-slate-800">
+                  <AlertTriangle className="w-5 h-5 text-amber-600" />
+                  <span className="font-semibold">{label}</span>
+                </div>
+                <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
+                  <div className="overflow-auto">
+                    <table className="min-w-full divide-y divide-slate-200">
+                      <thead className="bg-slate-50">
+                        <tr>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Title</th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Description</th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Severity</th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Risk Impact</th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Created</th>
                         </tr>
-                      ))}
-                  </tbody>
-                </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {isLoadingAlerts && (
+                          <tr>
+                            <td className="px-4 py-3 text-sm text-slate-500" colSpan={5}>
+                              Loading alerts...
+                            </td>
+                          </tr>
+                        )}
+                        {!isLoadingAlerts && rows.length === 0 && (
+                          <tr>
+                            <td className="px-4 py-3 text-sm text-slate-500" colSpan={5}>
+                              No alerts found.
+                            </td>
+                          </tr>
+                        )}
+                        {!isLoadingAlerts &&
+                          rows.map((row) => (
+                            <tr key={row.id} className="hover:bg-slate-50">
+                              <td className="px-4 py-3 text-sm text-slate-800">{row.title}</td>
+                              <td className="px-4 py-3 text-sm text-slate-600">{row.desc || '-'}</td>
+                              <td className="px-4 py-3 text-sm">
+                                {row.severity ? (
+                                  <span className={`px-2 py-1 rounded-full text-xs font-semibold ${severityColor(row.severity as any)}`}>
+                                    {row.severity}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-500">-</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-sm text-slate-800">
+                                {Number.isFinite(Number(row.riskImpactScore)) ? row.riskImpactScore : '-'}
+                              </td>
+                              <td className="px-4 py-3 text-sm text-slate-500">
+                                {row.createdAt ? new Date(row.createdAt).toLocaleString() : '-'}
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            );
+          })}
         </div>
       )}
     </div>
