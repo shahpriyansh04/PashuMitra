@@ -1,10 +1,10 @@
 // Backend API Configuration
 // Change this URL to point to your server location
-export const API_BASE_URL = 'http://172.16.211.174:3000';
+export const API_BASE_URL = 'http://10.120.97.50:3000';
 
 // Web Frontend URL (for QR code scanning)
 // Change this to match your web app URL
-export const WEB_APP_URL = 'http://172.16.211.174:5173';
+export const WEB_APP_URL = 'http://10.120.97.50:5173';
 
 // API Endpoints
 export const API_ENDPOINTS = {
