@@ -1,40 +1,18 @@
-import { useState, useEffect } from 'react';
-import {
-  Brain,
-  Calendar,
-  AlertTriangle,
-  Shield,
-  Activity,
-  Thermometer,
-  Droplets,
-  Loader2,
-  CheckCircle2,
-  XCircle,
-  TrendingUp,
-  TrendingDown,
-  Skull,
-  Eye,
-  Mic,
-  Egg,
-  Video,
-  FileText,
-  Clock,
-  Zap,
-  AlertCircle,
-  Syringe,
-  CalendarCheck,
-  MapPin,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
-import { GlowCard } from '../components/ui/glow-card';
-import { GradientText } from '../components/ui/sparkles-text';
+import { ReactNode, useState, useEffect } from 'react';
+import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import api, { aiApi, currentFarmerId, errorMessage } from '../services/api';
-import { getNearbyAlerts } from '../services/farmApi';
+import { FarmAlert, getNearbyAlerts } from '../services/farmApi';
 import { DemoBadge } from '../components/shared/DemoBadge';
 import { Notice } from '../components/shared/Notice';
-import toast, { Toaster } from 'react-hot-toast';
+import { Figures } from '../components/shared/Figures';
+import { Loading } from '../components/shared/Loading';
+import { PageHead } from '../components/shared/PageHead';
+import { SeverityLabel } from '../components/shared/SeverityLabel';
+import { Tabs } from '../components/shared/Tabs';
+import { Toasts } from '../components/shared/Toasts';
+import { Tally } from '../components/calendar/Tally';
+import toast from 'react-hot-toast';
 
 // Types based on API response
 interface SensorData {
@@ -171,6 +149,46 @@ interface CachedNearbyAlertsData {
   data: any[];
   timestamp: number;
 }
+
+const SECTIONS = [
+  { id: 'forecast', label: 'Forecasted Diseases' },
+  { id: 'expert', label: 'Expert System' },
+] as const;
+
+const EXPERT_VIEWS = [
+  { id: 'analysis', label: 'Analysis' },
+  { id: 'data', label: 'Data Used' },
+] as const;
+
+const asSeverity = (value?: string) => {
+  const text = (value || 'low').toLowerCase();
+  return (text.charAt(0).toUpperCase() + text.slice(1)) as FarmAlert['severity'];
+};
+
+const RISK_COLOR: Record<string, string> = { high: 'text-brick', medium: 'text-ochre', low: 'text-stone' };
+
+/** One kind of record that went into the analysis */
+const DataTable = ({ title, note, columns, rows }: { title: string; note: string; columns: string[]; rows: ReactNode[][] }) => (
+  <section className="min-w-0">
+    <h3 className="section-title">{title}</h3>
+    <p className="mb-3 text-stone">{note}</p>
+    {rows.length === 0 ? (
+      <p className="border-y border-rule py-3 text-stone">No records in this period</p>
+    ) : (
+      <div className="max-h-[340px] overflow-auto">
+        <table className="table-ruled">
+          <thead><tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+);
+
+const Good = ({ children }: { children: ReactNode }) => <span className="text-leaf">{children}</span>;
+const Bad = ({ children }: { children: ReactNode }) => <span className="font-semibold text-brick">{children}</span>;
 
 const ExpertSystem = () => {
   const [startDate, setStartDate] = useState(() => {
@@ -408,38 +426,6 @@ const ExpertSystem = () => {
     }
   };
 
-  const getConfidenceColor = (level: string) => {
-    switch (level.toLowerCase()) {
-      case 'high':
-        return 'bg-red-100 text-red-700 border-red-200';
-      case 'medium':
-        return 'bg-amber-100 text-amber-700 border-amber-200';
-      case 'low':
-        return 'bg-emerald-100 text-emerald-700 border-emerald-200';
-      default:
-        return 'bg-slate-100 text-slate-700 border-slate-200';
-    }
-  };
-
-  const getCountStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case 'high':
-        return 'text-emerald-600';
-      case 'medium':
-        return 'text-amber-600';
-      case 'low':
-        return 'text-red-600';
-      default:
-        return 'text-slate-600';
-    }
-  };
-
-  const getMortalityColor = (percent: number) => {
-    if (percent === 0) return 'text-emerald-600';
-    if (percent <= 2) return 'text-amber-600';
-    return 'text-red-600';
-  };
-
   // Check if cached nearby alerts data is valid (less than 1 day old)
   const getCachedNearbyAlerts = (): CachedNearbyAlertsData | null => {
     try {
@@ -529,1216 +515,406 @@ const ExpertSystem = () => {
   const cctvData = compliance?.cctv_activity || [];
   const audioData = compliance?.microphone_audio || [];
 
+  const isForecast = activeSection === 'forecast';
+  const shownCache = isForecast ? forecastCacheInfo : cacheInfo;
+  const isRefreshing = isForecast ? isLoadingForecast : isLoading;
+  const forecast = vaccineRoadmap?.data;
+
   return (
-    <div className="min-h-screen pt-5">
-      <Toaster position="top-right" />
+    <div>
+      <Toasts />
+      <PageHead title="Disease Analysis" note="AI-powered disease risk analysis, forecasting & vaccination roadmap">
+        <p className="text-stone">Disease Prediction Engine</p>
+      </PageHead>
 
-      <div className="space-y-8 pb-8">
-        {/* Header */}
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500 to-violet-600 flex items-center justify-center shadow-lg shadow-purple-500/30">
-              <Brain className="w-7 h-7 text-white" />
-            </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-8 border-b border-rule">
+        <Tabs tabs={SECTIONS} active={activeSection} onChange={setActiveSection} className="mb-[-1px] border-b-0" />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
+          {shownCache && (
+            <span className="text-stone">
+              {shownCache.cached ? `Cached: ${shownCache.timestamp?.toLocaleString() || 'Recently'}` : 'Live data'}
+            </span>
+          )}
+          <button
+            onClick={() => (isForecast ? fetchVaccineRoadmap(true) : fetchExpertAnalysis(true))}
+            disabled={isRefreshing}
+            title={isForecast ? 'Refresh forecast' : 'Refresh analysis'}
+            className="btn-outline"
+          >
+            {isRefreshing && <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden />}
+            {isForecast ? (isRefreshing ? 'Loading...' : 'Refresh Forecast') : isRefreshing ? 'Analyzing...' : 'Refresh Analysis'}
+          </button>
+        </div>
+      </div>
+
+      {/* Forecast */}
+      {isForecast && isLoadingForecast && (
+        <Loading className="py-10">Loading Vaccine Roadmap. Fetching forecasted diseases and vaccination schedule...</Loading>
+      )}
+
+      {isForecast && !isLoadingForecast && !forecast && (
+        <div className="py-10">
+          <h3 className="font-display text-2xl font-medium">No Forecast Data Available</h3>
+          <p className="mb-5 mt-1 max-w-[65ch] leading-normal">
+            {forecastError || 'Unable to load vaccine roadmap. Please ensure you are logged in and try refreshing the page.'}
+          </p>
+          <button onClick={() => fetchVaccineRoadmap(true)} className="btn-primary">Retry Loading</button>
+        </div>
+      )}
+
+      {isForecast && !isLoadingForecast && forecast && (
+        <>
+          <section className="grid gap-x-10 gap-y-5 py-7 lg:grid-cols-[minmax(0,1fr)_auto]">
             <div>
-              <h1 className="text-3xl font-bold text-slate-800 tracking-tight">
-                <GradientText>Disease Analysis</GradientText>
-              </h1>
-              <p className="text-slate-500 mt-1">
-                AI-powered disease risk analysis, forecasting & vaccination roadmap
+              <h2 className="font-display text-[38px] font-medium leading-tight tracking-[-0.01em]">Forecast: {forecast.month.toUpperCase()}</h2>
+              <p className="text-lg">{forecast.district}, {forecast.state}, <span className="capitalize">{forecast.farm_type}</span></p>
+              <p className="mt-2 text-stone">
+                Source: {forecast.source}. Districts at risk: {forecast.districts_at_risk.join(', ') || 'none'}.
               </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-50 border border-purple-200">
-            <div className="w-2 h-2 bg-purple-500 rounded-full animate-pulse" />
-            <span className="text-sm font-medium text-purple-700">Disease Prediction Engine</span>
-          </div>
-        </div>
-
-        {/* Main Tab Switcher - Forecasted Disease first, then Expert System */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 p-1 bg-slate-100 rounded-xl w-fit">
-            <button
-              onClick={() => setActiveSection('forecast')}
-              className={cn(
-                'px-6 py-2.5 rounded-lg font-medium text-sm transition-all',
-                activeSection === 'forecast'
-                  ? 'bg-white text-purple-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-800'
-              )}
-            >
-              <div className="flex items-center gap-2">
-                <Syringe className="w-4 h-4" />
-                Forecasted Diseases
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {forecast.saved_copy && <DemoBadge>Saved forecast: the live source could not be reached</DemoBadge>}
+                {forecast.demo && <DemoBadge>Standard plan: add an OpenAI key for a tailored one</DemoBadge>}
               </div>
-            </button>
-            <button
-              onClick={() => setActiveSection('expert')}
-              className={cn(
-                'px-6 py-2.5 rounded-lg font-medium text-sm transition-all',
-                activeSection === 'expert'
-                  ? 'bg-white text-red-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-800'
-              )}
-            >
-              <div className="flex items-center gap-2">
-                <Brain className="w-4 h-4" />
-                Expert System
-              </div>
-            </button>
-          </div>
-
-          {/* Cache Info & Refresh for Expert System */}
-          {activeSection === 'expert' && (
-            <div className="flex items-center gap-3">
-              {cacheInfo && (
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200">
-                  <Clock className="w-3.5 h-3.5 text-slate-500" />
-                  <span className="text-xs text-slate-600">
-                    {cacheInfo.cached
-                      ? `Cached: ${cacheInfo.timestamp?.toLocaleString() || 'Recently'}`
-                      : 'Live data'}
-                  </span>
-                </div>
-              )}
-              <button
-                onClick={() => fetchExpertAnalysis(true)}
-                disabled={isLoading}
-                className={cn(
-                  'flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm border-2 transition-all',
-                  isLoading
-                    ? 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed'
-                    : 'bg-white border-red-300 text-red-700 hover:bg-red-50 hover:border-red-400'
-                )}
-                title="Refresh analysis"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Analyzing...
-                  </>
-                ) : (
-                  <>
-                    <Zap className="w-4 h-4" />
-                    Refresh Analysis
-                  </>
-                )}
-              </button>
             </div>
+            <div className="lg:text-right">
+              <h3 className="font-semibold">Predicted Diseases</h3>
+              <ul className="font-display text-[22px] font-medium leading-snug text-brick">
+                {forecast.predicted_diseases.map((disease) => <li key={disease}>{disease}</li>)}
+              </ul>
+              <p className="mt-1 text-stone">{forecast.unique_diseases} Unique, {forecast.total_diseases_forecasted} Total</p>
+            </div>
+          </section>
+
+          {forecast.vaccine_roadmap.length === 0 && (
+            <p className="border-t border-rule py-5">No disease is forecast for your animals this month. Keep up the usual vaccinations.</p>
           )}
 
-          {/* Refresh for Forecast */}
-          {activeSection === 'forecast' && (
-            <div className="flex items-center gap-3">
-              {forecastCacheInfo && (
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200">
-                  <Clock className="w-3.5 h-3.5 text-slate-500" />
-                  <span className="text-xs text-slate-600">
-                    {forecastCacheInfo.cached
-                      ? `Cached: ${forecastCacheInfo.timestamp?.toLocaleString() || 'Recently'}`
-                      : 'Live data'}
-                  </span>
-                </div>
-              )}
-              <button
-                onClick={() => fetchVaccineRoadmap(true)}
-                disabled={isLoadingForecast}
-                className={cn(
-                  'flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm border-2 transition-all',
-                  isLoadingForecast
-                    ? 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed'
-                    : 'bg-white border-purple-300 text-purple-700 hover:bg-purple-50 hover:border-purple-400'
-                )}
-                title="Refresh forecast"
-              >
-                {isLoadingForecast ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Loading...
-                  </>
-                ) : (
-                  <>
-                    <Zap className="w-4 h-4" />
-                    Refresh Forecast
-                  </>
-                )}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Expert System - Date Range Selector (only show when on expert tab) */}
-        {activeSection === 'expert' && (
-          <GlowCard glowColor="red">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-rose-500 flex items-center justify-center shadow-lg shadow-red-500/20">
-                  <Calendar className="w-5 h-5 text-white" />
-                </div>
+          {forecast.vaccine_roadmap.map((roadmap) => (
+            <section key={roadmap.disease_name + roadmap.vaccine_name} className="mb-9">
+              <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 pb-3">
                 <div>
-                  <h3 className="font-bold text-slate-800">Analysis Period</h3>
-                  <p className="text-xs text-slate-500">Choose the date range for disease risk analysis</p>
+                  <h3 className="font-display text-2xl font-medium leading-tight">{roadmap.disease_name}</h3>
+                  <p className="max-w-[80ch] leading-normal">{roadmap.brief}</p>
                 </div>
+                <p><span className="text-stone">Vaccine </span><span className="font-semibold">{roadmap.vaccine_name}</span></p>
               </div>
-
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <label className="text-sm text-slate-600 font-medium">From:</label>
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:border-red-400 focus:ring-2 focus:ring-red-500/20 outline-none"
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="text-sm text-slate-600 font-medium">To:</label>
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="px-3 py-2 border border-slate-200 rounded-xl text-sm focus:border-red-400 focus:ring-2 focus:ring-red-500/20 outline-none"
-                  />
-                </div>
-
-                {/* Main Analyze Button */}
-                <button
-                  onClick={() => fetchExpertAnalysis(true)}
-                  disabled={isLoading}
-                  className={cn(
-                    'flex items-center gap-2 px-6 py-2.5 rounded-xl font-semibold text-white transition-all',
-                    isLoading
-                      ? 'bg-slate-400 cursor-not-allowed'
-                      : 'bg-gradient-to-r from-red-500 to-rose-600 hover:shadow-lg hover:shadow-red-500/30'
-                  )}
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Analyzing...
-                    </>
-                  ) : (
-                    <>
-                      <Brain className="w-4 h-4" />
-                      Analyze
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </GlowCard>
-        )}
-
-        {/* Loading State for Expert System */}
-        {isLoading && activeSection === 'expert' && (
-          <div className="flex flex-col items-center justify-center py-20">
-            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-red-500 to-rose-600 flex items-center justify-center shadow-xl shadow-red-500/30 mb-6">
-              <Brain className="w-10 h-10 text-white animate-pulse" />
-            </div>
-            <h3 className="text-xl font-bold text-slate-800 mb-2">Analyzing Farm Data</h3>
-            <p className="text-slate-500 text-center max-w-md">
-              Our AI expert system is analyzing sensor data, mortality rates, morbidity observations,
-              and audio patterns to identify potential disease risks...
-            </p>
-          </div>
-        )}
-
-        {/* Sub-tabs for Expert System */}
-        {activeSection === 'expert' && !isLoading && data && (
-          <div className="flex items-center gap-2 p-1 bg-slate-50 rounded-xl w-fit border border-slate-200">
-            <button
-              onClick={() => setExpertSubTab('analysis')}
-              className={cn(
-                'px-5 py-2 rounded-lg font-medium text-sm transition-all',
-                expertSubTab === 'analysis'
-                  ? 'bg-white text-red-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-800'
-              )}
-            >
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4" />
-                Analysis
-              </div>
-            </button>
-            <button
-              onClick={() => setExpertSubTab('data')}
-              className={cn(
-                'px-5 py-2 rounded-lg font-medium text-sm transition-all',
-                expertSubTab === 'data'
-                  ? 'bg-white text-blue-700 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-800'
-              )}
-            >
-              <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4" />
-                Data Used
-              </div>
-            </button>
-          </div>
-        )}
-
-        {/* Expert System Section */}
-        {activeSection === 'expert' && !isLoading && data && (
-          <>
-            {/* Data Used Sub-tab */}
-            {expertSubTab === 'data' && compliance && (
-              <div className="space-y-6">
-                {/* Section Header */}
-                <div className="bg-gradient-to-r from-slate-50 to-slate-100 border border-slate-200 rounded-2xl p-6 shadow-sm">
-                  <div className="flex items-center gap-4 mb-4">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center shadow-lg">
-                      <Activity className="w-6 h-6 text-white" />
-                    </div>
-                    <div>
-                      <h2 className="text-2xl font-bold text-slate-800">Data Analysis Overview</h2>
-                      <p className="text-sm text-slate-600">Comprehensive farm data used for risk assessment</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Data Period Summary */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                  <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center">
-                        <Shield className="w-4 h-4 text-indigo-600" />
-                      </div>
-                      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Animal Type</span>
-                    </div>
-                    <p className="text-2xl font-bold text-slate-800 capitalize">
-                      {compliance?.animal_type || 'N/A'}
-                    </p>
-                  </div>
-                  <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="w-8 h-8 rounded-lg bg-sky-100 flex items-center justify-center">
-                        <Calendar className="w-4 h-4 text-sky-600" />
-                      </div>
-                      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Analysis Period</span>
-                    </div>
-                    <p className="text-2xl font-bold text-slate-800">
-                      {compliance?.data_period?.days || 0} Days
-                    </p>
-                  </div>
-                  <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="w-8 h-8 rounded-lg bg-teal-100 flex items-center justify-center">
-                        <Thermometer className="w-4 h-4 text-teal-600" />
-                      </div>
-                      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Sensor Readings</span>
-                    </div>
-                    <p className="text-2xl font-bold text-slate-800">
-                      {sensorData.length}
-                    </p>
-                  </div>
-                  <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="w-8 h-8 rounded-lg bg-violet-100 flex items-center justify-center">
-                        <Eye className="w-4 h-4 text-violet-600" />
-                      </div>
-                      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Observations</span>
-                    </div>
-                    <p className="text-2xl font-bold text-slate-800">
-                      {morbidityData.reduce((acc, m) => acc + (m?.observations?.length || 0), 0)}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {/* Sensor Data */}
-                  <GlowCard glowColor="blue">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 flex items-center justify-center shadow-lg">
-                        <Thermometer className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-slate-800">Environmental Sensors</h3>
-                        <p className="text-xs text-slate-500">{sensorData.length} readings collected</p>
-                      </div>
-                    </div>
-                    <div className="space-y-3 max-h-[300px] overflow-y-auto custom-scrollbar">
-                      {sensorData.map((sensor, idx) => (
-                        <div key={idx} className="p-4 rounded-xl bg-white border border-slate-200 hover:border-teal-300 transition-all shadow-sm">
-                          <div className="flex items-center justify-between mb-3">
-                            <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
-                              {sensor?.date || 'N/A'} • {sensor?.time || 'N/A'}
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-3 gap-3">
-                            <div className="text-center p-2 rounded-lg bg-gradient-to-br from-orange-50 to-red-50">
-                              <div className="flex items-center justify-center gap-1.5 text-orange-600 mb-1">
-                                <Thermometer className="w-4 h-4" />
-                                <span className="font-bold text-sm">{sensor?.temperature?.toFixed(1) || '0.0'}°C</span>
-                              </div>
-                              <p className="text-[10px] text-slate-500 font-medium">Temperature</p>
-                            </div>
-                            <div className="text-center p-2 rounded-lg bg-gradient-to-br from-sky-50 to-blue-50">
-                              <div className="flex items-center justify-center gap-1.5 text-sky-600 mb-1">
-                                <Droplets className="w-4 h-4" />
-                                <span className="font-bold text-sm">{sensor?.humidity?.toFixed(1) || '0.0'}%</span>
-                              </div>
-                              <p className="text-[10px] text-slate-500 font-medium">Humidity</p>
-                            </div>
-                            <div className="text-center p-2 rounded-lg bg-gradient-to-br from-cyan-50 to-teal-50">
-                              <div className="flex items-center justify-center gap-1.5 text-cyan-600 mb-1">
-                                <Droplets className="w-4 h-4" />
-                                <span className="font-bold text-sm">{sensor?.water_level?.toFixed(1) || '0.0'}%</span>
-                              </div>
-                              <p className="text-[10px] text-slate-500 font-medium">Water Level</p>
-                            </div>
-                          </div>
-                        </div>
-                      )) || <p className="text-sm text-slate-500 text-center py-4">No sensor data available</p>}
-                    </div>
-                  </GlowCard>
-
-                  {/* Mortality Data */}
-                  <GlowCard glowColor="red">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-rose-500 flex items-center justify-center shadow-lg shadow-red-500/20">
-                        <Skull className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-slate-800">Mortality Records</h3>
-                        <p className="text-xs text-slate-500">Death count and disposal</p>
-                      </div>
-                    </div>
-                    <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                      {mortalityData.map((mortality, idx) => (
-                        <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-medium text-slate-500">{mortality.date}</span>
-                            <span className={cn(
-                              'px-2 py-1 rounded-full text-xs font-medium',
-                              mortality.count === 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
-                            )}>
-                              {mortality.count} deaths
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between mt-2">
-                            <span className="text-sm text-slate-600 capitalize">{mortality.disposal_method || 'N/A'}</span>
-                            <span className={cn('text-lg font-bold', getMortalityColor(mortality.mortality_percent))}>
-                              {mortality.mortality_percent}%
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </GlowCard>
-
-                  {/* Morbidity Observations */}
-                  <GlowCard glowColor="orange">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/20">
-                        <AlertTriangle className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-slate-800">Morbidity Observations</h3>
-                        <p className="text-xs text-slate-500">Illness symptoms detected</p>
-                      </div>
-                    </div>
-                    <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                      {morbidityData.map((morbidity, idx) => (
-                        <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-xs font-medium text-slate-500">{morbidity.date}</span>
-                            <span className={cn(
-                              'px-2 py-1 rounded-full text-xs font-medium',
-                              morbidity.observations.length === 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
-                            )}>
-                              {morbidity.observations.length} observation{morbidity.observations.length !== 1 ? 's' : ''}
-                            </span>
-                          </div>
-                          {morbidity.observations.length > 0 ? (
-                            <div className="flex flex-wrap gap-1.5">
-                              {morbidity.observations.map((obs, oidx) => (
-                                <span key={oidx} className="px-2.5 py-1 rounded-lg bg-white text-amber-700 text-xs border border-amber-200 font-medium capitalize">
-                                  {obs.replace(/_/g, ' ')}
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <p className="text-sm text-emerald-600 font-medium">No symptoms observed</p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </GlowCard>
-
-                  {/* Egg Production */}
-                  <GlowCard glowColor="green">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                        <Egg className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-slate-800">Egg Production</h3>
-                        <p className="text-xs text-slate-500">Daily production status</p>
-                      </div>
-                    </div>
-                    <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                      {eggData.map((egg, idx) => (
-                        <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-medium text-slate-500">{egg.date}</span>
-                            <div className="flex items-center gap-2">
-                              {egg.defect_noticed ? (
-                                <span className="flex items-center gap-1 px-2 py-1 rounded-full bg-red-100 text-red-700 text-xs">
-                                  <XCircle className="w-3 h-3" />
-                                  Defects
-                                </span>
-                              ) : (
-                                <span className="flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs">
-                                  <CheckCircle2 className="w-3 h-3" />
-                                  No Defects
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 mt-2">
-                            <span className="text-sm text-slate-600">Production:</span>
-                            <span className={cn('font-bold capitalize', getCountStatusColor(egg.count_status))}>
-                              {egg.count_status === 'high' && <TrendingUp className="w-4 h-4 inline mr-1" />}
-                              {egg.count_status === 'low' && <TrendingDown className="w-4 h-4 inline mr-1" />}
-                              {egg.count_status}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </GlowCard>
-
-                  {/* CCTV Activity */}
-                  <GlowCard glowColor="blue">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
-                        <Video className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-slate-800">CCTV Activity</h3>
-                        <p className="text-xs text-slate-500">Visual behavior monitoring</p>
-                      </div>
-                    </div>
-                    <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                      {cctvData.map((cctv, idx) => (
-                        <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                          <div>
-                            <span className="text-xs font-medium text-slate-500">{cctv.date} • {cctv.time}</span>
-                          </div>
-                          <span className={cn(
-                            'px-3 py-1 rounded-full text-xs font-medium capitalize',
-                            cctv.activity_detected === 'normal' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
-                          )}>
-                            {cctv.activity_detected}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </GlowCard>
-
-                  {/* Audio Patterns */}
-                  <GlowCard glowColor="purple">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
-                        <Mic className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-slate-800">Audio Patterns</h3>
-                        <p className="text-xs text-slate-500">Sound analysis from microphones</p>
-                      </div>
-                    </div>
-                    <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                      {audioData.map((audio, idx) => (
-                        <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div>
-                              <span className="text-xs font-medium text-slate-500">{audio.date} • {audio.time}</span>
-                              <p className="text-sm font-medium text-slate-700 capitalize">
-                                {audio.audio_pattern.replace(/_/g, ' ')}
-                              </p>
-                            </div>
-                          </div>
-                          <span className={cn(
-                            'px-3 py-1 rounded-full text-xs font-medium',
-                            audio.audio_pattern === 'normal' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
-                          )}>
-                            {audio.audio_pattern === 'normal' ? 'Normal' : 'Alert'}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </GlowCard>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-
-        {/* Forecast Section - Vaccine Roadmap */}
-        {activeSection === 'forecast' && (
-          <div className="space-y-6">
-            {isLoadingForecast ? (
-              <div className="flex flex-col items-center justify-center py-20">
-                <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-500 to-violet-600 flex items-center justify-center shadow-xl shadow-purple-500/30 mb-6">
-                  <Syringe className="w-10 h-10 text-white animate-pulse" />
-                </div>
-                <h3 className="text-xl font-bold text-slate-800 mb-2">Loading Vaccine Roadmap</h3>
-                <p className="text-slate-500 text-center max-w-md">
-                  Fetching forecasted diseases and vaccination schedule...
-                </p>
-              </div>
-            ) : vaccineRoadmap?.data ? (
-              <>
-                <div className="flex flex-wrap gap-2 text-sm text-slate-600">
-                  <span>Source: {vaccineRoadmap.data.source}. Districts at risk: {vaccineRoadmap.data.districts_at_risk.join(', ') || 'none'}.</span>
-                  {vaccineRoadmap.data.saved_copy && <DemoBadge>Saved forecast: the live source could not be reached</DemoBadge>}
-                  {vaccineRoadmap.data.demo && <DemoBadge>Standard plan: add an OpenAI key for a tailored one</DemoBadge>}
-                </div>
-                {vaccineRoadmap.data.vaccine_roadmap.length === 0 && (
-                  <p className="text-slate-600">No disease is forecast for your animals this month. Keep up the usual vaccinations.</p>
-                )}
-                {/* Compact Summary Header with Stats and Predicted Diseases */}
-                <div className="bg-gradient-to-br from-purple-50 via-violet-50 to-indigo-50 rounded-2xl border border-purple-200 p-6 shadow-sm">
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                    {/* Left: Title & Location */}
-                    <div className="flex items-center gap-4">
-                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500 to-violet-600 flex items-center justify-center shadow-lg shadow-purple-500/30">
-                        <Syringe className="w-7 h-7 text-white" />
-                      </div>
-                      <div>
-                        <h2 className="text-2xl font-bold text-slate-800">
-                          Forecast: {vaccineRoadmap.data.month.toUpperCase()}
-                        </h2>
-                        <div className="flex items-center gap-4 mt-1 text-sm text-slate-600">
-                          <div className="flex items-center gap-1.5">
-                            <MapPin className="w-4 h-4 text-purple-500" />
-                            <span>{vaccineRoadmap.data.district}, {vaccineRoadmap.data.state}</span>
-                          </div>
-                          <span className="text-slate-300">•</span>
-                          <div className="flex items-center gap-1.5">
-                            <Shield className="w-4 h-4 text-purple-500" />
-                            <span className="capitalize">{vaccineRoadmap.data.farm_type}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Right: Stats */}
-                    <div className="flex items-center gap-3">
-                      <div className="px-5 py-3 rounded-xl bg-white border border-purple-200 shadow-sm text-center min-w-[100px]">
-                        <div className="text-3xl font-black text-purple-600">{vaccineRoadmap.data.unique_diseases}</div>
-                        <div className="text-xs text-slate-500 font-medium">Unique</div>
-                      </div>
-                      <div className="px-5 py-3 rounded-xl bg-white border border-violet-200 shadow-sm text-center min-w-[100px]">
-                        <div className="text-3xl font-black text-violet-600">{vaccineRoadmap.data.total_diseases_forecasted}</div>
-                        <div className="text-xs text-slate-500 font-medium">Total</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Predicted Diseases Tags */}
-                  <div className="mt-5 pt-5 border-t border-purple-200">
-                    <div className="flex items-center gap-2 mb-3">
-                      <AlertTriangle className="w-4 h-4 text-orange-500" />
-                      <span className="text-sm font-semibold text-slate-700">Predicted Diseases</span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {vaccineRoadmap.data.predicted_diseases.map((disease, idx) => (
-                        <span
-                          key={idx}
-                          className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-orange-100 to-amber-100 border border-orange-300 text-orange-700 font-semibold text-sm shadow-sm"
-                        >
-                          {disease}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Vaccine Roadmap Cards */}
-                <div className="space-y-6">
-                  {vaccineRoadmap.data.vaccine_roadmap.map((roadmap, idx) => (
-                    <div key={idx} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                      {/* Disease Header - Compact */}
-                      <div className="bg-gradient-to-r from-slate-50 to-slate-100 px-6 py-4 border-b border-slate-200">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-md">
-                              <AlertTriangle className="w-5 h-5 text-white" />
-                            </div>
-                            <div>
-                              <h3 className="text-xl font-bold text-slate-800">{roadmap.disease_name}</h3>
-                              <p className="text-sm text-slate-500 mt-0.5">{roadmap.brief}</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200">
-                            <Syringe className="w-4 h-4 text-emerald-600" />
-                            <span className="font-bold text-emerald-700 text-sm">{roadmap.vaccine_name}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 4-Week Timeline - More Compact */}
-                      <div className="p-6">
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                          {/* Week 1 */}
-                          <div className="bg-blue-50 rounded-xl p-4 border border-blue-100">
-                            <div className="flex items-center gap-2 mb-3">
-                              <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shadow-sm">
-                                <span className="text-white text-xs font-bold">1</span>
-                              </div>
-                              <h4 className="font-bold text-slate-800 text-sm">Week 1</h4>
-                            </div>
-                            <div className="space-y-2">
-                              {roadmap.week1.map((task, tidx) => (
-                                <div key={tidx} className="flex items-start gap-2">
-                                  <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
-                                  <p className="text-xs text-slate-700 leading-relaxed">{task}</p>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Week 2 */}
-                          <div className="bg-emerald-50 rounded-xl p-4 border border-emerald-100">
-                            <div className="flex items-center gap-2 mb-3">
-                              <div className="w-7 h-7 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center shadow-sm">
-                                <span className="text-white text-xs font-bold">2</span>
-                              </div>
-                              <h4 className="font-bold text-slate-800 text-sm">Week 2</h4>
-                            </div>
-                            <div className="space-y-2">
-                              {roadmap.week2.map((task, tidx) => (
-                                <div key={tidx} className="flex items-start gap-2">
-                                  <Syringe className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
-                                  <p className="text-xs text-slate-700 leading-relaxed">{task}</p>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Week 3 */}
-                          <div className="bg-amber-50 rounded-xl p-4 border border-amber-100">
-                            <div className="flex items-center gap-2 mb-3">
-                              <div className="w-7 h-7 rounded-full bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shadow-sm">
-                                <span className="text-white text-xs font-bold">3</span>
-                              </div>
-                              <h4 className="font-bold text-slate-800 text-sm">Week 3</h4>
-                            </div>
-                            <div className="space-y-2">
-                              {roadmap.week3.map((task, tidx) => (
-                                <div key={tidx} className="flex items-start gap-2">
-                                  <Activity className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-                                  <p className="text-xs text-slate-700 leading-relaxed">{task}</p>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Week 4 */}
-                          <div className="bg-purple-50 rounded-xl p-4 border border-purple-100">
-                            <div className="flex items-center gap-2 mb-3">
-                              <div className="w-7 h-7 rounded-full bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center shadow-sm">
-                                <span className="text-white text-xs font-bold">4</span>
-                              </div>
-                              <h4 className="font-bold text-slate-800 text-sm">Week 4</h4>
-                            </div>
-                            <div className="space-y-2">
-                              {roadmap.week4.map((task, tidx) => (
-                                <div key={tidx} className="flex items-start gap-2">
-                                  <CalendarCheck className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />
-                                  <p className="text-xs text-slate-700 leading-relaxed">{task}</p>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Nearby Disease Alerts */}
-                <GlowCard glowColor="red">
-                  <div className="flex items-center justify-between mb-6">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 flex items-center justify-center shadow-lg shadow-red-500/20">
-                        <AlertTriangle className="w-6 h-6 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-xl text-slate-800">Nearby Disease Alerts</h3>
-                        <p className="text-sm text-slate-500">Disease reports within your vicinity (last 30 days)</p>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => fetchNearbyAlerts(true)}
-                      disabled={isLoadingNearbyAlerts}
-                      className={cn(
-                        'flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm border-2 transition-all',
-                        isLoadingNearbyAlerts
-                          ? 'bg-slate-100 border-slate-300 text-slate-400 cursor-not-allowed'
-                          : 'bg-white border-red-300 text-red-700 hover:bg-red-50 hover:border-red-400'
-                      )}
-                      title="Refresh alerts"
-                    >
-                      {isLoadingNearbyAlerts ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          Loading...
-                        </>
-                      ) : (
-                        <>
-                          <Zap className="w-4 h-4" />
-                          Refresh
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {isLoadingNearbyAlerts ? (
-                    <div className="flex flex-col items-center justify-center py-12">
-                      <Loader2 className="w-8 h-8 text-red-500 animate-spin mb-3" />
-                      <p className="text-sm text-slate-500">Loading nearby alerts...</p>
-                    </div>
-                  ) : nearbyAlerts.length > 0 ? (
-                    <div className="space-y-4">
-                      {nearbyAlerts.map((alert, idx) => {
-                        const severityColor = (severity: string) => {
-                          switch (severity?.toLowerCase()) {
-                            case 'critical':
-                              return 'bg-red-100 text-red-700 border-red-200';
-                            case 'high':
-                              return 'bg-orange-100 text-orange-700 border-orange-200';
-                            case 'medium':
-                              return 'bg-amber-100 text-amber-700 border-amber-200';
-                            case 'low':
-                              return 'bg-emerald-100 text-emerald-700 border-emerald-200';
-                            default:
-                              return 'bg-slate-100 text-slate-700 border-slate-200';
-                          }
-                        };
-
-                        // Use days_back_from_current if available, otherwise calculate
-                        const daysAgo = alert.days_back_from_current !== undefined
-                          ? alert.days_back_from_current
-                          : (alert.reported_date
-                            ? Math.floor((Date.now() - new Date(alert.reported_date).getTime()) / (1000 * 60 * 60 * 24))
-                            : null);
-
-                        // Use distance_calculated_haversine if available
-                        const distance = alert.distance_calculated_haversine !== undefined
-                          ? alert.distance_calculated_haversine
-                          : alert.distance_km;
-
-                        return (
-                          <div
-                            key={alert.user_id + '-' + alert.reported_date + '-' + idx}
-                            className="bg-white rounded-xl border-2 border-slate-200 hover:border-red-300 transition-all shadow-sm hover:shadow-md p-5"
-                          >
-                            <div className="flex items-start justify-between mb-3">
-                              <div className="flex-1">
-                                <div className="flex items-center gap-3 mb-2">
-                                  <h4 className="text-lg font-bold text-slate-800">
-                                    {alert.problem_reported || 'Unknown Disease'}
-                                  </h4>
-                                  <span
-                                    className={cn(
-                                      'px-3 py-1 rounded-lg text-xs font-bold border-2 uppercase tracking-wide',
-                                      severityColor(alert.severity || 'low')
-                                    )}
-                                  >
-                                    {alert.severity || 'Low'}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-4 text-sm text-slate-600">
-                                  {alert.pincode && (
-                                    <div className="flex items-center gap-1.5">
-                                      <MapPin className="w-4 h-4" />
-                                      <span>Pincode: {alert.pincode}</span>
-                                    </div>
-                                  )}
-                                  {distance !== undefined && (
-                                    <>
-                                      <span className="text-slate-300">•</span>
-                                      <span>{distance.toFixed(2)} km away</span>
-                                    </>
-                                  )}
-                                  {daysAgo !== null && (
-                                    <>
-                                      <span className="text-slate-300">•</span>
-                                      <span>{daysAgo === 0 ? 'Today' : `${daysAgo} day${daysAgo !== 1 ? 's' : ''} ago`}</span>
-                                    </>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-3 mt-2">
-                                  {alert.farm_type && (
-                                    <span className="text-xs text-slate-500 bg-slate-100 px-2 py-1 rounded">
-                                      Farm Type: {alert.farm_type}
-                                    </span>
-                                  )}
-                                  {alert.is_within_7km === 'yes' && (
-                                    <span className="text-xs text-emerald-600 bg-emerald-50 px-2 py-1 rounded border border-emerald-200">
-                                      Within 7km
-                                    </span>
-                                  )}
-                                  {alert.is_same_farm_type === 'yes' && (
-                                    <span className="text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded border border-blue-200">
-                                      Same Farm Type
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center py-12 bg-slate-50 rounded-xl border-2 border-dashed border-slate-200">
-                      <AlertCircle className="w-12 h-12 text-slate-400 mb-3" />
-                      <p className="text-sm font-medium text-slate-600 mb-1">No Nearby Alerts</p>
-                      <p className="text-xs text-slate-500 text-center max-w-md">
-                        No disease alerts found in your vicinity for the last 30 days.
-                      </p>
-                    </div>
-                  )}
-                </GlowCard>
-
-                {/* Disease Risk Maps Carousel */}
-                <GlowCard glowColor="purple">
-                  <div className="flex items-center gap-3 mb-6">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-violet-600 flex items-center justify-center shadow-lg shadow-purple-500/20">
-                      <MapPin className="w-6 h-6 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-xl text-slate-800">Disease Risk Maps</h3>
-                      <p className="text-sm text-slate-500">Geographic risk visualization for forecasted diseases</p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    {/* Disease Name Header - Separate from image */}
-                    <div className="bg-white rounded-lg px-4 py-3 border border-slate-200 shadow-sm">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h4 className="text-lg font-bold text-slate-800">
-                            {getDiseaseName(diseaseRiskMaps[currentMapIndex])}
-                          </h4>
-                          <p className="text-xs text-slate-500 mt-1">
-                            {currentMapIndex + 1} of {diseaseRiskMaps.length} maps
-                          </p>
-                        </div>
-                        {diseaseRiskMaps.length > 1 && (
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={handlePreviousMap}
-                              disabled={currentMapIndex === 0}
-                              className={cn(
-                                "w-10 h-10 rounded-lg flex items-center justify-center transition-all",
-                                currentMapIndex === 0
-                                  ? "bg-slate-100 text-slate-400 cursor-not-allowed"
-                                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                              )}
-                              aria-label="Previous map"
-                            >
-                              <ChevronLeft className="w-5 h-5" />
-                            </button>
-                            <span className="text-xs text-slate-500 px-2">
-                              {currentMapIndex + 1} / {diseaseRiskMaps.length}
-                            </span>
-                            <button
-                              onClick={handleNextMap}
-                              disabled={currentMapIndex === diseaseRiskMaps.length - 1}
-                              className={cn(
-                                "w-10 h-10 rounded-lg flex items-center justify-center transition-all",
-                                currentMapIndex === diseaseRiskMaps.length - 1
-                                  ? "bg-slate-100 text-slate-400 cursor-not-allowed"
-                                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                              )}
-                              aria-label="Next map"
-                            >
-                              <ChevronRight className="w-5 h-5" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Carousel Container */}
-                    <div className="relative bg-white rounded-xl border-2 border-slate-200 overflow-hidden shadow-lg">
-                      {/* Image */}
-                      <div className="relative w-full aspect-video bg-slate-100 flex items-center justify-center">
-                        <img
-                          src={`/disease_risk_maps/${diseaseRiskMaps[currentMapIndex]}`}
-                          alt={getDiseaseName(diseaseRiskMaps[currentMapIndex])}
-                          className="w-full h-full object-contain"
-                          onError={(e) => {
-                            console.error('Failed to load image:', diseaseRiskMaps[currentMapIndex]);
-                            (e.target as HTMLImageElement).style.display = 'none';
-                          }}
-                        />
-                      </div>
-
-                      {/* Dots Indicator */}
-                      {diseaseRiskMaps.length > 1 && (
-                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-white/90 backdrop-blur-sm px-3 py-2 rounded-full border border-slate-200 shadow-lg">
-                          {diseaseRiskMaps.map((_, idx) => (
-                            <button
-                              key={idx}
-                              onClick={() => setCurrentMapIndex(idx)}
-                              className={cn(
-                                'w-2 h-2 rounded-full transition-all',
-                                idx === currentMapIndex
-                                  ? 'bg-purple-600 w-8'
-                                  : 'bg-slate-300 hover:bg-slate-400'
-                              )}
-                              aria-label={`Go to map ${idx + 1}`}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </GlowCard>
-              </>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-20">
-                <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center mb-6">
-                  <Syringe className="w-12 h-12 text-slate-400" />
-                </div>
-                <h3 className="text-xl font-bold text-slate-600 mb-2">No Forecast Data Available</h3>
-                <p className="text-slate-500 text-center max-w-md mb-6">
-                  {forecastError || 'Unable to load vaccine roadmap. Please ensure you are logged in and try refreshing the page.'}
-                </p>
-                <button
-                  onClick={() => fetchVaccineRoadmap(true)}
-                  className="flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-purple-500 to-violet-600 hover:shadow-lg hover:shadow-purple-500/30 transition-all"
-                >
-                  <Syringe className="w-4 h-4" />
-                  Retry Loading
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Expert System - Analysis Sub-tab */}
-        {activeSection === 'expert' && expertSubTab === 'analysis' && (
-          <div className="space-y-6">
-            {riskAnalysis?.warnings?.map((warning) => <Notice key={warning}>{warning}</Notice>)}
-            {riskAnalysis?.confirmed_diseases?.map((disease) => (
-              <Notice key={`${disease.name}-${disease.date}`}>
-                Reported in your logs on {disease.date}: {disease.name}. Follow your vet's instructions for this disease first.
-              </Notice>
-            ))}
-            {riskAnalysis?.standard_guidance && (
-              <DemoBadge>Scores are calculated from your logs. The advice text is standard guidance: add a Gemini key in Settings for a written explanation.</DemoBadge>
-            )}
-            {/* Disease Risk Cards - Professional Grid */}
-            {riskAnalysis?.diseases_at_risk?.length ? (
-              <GlowCard glowColor="red">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 flex items-center justify-center shadow-lg shadow-red-500/20">
-                    <AlertTriangle className="w-6 h-6 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-xl text-slate-800">Diseases Identified</h3>
-                    <p className="text-sm text-slate-500">{riskAnalysis.diseases_at_risk.length} potential disease(s) detected</p>
-                  </div>
-                </div>
-                <div className="space-y-4">
-                  {riskAnalysis.diseases_at_risk.map((disease, idx) => (
-                    <div key={idx} className="relative p-5 rounded-xl bg-gradient-to-br from-white to-slate-50 border-2 border-slate-200 hover:border-red-300 transition-all shadow-sm hover:shadow-md">
-                      <div className="flex items-start justify-between mb-3">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-3 mb-2">
-                            <span className="text-2xl font-black text-slate-300">#{idx + 1}</span>
-                            <h4 className="font-bold text-lg text-slate-800">{disease.disease_name}</h4>
-                          </div>
-                          <p className="text-sm text-slate-600 leading-relaxed pl-11">
-                            {disease.disease_details}
-                          </p>
-                          <p className="text-sm text-slate-700 mt-3 pl-11">
-                            <strong>Rule score: {Math.round(disease.score)}%.</strong> Signs found in your logs:
-                          </p>
-                          <ul className="list-disc text-sm text-slate-600 pl-16">
-                            {disease.signs.map((sign) => <li key={sign}>{sign}</li>)}
-                          </ul>
-                        </div>
-                        <span className={cn(
-                          'px-4 py-2 rounded-lg text-xs font-bold border-2 uppercase tracking-wide ml-4 whitespace-nowrap',
-                          getConfidenceColor(disease.confidence_level)
-                        )}>
-                          {disease.confidence_level} Risk
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </GlowCard>
-            ) : (
-              <GlowCard glowColor="orange">
-                <div className="flex items-center gap-3 p-2">
-                  <AlertTriangle className="w-5 h-5 text-amber-600" />
-                  <p className="text-sm text-slate-700">No disease risk detected for this period or analysis not available.</p>
-                </div>
-              </GlowCard>
-            )}
-
-            {/* Compact Two-Column Layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Analysis Findings - Compact */}
-              <GlowCard glowColor="orange">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/20">
-                    <FileText className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-800">Analysis Findings</h3>
-                    <p className="text-xs text-slate-500">{riskAnalysis?.detailed_reasons?.length || 0} key indicators</p>
-                  </div>
-                </div>
-                <div className="space-y-2 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
-                  {riskAnalysis?.detailed_reasons?.map((reason, idx) => (
-                    <div key={idx} className="flex items-start gap-2 p-3 rounded-lg bg-amber-50/80 border border-amber-200 hover:bg-amber-100 transition-colors">
-                      <div className="w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">
-                        {idx + 1}
-                      </div>
-                      <p className="text-xs text-slate-700 leading-relaxed">{reason}</p>
-                    </div>
-                  ))}
-                </div>
-              </GlowCard>
-
-              {/* Critical Implications - Compact */}
-              <GlowCard glowColor="red">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-rose-500 flex items-center justify-center shadow-lg shadow-red-500/20">
-                    <AlertCircle className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-800">Critical Implications</h3>
-                    <p className="text-xs text-slate-500">Economic & operational impact</p>
-                  </div>
-                </div>
-                <div className="p-4 rounded-xl bg-gradient-to-br from-red-50 to-rose-50 border-2 border-red-200 max-h-[400px] overflow-y-auto custom-scrollbar">
-                  <p className="text-sm text-slate-700 leading-relaxed">
-                    {riskAnalysis?.implications_for_farmer || 'No implications provided.'}
-                  </p>
-                </div>
-              </GlowCard>
-            </div>
-
-            {/* Immediate Action Plan - Vertical Timeline */}
-            <GlowCard glowColor="green">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                  <Zap className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-xl text-slate-800">Immediate Action Roadmap</h3>
-                  <p className="text-sm text-slate-500">Critical steps to execute now</p>
-                </div>
-              </div>
-              <div className="space-y-4 max-h-[600px] overflow-y-auto custom-scrollbar pr-2">
-                {riskAnalysis?.immediate_action_plan?.map((action, idx) => (
-                  <div key={idx} className="relative pl-8">
-                    {/* Timeline connector */}
-                    {idx !== riskAnalysis.immediate_action_plan!.length - 1 && (
-                      <div className="absolute left-[11px] top-8 bottom-0 w-0.5 bg-gradient-to-b from-emerald-300 to-transparent"></div>
-                    )}
-
-                    {/* Step marker */}
-                    <div className="absolute left-0 top-1">
-                      <div className="w-6 h-6 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 border-2 border-white shadow-md flex items-center justify-center">
-                        <span className="text-white text-xs font-bold">{idx + 1}</span>
-                      </div>
-                    </div>
-
-                    {/* Content */}
-                    <div className="bg-white border-2 border-slate-200 rounded-xl p-5 hover:border-emerald-300 transition-all shadow-sm hover:shadow-md">
-                      <div className="flex items-center gap-2 mb-3">
-                        <span className="px-3 py-1 rounded-lg bg-gradient-to-r from-emerald-100 to-teal-100 text-emerald-700 text-xs font-bold uppercase tracking-wide">
-                          Step {idx + 1}
-                        </span>
-                      </div>
-                      <p className="text-sm text-slate-700 leading-relaxed">
-                        {action}
-                      </p>
-                    </div>
+              <div className="grid border-b border-t-[1.5px] border-b-rule border-t-ink sm:grid-cols-2 lg:grid-cols-4">
+                {[roadmap.week1, roadmap.week2, roadmap.week3, roadmap.week4].map((weekTasks, index) => (
+                  <div key={index} className="border-rule px-3 py-3.5 max-sm:border-t max-sm:first:border-t-0 sm:even:border-l sm:[&:nth-child(n+3)]:border-t lg:border-l lg:px-4 lg:first:border-l-0 lg:[&:nth-child(n+3)]:border-t-0">
+                    <h4 className="flex items-baseline gap-2"><span className="text-stone">Week</span> <span className="font-display text-[28px] leading-tight">{index + 1}</span></h4>
+                    <ul className="mt-1 space-y-2 leading-snug">
+                      {weekTasks.map((task) => <li key={task}>{task}</li>)}
+                    </ul>
                   </div>
                 ))}
               </div>
-            </GlowCard>
+            </section>
+          ))}
 
-            {/* Additional Preventive Measures */}
-            {riskAnalysis?.additional_measures && riskAnalysis.additional_measures.length > 0 && (
-              <GlowCard glowColor="purple">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-500 to-violet-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
-                    <Shield className="w-6 h-6 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-xl text-slate-800">Preventive Measures</h3>
-                    <p className="text-sm text-slate-500">Long-term biosecurity protocols</p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {riskAnalysis.additional_measures.map((measure, idx) => (
-                    <div key={idx} className="bg-white border-2 border-slate-200 rounded-xl p-5 hover:border-purple-300 transition-all shadow-sm hover:shadow-md">
-                      <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500 to-violet-500 flex items-center justify-center shadow-md flex-shrink-0">
-                          <span className="text-white text-sm font-bold">{idx + 1}</span>
-                        </div>
-                        <p className="text-sm text-slate-700 leading-relaxed pt-2">
-                          {measure}
-                        </p>
+          <section className="pt-4">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h3 className="font-display text-2xl font-medium leading-tight">Nearby Disease Alerts</h3>
+                <p className="text-stone">Disease reports within your vicinity (last 30 days)</p>
+              </div>
+              <button onClick={() => fetchNearbyAlerts(true)} disabled={isLoadingNearbyAlerts} title="Refresh alerts" className="btn-outline">
+                {isLoadingNearbyAlerts ? 'Loading...' : 'Refresh'}
+              </button>
+            </div>
+
+            {isLoadingNearbyAlerts ? (
+              <Loading className="border-t border-rule py-4">Loading nearby alerts...</Loading>
+            ) : nearbyAlerts.length > 0 ? (
+              <ul className="border-b border-rule">
+                {nearbyAlerts.map((alert, idx) => {
+                  // Use days_back_from_current if available, otherwise calculate
+                  const daysAgo = alert.days_back_from_current !== undefined
+                    ? alert.days_back_from_current
+                    : (alert.reported_date
+                      ? Math.floor((Date.now() - new Date(alert.reported_date).getTime()) / (1000 * 60 * 60 * 24))
+                      : null);
+                  // Use distance_calculated_haversine if available
+                  const distance = alert.distance_calculated_haversine !== undefined
+                    ? alert.distance_calculated_haversine
+                    : alert.distance_km;
+                  const facts = [
+                    alert.pincode && `Pincode: ${alert.pincode}`,
+                    daysAgo !== null && (daysAgo === 0 ? 'Today' : `${daysAgo} day${daysAgo !== 1 ? 's' : ''} ago`),
+                    alert.farm_type && `Farm Type: ${alert.farm_type}`,
+                    alert.is_within_7km === 'yes' && 'Within 7km',
+                    alert.is_same_farm_type === 'yes' && 'Same Farm Type',
+                  ].filter(Boolean);
+                  return (
+                    <li key={`${alert.user_id}-${alert.reported_date}-${idx}`} className="grid gap-x-8 border-t border-rule py-3 leading-snug sm:grid-cols-[minmax(0,1fr)_8rem_7rem]">
+                      <div>
+                        <h4 className="text-lg font-semibold">{alert.problem_reported || 'Unknown Disease'}</h4>
+                        <p className="text-stone">{facts.join(', ')}</p>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </GlowCard>
+                      <p>{distance !== undefined && `${distance.toFixed(2)} km away`}</p>
+                      <SeverityLabel severity={asSeverity(alert.severity)} />
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="border-y border-rule py-4">
+                <p className="font-semibold">No Nearby Alerts</p>
+                <p className="text-stone">No disease alerts found in your vicinity for the last 30 days.</p>
+              </div>
             )}
-          </div>
-        )}
+          </section>
 
-        {activeSection === 'expert' && !isLoading && analysisError && <Notice>{analysisError}</Notice>}
+          <section className="pt-12">
+            <h3 className="font-display text-2xl font-medium leading-tight">Disease Risk Maps</h3>
+            <p className="mb-4 text-stone">Geographic risk visualization for forecasted diseases</p>
+            <div className="border border-ink">
+              <div className="flex flex-wrap items-center justify-between gap-x-6 border-b border-rule py-1.5 pl-4 pr-1">
+                <h4 className="text-lg font-semibold">{getDiseaseName(diseaseRiskMaps[currentMapIndex])}</h4>
+                <div className="flex items-center">
+                  <button onClick={handlePreviousMap} disabled={currentMapIndex === 0} aria-label="Previous map" className="icon-btn disabled:opacity-40"><ChevronLeft className="h-5 w-5" /></button>
+                  <span className="whitespace-nowrap text-stone">{currentMapIndex + 1} of {diseaseRiskMaps.length} maps</span>
+                  <button onClick={handleNextMap} disabled={currentMapIndex === diseaseRiskMaps.length - 1} aria-label="Next map" className="icon-btn disabled:opacity-40"><ChevronRight className="h-5 w-5" /></button>
+                </div>
+              </div>
+              <div className="aspect-[4/3] w-full bg-white sm:aspect-video">
+                <img
+                  key={diseaseRiskMaps[currentMapIndex]}
+                  src={`/disease_risk_maps/${diseaseRiskMaps[currentMapIndex]}`}
+                  alt={getDiseaseName(diseaseRiskMaps[currentMapIndex])}
+                  className="h-full w-full object-contain"
+                  onError={(e) => {
+                    console.error('Failed to load image:', diseaseRiskMaps[currentMapIndex]);
+                    (e.target as HTMLImageElement).style.display = 'none';
+                  }}
+                />
+              </div>
+              <div className="flex flex-wrap justify-center border-t border-rule px-2">
+                {diseaseRiskMaps.map((map, idx) => (
+                  <button
+                    key={map}
+                    onClick={() => setCurrentMapIndex(idx)}
+                    aria-label={`Go to map ${idx + 1}`}
+                    aria-current={idx === currentMapIndex ? 'true' : undefined}
+                    className={cn('min-h-[44px] min-w-[34px] font-display text-lg hover:text-brick', idx === currentMapIndex ? 'text-ink underline decoration-2 underline-offset-[6px]' : 'text-stone')}
+                  >
+                    {idx + 1}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+        </>
+      )}
 
-        {/* Empty State - Only for Expert System tab when no data */}
-        {activeSection === 'expert' && !data && !isLoading && (
-          <div className="flex flex-col items-center justify-center py-20">
-            <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center mb-6">
-              <Brain className="w-12 h-12 text-slate-400" />
-            </div>
-            <h3 className="text-xl font-bold text-slate-600 mb-2">No Analysis Data</h3>
-            <p className="text-slate-500 text-center max-w-md mb-6">
-              Select a date range and click "Analyze" to get AI-powered disease risk predictions
-              and compliance monitoring insights.
-            </p>
-            <div className="flex items-center gap-2 text-sm text-slate-400">
-              <Shield className="w-4 h-4" />
-              <span>Powered by PashuMitra Expert System</span>
-            </div>
+      {/* Expert system */}
+      {!isForecast && (
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-rule py-5">
+          <div>
+            <h3 className="section-title">Analysis Period</h3>
+            <p className="text-stone">Choose the date range for disease risk analysis</p>
           </div>
-        )}
+          <div className="flex flex-wrap items-end gap-3">
+            <label><span className="field-label">From:</span><input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="field w-auto" /></label>
+            <label><span className="field-label">To:</span><input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="field w-auto" /></label>
+            <button onClick={() => fetchExpertAnalysis(true)} disabled={isLoading} className="btn-primary">
+              {isLoading ? <><Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden /> Analyzing...</> : 'Analyze'}
+            </button>
+          </div>
+        </div>
+      )}
 
-        {/* Empty State - Only for Forecast tab when no data */}
-        {activeSection === 'forecast' && !vaccineRoadmap?.data && !isLoadingForecast && (
-          <div className="flex flex-col items-center justify-center py-20">
-            <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center mb-6">
-              <Syringe className="w-12 h-12 text-slate-400" />
+      {!isForecast && isLoading && (
+        <div className="py-10">
+          <h3 className="font-display text-2xl font-medium">Analyzing Farm Data</h3>
+          <Loading className="mt-2 max-w-[70ch]">
+            Our AI expert system is analyzing sensor data, mortality rates, morbidity observations,
+            and audio patterns to identify potential disease risks...
+          </Loading>
+        </div>
+      )}
+
+      {!isForecast && !isLoading && analysisError && <div className="pt-5"><Notice>{analysisError}</Notice></div>}
+
+      {!isForecast && !isLoading && !data && (
+        <div className="py-10">
+          <h3 className="font-display text-2xl font-medium">No Analysis Data</h3>
+          <p className="mt-1 max-w-[65ch] leading-normal">
+            Select a date range and click "Analyze" to get AI-powered disease risk predictions
+            and compliance monitoring insights.
+          </p>
+          <p className="mt-3 text-stone">Powered by PashuMitra Expert System</p>
+        </div>
+      )}
+
+      {!isForecast && !isLoading && data && (
+        <>
+          <Tabs tabs={EXPERT_VIEWS} active={expertSubTab} onChange={setExpertSubTab} />
+
+          {expertSubTab === 'analysis' && (
+            <div>
+              <div className="space-y-3 pt-5 empty:hidden">
+                {riskAnalysis?.warnings?.map((warning) => <Notice key={warning}>{warning}</Notice>)}
+                {riskAnalysis?.confirmed_diseases?.map((disease) => (
+                  <Notice key={`${disease.name}-${disease.date}`}>
+                    Reported in your logs on {disease.date}: {disease.name}. Follow your vet's instructions for this disease first.
+                  </Notice>
+                ))}
+                {riskAnalysis?.standard_guidance && (
+                  <DemoBadge>Scores are calculated from your logs. The advice text is standard guidance: add a Gemini key in Settings for a written explanation.</DemoBadge>
+                )}
+              </div>
+
+              {riskAnalysis?.diseases_at_risk?.length ? (
+                <section className="pt-7">
+                  <h3 className="font-display text-2xl font-medium leading-tight">Diseases Identified</h3>
+                  <p className="mb-4 text-stone">{riskAnalysis.diseases_at_risk.length} potential disease(s) detected</p>
+                  <ol className="border-b border-t-[1.5px] border-b-rule border-t-ink">
+                    {riskAnalysis.diseases_at_risk.map((disease, idx) => (
+                      <li key={disease.disease_name} className={cn('grid gap-x-10 gap-y-3 border-t border-rule px-4 py-5 first:border-t-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]', idx === 0 && 'bg-brick-wash')}>
+                        <div>
+                          <h4 className={cn('font-display font-medium leading-tight', idx === 0 ? 'text-[31px] text-brick' : 'text-2xl')}>{disease.disease_name}</h4>
+                          <p className={cn('mt-1 font-semibold capitalize', RISK_COLOR[disease.confidence_level.toLowerCase()])}>{disease.confidence_level} Risk</p>
+                          <p className="mt-2 leading-normal">{disease.disease_details}</p>
+                        </div>
+                        <div>
+                          <div className="flex items-center justify-between gap-4 pb-1.5">
+                            <p><strong className="font-semibold">Rule score: {Math.round(disease.score)}%.</strong> Signs found in your logs:</p>
+                            <Tally count={disease.signs.length} className="flex-none" />
+                          </div>
+                          <ul>
+                            {disease.signs.map((sign) => <li key={sign} className="border-t border-rule py-1.5 leading-snug">{sign}</li>)}
+                          </ul>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              ) : (
+                <p className="border-b border-rule py-6 text-lg">No disease risk detected for this period or analysis not available.</p>
+              )}
+
+              <div className="grid gap-x-12 gap-y-9 pt-10 lg:grid-cols-2">
+                <section>
+                  <h3 className="section-title">Analysis Findings</h3>
+                  <p className="mb-2 text-stone">{riskAnalysis?.detailed_reasons?.length || 0} key indicators</p>
+                  <ul className="border-b border-rule">
+                    {riskAnalysis?.detailed_reasons?.map((reason) => <li key={reason} className="border-t border-rule py-2 leading-snug">{reason}</li>)}
+                  </ul>
+                </section>
+                <section>
+                  <h3 className="section-title">Critical Implications</h3>
+                  <p className="mb-2 text-stone">Economic & operational impact</p>
+                  <p className="max-w-[65ch] border-t border-rule pt-3 leading-relaxed">
+                    {riskAnalysis?.implications_for_farmer || 'No implications provided.'}
+                  </p>
+                </section>
+              </div>
+
+              <section className="pt-12">
+                <h3 className="font-display text-2xl font-medium leading-tight">Immediate Action Roadmap</h3>
+                <p className="mb-3 text-stone">Critical steps to execute now</p>
+                <ol className="grid gap-x-12 border-b border-rule lg:grid-cols-2">
+                  {riskAnalysis?.immediate_action_plan?.map((action, idx) => (
+                    <li key={action} className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-baseline border-t border-rule py-2.5">
+                      <span className="font-display text-[22px]"><span className="sr-only">Step </span>{idx + 1}</span>
+                      <span className="leading-normal">{action}</span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+
+              {riskAnalysis?.additional_measures && riskAnalysis.additional_measures.length > 0 && (
+                <section className="pt-12">
+                  <h3 className="font-display text-2xl font-medium leading-tight">Preventive Measures</h3>
+                  <p className="mb-3 text-stone">Long-term biosecurity protocols</p>
+                  <ul className="grid gap-x-12 border-b border-rule lg:grid-cols-2">
+                    {riskAnalysis.additional_measures.map((measure) => <li key={measure} className="border-t border-rule py-2.5 leading-normal">{measure}</li>)}
+                  </ul>
+                </section>
+              )}
             </div>
-            <h3 className="text-xl font-bold text-slate-600 mb-2">No Forecast Data</h3>
-            <p className="text-slate-500 text-center max-w-md mb-6">
-              Click "Refresh Forecast" to load predicted diseases and vaccination schedule for your region.
-            </p>
-            <div className="flex items-center gap-2 text-sm text-slate-400">
-              <Shield className="w-4 h-4" />
-              <span>Powered by PashuMitra Prediction Engine</span>
+          )}
+
+          {expertSubTab === 'data' && compliance && (
+            <div>
+              <h2 className="pt-7 font-display text-2xl font-medium leading-tight">Data Analysis Overview</h2>
+              <p className="mb-2 text-stone">Comprehensive farm data used for risk assessment</p>
+              <Figures
+                items={[
+                  { label: 'Animal Type', value: <span className="capitalize">{compliance.animal_type || 'N/A'}</span> },
+                  { label: 'Analysis Period', value: `${compliance.data_period?.days || 0} Days` },
+                  { label: 'Sensor Readings', value: sensorData.length },
+                  { label: 'Observations', value: morbidityData.reduce((acc, m) => acc + (m?.observations?.length || 0), 0) },
+                ]}
+              />
+              <div className="grid gap-x-12 gap-y-10 pt-8 lg:grid-cols-2">
+                <DataTable
+                  title="Environmental Sensors"
+                  note={`${sensorData.length} readings collected`}
+                  columns={['Time', 'Temperature', 'Humidity', 'Water Level']}
+                  rows={sensorData.map((sensor) => [
+                    `${sensor?.date || 'N/A'}, ${sensor?.time || 'N/A'}`,
+                    `${sensor?.temperature?.toFixed(1) || '0.0'}°C`,
+                    `${sensor?.humidity?.toFixed(1) || '0.0'}%`,
+                    `${sensor?.water_level?.toFixed(1) || '0.0'}%`,
+                  ])}
+                />
+                <DataTable
+                  title="Mortality Records"
+                  note="Death count and disposal"
+                  columns={['Date', 'Deaths', 'Share', 'Disposal']}
+                  rows={mortalityData.map((mortality) => [
+                    mortality.date,
+                    mortality.count === 0 ? <Good>0 deaths</Good> : <Bad>{mortality.count} deaths</Bad>,
+                    `${mortality.mortality_percent}%`,
+                    <span className="capitalize">{mortality.disposal_method?.replace(/_/g, ' ') || 'N/A'}</span>,
+                  ])}
+                />
+                <DataTable
+                  title="Morbidity Observations"
+                  note="Illness symptoms detected"
+                  columns={['Date', 'Observations']}
+                  rows={morbidityData.map((morbidity) => [
+                    <span className="whitespace-nowrap">{morbidity.date}</span>,
+                    morbidity.observations.length > 0
+                      ? <><Bad>{morbidity.observations.length} observation{morbidity.observations.length !== 1 ? 's' : ''}: </Bad>{morbidity.observations.map((obs) => obs.replace(/_/g, ' ')).join(', ')}</>
+                      : <Good>No symptoms observed</Good>,
+                  ])}
+                />
+                <DataTable
+                  title="Egg Production"
+                  note="Daily production status"
+                  columns={['Date', 'Production', 'Defects']}
+                  rows={eggData.map((egg) => [
+                    egg.date,
+                    <span className={cn('font-semibold capitalize', { high: 'text-leaf', medium: 'text-ochre', low: 'text-brick' }[egg.count_status.toLowerCase()])}>{egg.count_status}</span>,
+                    egg.defect_noticed ? <Bad>Defects</Bad> : <Good>No Defects</Good>,
+                  ])}
+                />
+                <DataTable
+                  title="CCTV Activity"
+                  note="Visual behavior monitoring"
+                  columns={['Time', 'Activity']}
+                  rows={cctvData.map((cctv) => [
+                    `${cctv.date}, ${cctv.time}`,
+                    <span className="capitalize">{cctv.activity_detected === 'normal' ? <Good>{cctv.activity_detected}</Good> : <Bad>{cctv.activity_detected}</Bad>}</span>,
+                  ])}
+                />
+                <DataTable
+                  title="Audio Patterns"
+                  note="Sound analysis from microphones"
+                  columns={['Time', 'Pattern', 'Status']}
+                  rows={audioData.map((audio) => [
+                    `${audio.date}, ${audio.time}`,
+                    <span className="capitalize">{audio.audio_pattern.replace(/_/g, ' ')}</span>,
+                    audio.audio_pattern === 'normal' ? <Good>Normal</Good> : <Bad>Alert</Bad>,
+                  ])}
+                />
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </>
+      )}
     </div>
   );
 };
