@@ -117,7 +117,7 @@ async function main() {
 
   const owner = String(farmer._id);
   const readings = ENVIRONMENT.map(([temperature, humidity, water_level], i) => (
-    { kind: 'environment', date: iso(2 - Math.floor(i / 2)), time: i % 2 ? '18:00' : '08:00', temperature, humidity, water_level }
+    { kind: 'environment', shed: 'poultry_shed_1', date: iso(2 - Math.floor(i / 2)), time: i % 2 ? '18:00' : '08:00', temperature, humidity, water_level }
   ));
   [['normal', 'normal'], ['normal', 'noisy_coughing'], ['huddling', 'noisy_coughing']].forEach(([activity_detected, audio_pattern], i) => {
     readings.push({ kind: 'cctv', date: iso(2 - i), time: '14:00', activity_detected }, { kind: 'microphone', date: iso(2 - i), time: '14:00', audio_pattern });

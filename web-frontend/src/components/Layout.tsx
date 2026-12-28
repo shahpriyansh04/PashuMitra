@@ -19,13 +19,16 @@ import {
   Brain,
   Package,
   AlertCircle,
-  Shield
+  Shield,
+  Settings as SettingsIcon
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { mockAlerts } from '../data/mockData';
 import { cn } from '../lib/utils';
 import LanguageSelector from './LanguageSelector';
-import api from '../services/api';
+import api, { errorMessage } from '../services/api';
+import { useFarmAlerts } from '../hooks/useFarmAlerts';
+import { DemoCall, DemoCallDialog } from './shared/DemoCallDialog';
+import { VetNotice } from './shared/VetNotice';
 
 interface LayoutProps {
   children: ReactNode;
@@ -55,6 +58,8 @@ const Layout = ({ children }: LayoutProps) => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [isCallLoading, setIsCallLoading] = useState(false);
+  const [demoCall, setDemoCall] = useState<DemoCall | null>(null);
+  const { alerts, error: alertsError } = useFarmAlerts();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [pendingVerifications, setPendingVerifications] = useState<PendingInventoryVerification[]>([]);
   const [showVerificationModal, setShowVerificationModal] = useState(false);
@@ -82,26 +87,11 @@ const Layout = ({ children }: LayoutProps) => {
   const handleCall = async () => {
     setIsCallLoading(true);
     try {
-      const response = await fetch('https://375370ddd186.ngrok-free.app/start-therapy-call', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          phoneNumber: "+918850532989"
-        }),
-      });
-
-      if (response.ok) {
-        console.log('Call initiated successfully');
-        showToast('Call placed successfully!', 'success');
-      } else {
-        console.error('Failed to initiate call');
-        showToast('Failed to place call. Please try again.', 'error');
-      }
+      const { data } = await api.post('/vapi/call-me');
+      if (data.data.demo) setDemoCall(data.data);
+      else showToast(data.message, 'success');
     } catch (error) {
-      console.error('Error initiating call:', error);
-      showToast('Could not execute call. Please check your connection.', 'error');
+      showToast(errorMessage(error, 'The call could not be placed.'), 'error');
     } finally {
       setIsCallLoading(false);
     }
@@ -283,8 +273,7 @@ const Layout = ({ children }: LayoutProps) => {
     }
   };
 
-  const unreadAlerts = mockAlerts.filter(alert => !alert.read);
-  const totalNotifications = unreadAlerts.length + pendingVerifications.length;
+  const totalNotifications = alerts.length + pendingVerifications.length;
 
   return (
     <div className="min-h-screen bg-slate-50 ">
@@ -335,6 +324,7 @@ const Layout = ({ children }: LayoutProps) => {
           <div className="relative" ref={notificationsRef}>
             <button
               onClick={() => setShowNotifications(!showNotifications)}
+              aria-label="Notifications"
               className="p-2.5 text-neutral-600 hover:text-green-600 transition-colors relative"
             >
               <Bell className="h-5 w-5" />
@@ -384,22 +374,22 @@ const Layout = ({ children }: LayoutProps) => {
                     </>
                   )}
                   {/* Regular Alerts */}
-                  {mockAlerts.length === 0 && pendingVerifications.length === 0 ? (
-                    <div className="px-4 py-3 text-sm text-gray-500 text-center">No notifications</div>
+                  {alerts.length === 0 && pendingVerifications.length === 0 ? (
+                    <div className="px-4 py-3 text-sm text-gray-500 text-center">{alertsError || 'No notifications'}</div>
                   ) : (
-                    mockAlerts.map((alert) => (
+                    alerts.map((alert) => (
                       <div key={alert.id} className="px-4 py-3 text-sm text-gray-700 hover:bg-blue-50 border-b border-gray-100 last:border-b-0 cursor-pointer transition-colors">
                         <div className="flex items-start space-x-2">
-                          <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${alert.severity === 'critical'
+                          <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${alert.severity === 'Critical' || alert.severity === 'High'
                             ? 'bg-red-500'
-                            : alert.severity === 'warning'
+                            : alert.severity === 'Medium'
                               ? 'bg-yellow-500'
                               : 'bg-blue-500'
                             }`}></div>
                           <div className="flex-1">
-                            <p className="leading-relaxed">{alert.message}</p>
+                            <p className="leading-relaxed">{alert.title}: {alert.desc}</p>
                             <p className="text-xs text-gray-500 mt-1">
-                              {new Date(alert.timestamp).toLocaleString()}
+                              {new Date(alert.createdAt).toLocaleString()}
                             </p>
                           </div>
                         </div>
@@ -415,6 +405,8 @@ const Layout = ({ children }: LayoutProps) => {
           <button
             className="p-2.5 text-neutral-600 hover:text-green-600 transition-colors"
             onClick={handleCall}
+            aria-label="Call me with the voice agent"
+            title="Call me with the voice agent"
             disabled={isCallLoading}
           >
             {isCallLoading ? (
@@ -431,6 +423,7 @@ const Layout = ({ children }: LayoutProps) => {
           <div className="relative">
             <button
               onClick={() => setShowProfile(!showProfile)}
+              aria-label="Account menu"
               className="p-2.5 text-neutral-600 hover:text-green-600 transition-colors"
             >
               <User className="h-5 w-5" />
@@ -443,6 +436,14 @@ const Layout = ({ children }: LayoutProps) => {
                   </p>
                   <p className="text-xs text-gray-500">PashuMitra Account</p>
                 </div>
+                <Link
+                  to="/settings"
+                  onClick={() => setShowProfile(false)}
+                  className="flex items-center w-full px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  <SettingsIcon className="h-4 w-4 mr-2" />
+                  Settings
+                </Link>
                 <button
                   onClick={handleLogout}
                   className="flex items-center w-full px-4 py-3 text-sm text-gray-700 hover:bg-red-50 hover:text-red-600 transition-colors"
@@ -457,7 +458,14 @@ const Layout = ({ children }: LayoutProps) => {
       </div>
 
       {/* Main Content with top padding to account for floating navbar */}
-      <main className="max-w-7xl mx-auto px-4 pt-28 pb-6">{children}</main>
+      <main className="max-w-7xl mx-auto px-4 pt-28 pb-6">
+        {children}
+        <div className="mt-6">
+          <VetNotice />
+        </div>
+      </main>
+
+      {demoCall && <DemoCallDialog call={demoCall} onClose={() => setDemoCall(null)} />}
 
       {/* Toast Container */}
       <div className="fixed top-24 right-4 z-[6000] space-y-2">

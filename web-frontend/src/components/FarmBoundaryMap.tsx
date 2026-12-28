@@ -1,18 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { MapPin, Ruler, Trash2, AlertCircle } from 'lucide-react';
-
-// API Configuration
-const API_CONFIG = {
-  GOOGLE_MAPS_API_KEY: '',
-  OPENWEATHER_API_KEY: ''
-};
-
-declare global {
-  interface Window {
-    google: any;
-    initFarmMap: () => void;
-  }
-}
+import { distanceKm, LatLng, polygonAreaHectares } from '../lib/geo';
+import { getGoogleMapsKey } from '../lib/providerKeys';
+import { errorMessage } from '../services/api';
+import { getPlace } from '../services/pincodeApi';
+import { GoogleSatelliteMap } from './maps/GoogleSatelliteMap';
+import { LeafletMap } from './maps/LeafletMap';
 
 interface FarmBoundaryMapProps {
   pincode: string;
@@ -26,23 +19,28 @@ interface FieldData {
   centerLng: number;
 }
 
-const FarmBoundaryMap: React.FC<FarmBoundaryMapProps> = ({ pincode, onAreaCalculated }) => {
-  const mapRef = useRef<HTMLDivElement>(null);
-  const [map, setMap] = useState<any>(null);
-  const [drawingManager, setDrawingManager] = useState<any>(null);
-  const [currentPolygon, setCurrentPolygon] = useState<any>(null);
-  const [isMapLoaded, setIsMapLoaded] = useState(false);
-  const [mapError, setMapError] = useState<string | null>(null);
-  const [fieldData, setFieldData] = useState<FieldData>({
-    area: 0,
-    coordinates: [],
-    centerLat: 0,
-    centerLng: 0
-  });
-  const [isLoading, setIsLoading] = useState(false);
+const INDIA_CENTER: LatLng = [22.5, 79];
 
-  // Kerala center coordinates
-  const KERALA_CENTER = { lat: 10.8505, lng: 76.2711 };
+const FarmBoundaryMap: React.FC<FarmBoundaryMapProps> = ({ pincode, onAreaCalculated }) => {
+  const [points, setPoints] = useState<LatLng[]>([]);
+  const [isDrawing, setIsDrawing] = useState(false);
+  // Set by the "Test" button to try the map before a pincode is entered
+  const [testPincode, setTestPincode] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [center, setCenter] = useState<LatLng>(INDIA_CENTER);
+  const [zoom, setZoom] = useState(5);
+  const [state, setState] = useState('');
+  const [mapError, setMapError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  // Falls back to OpenStreetMap when there is no key or Google rejects it
+  const [googleKey, setGoogleKey] = useState(getGoogleMapsKey);
+
+  const fieldData: FieldData = {
+    area: parseFloat(polygonAreaHectares(points).toFixed(2)),
+    coordinates: points,
+    centerLat: points.length ? points.reduce((sum, point) => sum + point[0], 0) / points.length : 0,
+    centerLng: points.length ? points.reduce((sum, point) => sum + point[1], 0) / points.length : 0,
+  };
 
   // Function to convert decimal degrees to DMS (Degrees Minutes Seconds)
   const convertToDMS = (coord: number, type: 'lat' | 'lng'): string => {
@@ -60,283 +58,41 @@ const FarmBoundaryMap: React.FC<FarmBoundaryMapProps> = ({ pincode, onAreaCalcul
   };
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      loadGoogleMaps();
-    }, 100);
-    
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (map && pincode && pincode.length === 6) {
-      searchByPincode();
-    }
-  }, [map, pincode]);
-
-  const loadGoogleMaps = () => {
-    // Check if Google Maps is already loaded
-    if (window.google && window.google.maps) {
-      console.log('Google Maps already loaded');
-      initMap();
-      return;
-    }
-
-    // Check if script is already being loaded
-    const existingScript = document.querySelector('script[src*="maps.googleapis.com"]');
-    if (existingScript) {
-      console.log('Google Maps script already exists, waiting for load');
-      existingScript.addEventListener('load', initMap);
-      existingScript.addEventListener('error', () => {
-        setMapError('Failed to load Google Maps script.');
-      });
-      return;
-    }
-
-    try {
-      console.log('Loading Google Maps script...');
-      // Use API key from config
-      const apiKey = API_CONFIG.GOOGLE_MAPS_API_KEY;
-      const script = document.createElement('script');
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=drawing,geometry&callback=initFarmMap`;
-      script.async = true;
-      script.defer = true;
-      
-      script.onload = () => {
-        console.log('Google Maps script loaded successfully');
-      };
-      
-      script.onerror = (error) => {
-        console.error('Failed to load Google Maps script:', error);
-        setMapError('Failed to load Google Maps. Please check your internet connection.');
-      };
-      
-      // Set up global callback
-      window.initFarmMap = initMap;
-      
-      document.head.appendChild(script);
-    } catch (error) {
-      console.error('Error creating Google Maps script:', error);
-      setMapError('Error loading Google Maps script.');
-    }
-  };
-
-  const initMap = () => {
-    console.log('Initializing Google Maps...');
-    
-    if (!mapRef.current) {
-      console.error('Map container not found');
-      setMapError('Map container not found. Please refresh the page.');
-      return;
-    }
-
-    if (!window.google || !window.google.maps) {
-      console.error('Google Maps API not loaded');
-      setMapError('Google Maps API not loaded properly.');
-      return;
-    }
-
-    try {
-      console.log('Creating map instance...');
-      
-      // Initialize map centered on Kerala
-      const mapInstance = new window.google.maps.Map(mapRef.current, {
-        center: KERALA_CENTER,
-        zoom: 8,
-        mapTypeId: 'hybrid', // Changed to hybrid for better visibility
-        mapTypeControl: true,
-        streetViewControl: false,
-        fullscreenControl: true,
-        zoomControl: true,
-        gestureHandling: 'cooperative'
-      });
-
-      console.log('Map instance created, setting up drawing manager...');
-
-      // Setup drawing manager
-      const drawingManagerInstance = new window.google.maps.drawing.DrawingManager({
-        drawingMode: null,
-        drawingControl: true,
-        drawingControlOptions: {
-          position: window.google.maps.ControlPosition.TOP_CENTER,
-          drawingModes: ['polygon']
-        },
-        polygonOptions: {
-          fillColor: '#10B981',
-          fillOpacity: 0.4,
-          strokeWeight: 3,
-          strokeColor: '#059669',
-          editable: true,
-          draggable: true
-        }
-      });
-
-      drawingManagerInstance.setMap(mapInstance);
-
-      // Listen for polygon complete
-      window.google.maps.event.addListener(drawingManagerInstance, 'overlaycomplete', function(event: any) {
-        console.log('Polygon completed:', event.type);
-        
-        if (event.type === 'polygon') {
-          // Remove old polygon if exists
-          if (currentPolygon) {
-            currentPolygon.setMap(null);
-          }
-          
-          const polygon = event.overlay;
-          setCurrentPolygon(polygon);
-          calculateFieldData(polygon);
-          
-          // Show field naming form
-          
-          // Disable drawing mode after one polygon
-          drawingManagerInstance.setDrawingMode(null);
-          
-          // Add listeners for editing
-          window.google.maps.event.addListener(polygon.getPath(), 'set_at', function() {
-            calculateFieldData(polygon);
-          });
-          
-          window.google.maps.event.addListener(polygon.getPath(), 'insert_at', function() {
-            calculateFieldData(polygon);
-          });
-        }
-      });
-
-      setMap(mapInstance);
-      setDrawingManager(drawingManagerInstance);
-      setIsMapLoaded(true);
-      setMapError(null);
-      
-      console.log('Google Maps initialized successfully');
-    } catch (error) {
-      console.error('Error initializing map:', error);
-      setMapError('Error initializing the map. Please refresh the page and try again.');
-    }
-  };
-
-  const calculateFieldData = (polygon: any) => {
-    const path = polygon.getPath();
-    const coordinates: Array<[number, number]> = [];
-    let totalLat = 0, totalLng = 0;
-
-    // Get all coordinates
-    for (let i = 0; i < path.getLength(); i++) {
-      const point = path.getAt(i);
-      coordinates.push([point.lat(), point.lng()]);
-      totalLat += point.lat();
-      totalLng += point.lng();
-    }
-
-    // Calculate center
-    const centerLat = totalLat / coordinates.length;
-    const centerLng = totalLng / coordinates.length;
-
-    // Calculate area in hectares
-    const area = window.google.maps.geometry.spherical.computeArea(path) / 10000;
-
-    // Update field data
-    const newFieldData = {
-      area: parseFloat(area.toFixed(2)),
-      coordinates: coordinates,
-      centerLat: parseFloat(centerLat.toFixed(6)),
-      centerLng: parseFloat(centerLng.toFixed(6))
-    };
-
-    setFieldData(newFieldData);
-    onAreaCalculated(newFieldData.area, newFieldData.coordinates);
-  };
-
-  const searchByPincode = async () => {
-    if (!map || !pincode || pincode.length !== 6) {
-      console.log('Cannot search: map not ready or invalid pincode');
-      return;
-    }
-
-    console.log(`Searching for pincode: ${pincode}`);
+    const wanted = pincode || testPincode;
+    if (wanted.length !== 6) return;
     setIsLoading(true);
-    
-    // Use API key from config
-    const apiKey = API_CONFIG.OPENWEATHER_API_KEY;
-    const url = `https://api.openweathermap.org/data/2.5/weather?zip=${pincode},IN&appid=${apiKey}`;
+    setMapError(null);
+    getPlace(wanted)
+      .then((place) => {
+        setCenter([place.lat, place.lng]);
+        setZoom(16);
+        setState(place.state);
+      })
+      .catch((error) => setMapError(errorMessage(error, `Location not found for pincode ${wanted}.`)))
+      .finally(() => setIsLoading(false));
+  }, [pincode, testPincode, attempt]);
 
-    try {
-      console.log('Fetching location data...');
-      const response = await fetch(url);
-      const data = await response.json();
-      
-      console.log('Weather API response:', data);
-      
-      if (data.coord) {
-        const location = {
-          lat: data.coord.lat,
-          lng: data.coord.lon
-        };
-        
-        console.log('Found location:', location);
-        
-        map.setCenter(location);
-        map.setZoom(18); // Increased zoom for better detail
-        
-        // Add marker with custom icon
-        const marker = new window.google.maps.Marker({
-          position: location,
-          map: map,
-          title: `${data.name} - ${pincode}`,
-          animation: window.google.maps.Animation.DROP
-        });
-        
-        // Add info window
-        const infoWindow = new window.google.maps.InfoWindow({
-          content: `
-            <div style="padding: 10px;">
-              <h3 style="margin: 0 0 5px 0; color: #059669;">${data.name}</h3>
-              <p style="margin: 0; font-size: 14px;">Pincode: ${pincode}</p>
-              <p style="margin: 0; font-size: 12px; color: #666;">Click on map to start drawing farm boundary</p>
-            </div>
-          `
-        });
-        
-        marker.addListener('click', () => {
-          infoWindow.open(map, marker);
-        });
-        
-        // Auto open info window
-        setTimeout(() => {
-          infoWindow.open(map, marker);
-        }, 1000);
-        
-      } else {
-        console.error('No coordinates found in response:', data);
-        setMapError(`Location not found for pincode ${pincode}. Please check the pincode and try again.`);
-      }
-    } catch (error) {
-      console.error('Error fetching location:', error);
-      setMapError('Error fetching location. Please check your internet connection and try again.');
-    } finally {
-      setIsLoading(false);
-    }
+  const updatePoints = useCallback((next: LatLng[]) => {
+    setPoints(next);
+    onAreaCalculated(parseFloat(polygonAreaHectares(next).toFixed(2)), next);
+  }, [onAreaCalculated]);
+
+  const addPoint = (point: LatLng) => {
+    if (isDrawing) updatePoints([...points, point]);
   };
 
-  const clearPolygon = () => {
-    if (currentPolygon) {
-      currentPolygon.setMap(null);
-      setCurrentPolygon(null);
-      setFieldData({
-        area: 0,
-        coordinates: [],
-        centerLat: 0,
-        centerLng: 0
-      });
-      onAreaCalculated(0, []);
-    }
+  const movePoint = useCallback((index: number, point: LatLng) => {
+    updatePoints(points.map((old, i) => (i === index ? point : old)));
+  }, [points, updatePoints]);
+
+  /** A double-click also counts as two clicks, so the last point is there twice */
+  const finishDrawing = () => {
+    if (!isDrawing) return;
+    setIsDrawing(false);
+    updatePoints(points.filter((point, i) => i === 0 || distanceKm(point, points[i - 1]) > 0.0005));
   };
 
-
-  const startDrawing = () => {
-    if (drawingManager) {
-      drawingManager.setDrawingMode(window.google.maps.drawing.OverlayType.POLYGON);
-    }
-  };
+  const clearPolygon = () => updatePoints([]);
 
   return (
     <div className="space-y-4">
@@ -353,28 +109,19 @@ const FarmBoundaryMap: React.FC<FarmBoundaryMapProps> = ({ pincode, onAreaCalcul
         </div>
         
         <div className="flex items-center space-x-2">
-          {/* Test pincode button for Kerala */}
           {!pincode && (
             <button
-              onClick={() => {
-                // Simulate pincode input for testing
-                const testPincode = '680001'; // Thrissur, Kerala
-                console.log('Test pincode button clicked - use this in parent component:', testPincode);
-              }}
+              onClick={() => setTestPincode('680001')}
               className="flex items-center space-x-1 px-3 py-1 bg-blue-500 text-white rounded text-xs hover:bg-blue-600"
             >
               Test: 680001
             </button>
           )}
-          
+
           <button
-            onClick={startDrawing}
-            disabled={!isMapLoaded}
-            className={`flex items-center space-x-1 px-3 py-2 rounded-md transition-colors text-sm ${
-              isMapLoaded 
-                ? 'bg-green-600 text-white hover:bg-green-700' 
-                : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-            }`}
+            onClick={() => setIsDrawing(!isDrawing)}
+            aria-pressed={isDrawing}
+            className="flex items-center space-x-1 px-3 py-2 rounded-md transition-colors text-sm bg-green-600 text-white hover:bg-green-700"
           >
             <Ruler className="h-4 w-4" />
             <span>Draw Boundary</span>
@@ -382,7 +129,7 @@ const FarmBoundaryMap: React.FC<FarmBoundaryMapProps> = ({ pincode, onAreaCalcul
           
 
           
-          {currentPolygon && (
+          {points.length > 0 && (
             <button
               onClick={clearPolygon}
               className="flex items-center space-x-1 px-3 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 transition-colors text-sm"
@@ -405,7 +152,8 @@ const FarmBoundaryMap: React.FC<FarmBoundaryMapProps> = ({ pincode, onAreaCalcul
           <button
             onClick={() => {
               setMapError(null);
-              loadGoogleMaps();
+              setGoogleKey(getGoogleMapsKey());
+              setAttempt(attempt + 1);
             }}
             className="mt-2 px-3 py-1 bg-red-600 text-white rounded text-sm hover:bg-red-700"
           >
@@ -416,24 +164,29 @@ const FarmBoundaryMap: React.FC<FarmBoundaryMapProps> = ({ pincode, onAreaCalcul
 
       {/* Map Container */}
       <div className="relative">
-        <div 
-          ref={mapRef} 
-          className="w-full h-96 rounded-lg border border-gray-300 shadow-lg bg-gray-100"
-        />
-        
-        {/* Loading Overlay */}
-        {!isMapLoaded && !mapError && (
-          <div className="absolute inset-0 bg-gray-100 rounded-lg flex items-center justify-center">
-            <div className="text-center">
-              <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-green-600 mb-2"></div>
-              <p className="text-gray-600">Loading interactive map...</p>
-            </div>
-          </div>
-        )}
-        
+        <div className="h-96 w-full overflow-hidden rounded-lg border border-gray-300 shadow-lg">
+          {googleKey ? (
+            <GoogleSatelliteMap
+              apiKey={googleKey}
+              center={center}
+              zoom={zoom}
+              polygon={points}
+              onClick={addPoint}
+              onDoubleClick={finishDrawing}
+              onMovePoint={movePoint}
+              onError={(message) => {
+                setMapError(`${message} Showing OpenStreetMap instead.`);
+                setGoogleKey('');
+              }}
+            />
+          ) : (
+            <LeafletMap label="Map of your farm" center={center} zoom={zoom} polygon={points} onClick={addPoint} onDoubleClick={finishDrawing} onMovePoint={movePoint} />
+          )}
+        </div>
+
         {/* Area Display Overlay */}
         {fieldData.area > 0 && (
-          <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-sm rounded-lg p-3 shadow-lg">
+          <div className="absolute top-4 right-4 z-10 bg-white/90 backdrop-blur-sm rounded-lg p-3 shadow-lg">
             <div className="text-sm font-medium text-gray-700 mb-1">Farm Area</div>
             <div className="text-2xl font-bold text-green-600">{fieldData.area}</div>
             <div className="text-xs text-gray-500">hectares</div>
@@ -485,7 +238,7 @@ const FarmBoundaryMap: React.FC<FarmBoundaryMapProps> = ({ pincode, onAreaCalcul
                 <p className="text-sm text-gray-600">Center Point</p>
                 <p className="text-sm font-mono text-gray-800">{fieldData.centerLat.toFixed(6)}</p>
                 <p className="text-sm font-mono text-gray-800">{fieldData.centerLng.toFixed(6)}</p>
-                <p className="text-xs text-gray-500 mt-1">{pincode}, Kerala</p>
+                <p className="text-xs text-gray-500 mt-1">{[pincode, state].filter(Boolean).join(', ')}</p>
               </div>
             </div>
           </div>
@@ -500,7 +253,7 @@ const FarmBoundaryMap: React.FC<FarmBoundaryMapProps> = ({ pincode, onAreaCalcul
                 const fullData = `Farm Field Coordinates\n` +
                   `Area: ${fieldData.area} hectares (${(fieldData.area * 2.471).toFixed(2)} acres)\n` +
                   `Center: ${fieldData.centerLat.toFixed(6)}, ${fieldData.centerLng.toFixed(6)}\n` +
-                  `Location: ${pincode}, Kerala\n\n` +
+                  `Location: ${pincode}, ${state}\n\n` +
                   `Boundary Coordinates:\n${coordText}`;
                 navigator.clipboard.writeText(fullData);
                 alert('Complete field data copied to clipboard!');
@@ -518,7 +271,7 @@ const FarmBoundaryMap: React.FC<FarmBoundaryMapProps> = ({ pincode, onAreaCalcul
                 const data = {
                   fieldInfo: {
                     area: { hectares: fieldData.area, acres: +(fieldData.area * 2.471).toFixed(2) },
-                    location: { pincode, state: 'Kerala', country: 'India' },
+                    location: { pincode, state, country: 'India' },
                     center: { latitude: fieldData.centerLat, longitude: fieldData.centerLng },
                     boundaryPoints: fieldData.coordinates.length
                   },
@@ -529,8 +282,12 @@ const FarmBoundaryMap: React.FC<FarmBoundaryMapProps> = ({ pincode, onAreaCalcul
                   })),
                   timestamp: new Date().toISOString()
                 };
-                console.log('🌾 Farm Field Data:', JSON.stringify(data, null, 2));
-                alert('Detailed field data exported to console! Check developer tools.');
+                const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `farm-field-${pincode}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
               }}
               className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shadow-md"
             >

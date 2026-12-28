@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Shield, Check, X, AlertTriangle, ArrowRight, ChevronLeft } from 'lucide-react';
 import { GlowCard } from './ui/glow-card';
 import { cn } from '../lib/utils';
-import { Toaster, toast } from 'react-hot-toast';
+import { toast } from 'react-hot-toast';
 import { questionnaireAPI } from '../services/api';
 
 interface Question {
@@ -89,7 +89,7 @@ const questions: Question[] = [
 ];
 
 interface BiosecurityAssessmentProps {
-  onComplete: (score: number, complianceLevel: string, answers: Record<number, boolean | null>) => void;
+  onComplete: (score: number, complianceLevel: string, answers: Record<number, boolean | null>) => void | Promise<void>;
   onBack?: () => void;
 }
 
@@ -155,9 +155,8 @@ const BiosecurityAssessment: React.FC<BiosecurityAssessmentProps> = ({ onComplet
           )
       );
       toast.success('Questionnaire responses saved');
-      onComplete(calculatedScore, level);
-      // Redirect to login after completion
-      window.location.href = '/login';
+      // The sign-up form creates the account and moves on. Leaving the page here would cancel that request.
+      await onComplete(calculatedScore, level, answers);
     } catch (error) {
       console.error('Error saving questionnaire', error);
       toast.error('Could not save questionnaire responses. Please try again.');

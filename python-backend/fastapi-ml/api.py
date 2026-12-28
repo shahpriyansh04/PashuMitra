@@ -18,6 +18,7 @@ os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
 import uvicorn
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -195,6 +196,18 @@ def get_movement_tracking(track_id: int, clip: str = "1"):
     if frames is None:
         raise HTTPException(status_code=404, detail=f"Track ID {track_id} not found in analysis results")
     return {"status": "success", "track_id": track_id, "movement_data": frames, "statistics": movement_summary(frames)}
+
+
+OUTPUT_VIDEO = data_file("OUTPUT_VIDEO", "output_simple.mp4")
+
+
+@app.get("/video")
+@app.get("/video/stream")
+def get_video():
+    """The annotated clip written by huddler.py"""
+    if not OUTPUT_VIDEO.exists():
+        raise HTTPException(status_code=404, detail="Output video not found. Run huddler.py first.")
+    return FileResponse(OUTPUT_VIDEO, media_type="video/mp4", filename="chicken_analysis.mp4")
 
 
 @app.get("/summary")

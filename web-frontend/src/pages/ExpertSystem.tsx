@@ -30,8 +30,10 @@ import {
 import { GlowCard } from '../components/ui/glow-card';
 import { GradientText } from '../components/ui/sparkles-text';
 import { cn } from '../lib/utils';
-import api from '../services/api';
-import axios from 'axios';
+import api, { aiApi, currentFarmerId, errorMessage } from '../services/api';
+import { getNearbyAlerts } from '../services/farmApi';
+import { DemoBadge } from '../components/shared/DemoBadge';
+import { Notice } from '../components/shared/Notice';
 import toast, { Toaster } from 'react-hot-toast';
 
 // Types based on API response
@@ -77,6 +79,8 @@ interface DiseaseAtRisk {
   disease_name: string;
   confidence_level: string;
   disease_details: string;
+  score: number;
+  signs: string[];
 }
 
 interface DiseaseRiskAnalysis {
@@ -85,6 +89,9 @@ interface DiseaseRiskAnalysis {
   implications_for_farmer?: string;
   immediate_action_plan?: string[];
   additional_measures?: string[];
+  confirmed_diseases?: Array<{ name: string; date: string; location: string }> | null;
+  warnings?: string[];
+  standard_guidance?: boolean;
 }
 
 interface ComplianceData {
@@ -135,6 +142,10 @@ interface VaccineRoadmapResponse {
     unique_diseases: number;
     predicted_diseases: string[];
     vaccine_roadmap: VaccineRoadmapItem[];
+    districts_at_risk: string[];
+    source: string;
+    saved_copy: boolean;
+    demo: boolean;
   };
 }
 
@@ -164,7 +175,7 @@ interface CachedNearbyAlertsData {
 const ExpertSystem = () => {
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
-    date.setDate(date.getDate() - 3);
+    date.setDate(date.getDate() - 2); // the engine compares three days
     return date.toISOString().slice(0, 10);
   });
   const [endDate, setEndDate] = useState(() => {
@@ -178,6 +189,8 @@ const ExpertSystem = () => {
   const [isLoadingForecast, setIsLoadingForecast] = useState(false);
   const [cacheInfo, setCacheInfo] = useState<{ cached: boolean; timestamp?: Date } | null>(null);
   const [forecastCacheInfo, setForecastCacheInfo] = useState<{ cached: boolean; timestamp?: Date } | null>(null);
+  const [forecastError, setForecastError] = useState('');
+  const [analysisError, setAnalysisError] = useState('');
   const [currentMapIndex, setCurrentMapIndex] = useState(0);
   const [nearbyAlerts, setNearbyAlerts] = useState<any[]>([]);
   const [isLoadingNearbyAlerts, setIsLoadingNearbyAlerts] = useState(false);
@@ -300,230 +313,6 @@ const ExpertSystem = () => {
     }
   };
 
-  // Hardcoded demo data
-  const DEMO_DATA: ExpertSystemResponse = {
-    "success": true,
-    "data": {
-      "compliance_data": {
-        "animal_type": "poultry",
-        "data_period": {
-          "start_date": "2025-12-08",
-          "end_date": "2025-12-10",
-          "days": 3
-        },
-        "sensor_data": [
-          {
-            "date": "2025-12-08",
-            "time": "08:00",
-            "temperature": 39.27190771874064,
-            "humidity": 70.48337837359723,
-            "water_level": 79.05367983229803
-          },
-          {
-            "date": "2025-12-08",
-            "time": "18:00",
-            "temperature": 40.55012584727679,
-            "humidity": 79.22345690767649,
-            "water_level": 73.61554015605729
-          },
-          {
-            "date": "2025-12-09",
-            "time": "08:00",
-            "temperature": 39.170851048599694,
-            "humidity": 74.70234103600933,
-            "water_level": 82.66866282815253
-          },
-          {
-            "date": "2025-12-09",
-            "time": "18:00",
-            "temperature": 40.73691467118352,
-            "humidity": 81.60709658294356,
-            "water_level": 78.19668786561098
-          },
-          {
-            "date": "2025-12-10",
-            "time": "08:00",
-            "temperature": 40.393790021107534,
-            "humidity": 73.72251282379176,
-            "water_level": 79.83713253446497
-          },
-          {
-            "date": "2025-12-10",
-            "time": "18:00",
-            "temperature": 40.29309453222903,
-            "humidity": 72.99513449573622,
-            "water_level": 87.678883063484
-          }
-        ],
-        "mortality": [
-          {
-            "date": "2025-12-08",
-            "count": 0,
-            "disposal_method": "none",
-            "mortality_percent": 0
-          },
-          {
-            "date": "2025-12-08",
-            "count": 0,
-            "disposal_method": "none",
-            "mortality_percent": 0
-          },
-          {
-            "date": "2025-12-09",
-            "count": 2,
-            "disposal_method": "deep burial",
-            "mortality_percent": 2
-          },
-          {
-            "date": "2025-12-10",
-            "count": 15,
-            "disposal_method": "deep burial",
-            "mortality_percent": 15
-          }
-        ],
-        "disease_report": [],
-        "morbidity": [
-          {
-            "date": "2025-12-08",
-            "observations": []
-          },
-          {
-            "date": "2025-12-09",
-            "observations": [
-              "lethargy",
-              "mild coughing",
-              "reduced feed intake"
-            ]
-          },
-          {
-            "date": "2025-12-10",
-            "observations": [
-              "severe coughing",
-              "rattling",
-              "nasal discharge",
-              "greenish diarrhea",
-              "ruffled feathers",
-              "severe lethargy"
-            ]
-          }
-        ],
-        "egg_production": [
-          {
-            "date": "2025-12-08",
-            "count_status": "high",
-            "defect_noticed": false
-          },
-          {
-            "date": "2025-12-09",
-            "count_status": "medium",
-            "defect_noticed": false
-          },
-          {
-            "date": "2025-12-10",
-            "count_status": "low",
-            "defect_noticed": true
-          }
-        ],
-        "cctv_activity": [
-          {
-            "date": "2025-12-08",
-            "time": "14:00",
-            "activity_detected": "normal"
-          },
-          {
-            "date": "2025-12-09",
-            "time": "14:00",
-            "activity_detected": "normal"
-          },
-          {
-            "date": "2025-12-10",
-            "time": "14:00",
-            "activity_detected": "normal"
-          }
-        ],
-        "microphone_audio": [
-          {
-            "date": "2025-12-08",
-            "time": "14:00",
-            "audio_pattern": "distress_call"
-          },
-          {
-            "date": "2025-12-09",
-            "time": "14:00",
-            "audio_pattern": "wheezing"
-          },
-          {
-            "date": "2025-12-10",
-            "time": "14:00",
-            "audio_pattern": "normal"
-          }
-        ]
-      },
-      "disease_risk_analysis": {
-        "diseases_at_risk": [
-          {
-            "disease_name": "Avian Influenza",
-            "confidence_level": "high",
-            "disease_details": "Highly contagious viral disease causing severe respiratory, digestive, and sometimes nervous signs, leading to rapid, high mortality, and significant production losses in poultry."
-          },
-          {
-            "disease_name": "Newcastle Disease",
-            "confidence_level": "high",
-            "disease_details": "A highly contagious viral disease affecting the respiratory, nervous, and digestive systems of poultry, characterized by high mortality, severe clinical signs, and substantial production losses."
-          },
-          {
-            "disease_name": "Chronic Respiratory Disease",
-            "confidence_level": "medium",
-            "disease_details": "A bacterial disease caused by Mycoplasma gallisepticum, leading to chronic respiratory signs such as coughing and rales, reduced feed intake, decreased egg production, and potentially increased mortality, often exacerbated by environmental stressors or co-infections."
-          }
-        ],
-        "detailed_reasons": [
-          "Mortality spiked 0% → 15% in 3 days",
-          "Severe coughing, rattling, nasal discharge detected",
-          "Egg production dropped from high to low",
-          "Systemic signs: lethargy, ruffled feathers, reduced feed",
-          "Greenish diarrhea indicates digestive involvement"
-        ],
-        "implications_for_farmer": "This outbreak presents critical risk with 15% mortality and rapid spread potential. Avian Influenza and Newcastle Disease can cause near 100% flock mortality within days if uncontrolled. Immediate isolation and veterinary contact are essential to prevent total loss and comply with reportable disease regulations.",
-        "immediate_action_plan": [
-          "Step 1: Immediately isolate all affected birds from healthy stock",
-          "Step 2: Enforce strict farm access control - no unauthorized entry",
-          "Step 3: Halt all movement of birds, eggs, and products off-farm",
-          "Step 4: Contact veterinary authority urgently for assessment",
-          "Step 5: Store deceased birds in sealed bags for proper disposal",
-          "Step 6: Disinfect all equipment and contaminated areas",
-          "Step 7: Monitor remaining birds hourly for new symptoms"
-        ],
-        "additional_measures": [
-          "Enhance perimeter biosecurity with footbaths, PPE protocols, and visitor logs to prevent future outbreaks",
-          "Implement vaccination program post-diagnosis and source birds only from certified disease-free flocks"
-        ]
-      }
-    },
-    "message": "Compliance report generated with disease risk analysis"
-  };
-
-  const loadDemoData = () => {
-    setIsLoading(true);
-    toast.loading('Processing your farm logs...', { id: 'demo-data' });
-
-    setTimeout(() => {
-      toast.loading('Analyzing sensor data and patterns...', { id: 'demo-data' });
-    }, 1500);
-
-    setTimeout(() => {
-      toast.loading('Identifying disease risks...', { id: 'demo-data' });
-    }, 3000);
-
-    setTimeout(() => {
-      toast.success('Analysis complete!', { id: 'demo-data' });
-      setData(DEMO_DATA);
-      setActiveSection('expert');
-      setExpertSubTab('analysis');
-      setIsLoading(false);
-    }, 5000);
-  };
-
   const fetchVaccineRoadmap = async (forceRefresh = false) => {
     // If not forcing refresh, check cache first
     if (!forceRefresh) {
@@ -537,57 +326,10 @@ const ExpertSystem = () => {
 
     try {
       setIsLoadingForecast(true);
+      setForecastError('');
       toast.loading('Fetching vaccine roadmap...', { id: 'vaccine-roadmap' });
 
-      // Get farmer ID from localStorage
-      let farmerId = null;
-
-      // Try 'farmer' key (this is what AuthContext uses)
-      const farmerStr = localStorage.getItem('farmer');
-      if (farmerStr) {
-        try {
-          const farmer = JSON.parse(farmerStr);
-          farmerId = farmer.id || farmer._id || farmer.farmer_id || farmer.farmerId;
-        } catch (e) {
-          console.error('Error parsing farmer from localStorage:', e);
-        }
-      }
-
-      // Fallback: Try 'user' key
-      if (!farmerId) {
-        const userStr = localStorage.getItem('user');
-        if (userStr) {
-          try {
-            const user = JSON.parse(userStr);
-            farmerId = user._id || user.id || user.farmer_id || user.farmerId;
-          } catch (e) {
-            console.error('Error parsing user from localStorage:', e);
-          }
-        }
-      }
-
-      // Try direct keys
-      if (!farmerId) {
-        farmerId = localStorage.getItem('farmerId') || localStorage.getItem('farmer_id') ||
-          localStorage.getItem('userId') || localStorage.getItem('user_id');
-      }
-
-      console.log('Farmer ID found:', farmerId);
-      console.log('All localStorage keys:', Object.keys(localStorage));
-
-      if (!farmerId) {
-        throw new Error('Farmer ID not found in localStorage. Please ensure you are logged in.');
-      }
-
-      // Use Python backend URL for vaccine roadmap endpoint
-      const pythonBackendUrl = 'http://localhost:8000';
-      const response = await axios.post(`${pythonBackendUrl}/vaccine_roadmap_before_forecast`, {
-        id: farmerId,
-        farmer_id: farmerId,
-      });
-
-      console.log('Vaccine Roadmap Response:', response.data);
-
+      const response = await aiApi.post('/vaccine_roadmap_before_forecast', { farmer_id: currentFarmerId() });
       setVaccineRoadmap(response.data);
 
       // Save to cache
@@ -596,7 +338,8 @@ const ExpertSystem = () => {
       toast.success('Vaccine roadmap loaded!', { id: 'vaccine-roadmap' });
     } catch (error: any) {
       console.error('Error fetching vaccine roadmap:', error);
-      toast.error(error.response?.data?.message || error.message || 'Failed to fetch vaccine roadmap', {
+      setForecastError(errorMessage(error, 'The forecast could not be loaded.'));
+      toast.error(errorMessage(error, 'The forecast could not be loaded.'), {
         id: 'vaccine-roadmap',
         duration: 5000
       });
@@ -619,17 +362,13 @@ const ExpertSystem = () => {
 
     try {
       setIsLoading(true);
+      setAnalysisError('');
       toast.loading('Analyzing farm data...', { id: 'expert-analysis' });
 
-      // Use custom timeout of 45 seconds for expert-system endpoint
       const response = await api.post('/activity/expert-system', {
         start_date: startDate,
         end_date: endDate,
-      }, {
-        timeout: 45000, // 45 seconds timeout
       });
-
-      console.log('Expert System Response:', response.data);
 
       // Normalize response shape (API sometimes returns data directly, sometimes nested)
       const payload = response.data || {};
@@ -661,12 +400,8 @@ const ExpertSystem = () => {
     } catch (error: any) {
       console.error('Error fetching expert analysis:', error);
 
-      // Check if it's a timeout error
-      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
-        toast.error('Request timed out after 45 seconds. Please try again.', { id: 'expert-analysis', duration: 5000 });
-      } else {
-        toast.error(error.response?.data?.message || 'Failed to fetch analysis', { id: 'expert-analysis' });
-      }
+      setAnalysisError(errorMessage(error, 'The analysis failed.'));
+      toast.error(errorMessage(error, 'The analysis failed.'), { id: 'expert-analysis', duration: 5000 });
       setData(null);
     } finally {
       setIsLoading(false);
@@ -756,92 +491,16 @@ const ExpertSystem = () => {
       setIsLoadingNearbyAlerts(true);
       toast.loading('Fetching nearby disease alerts...', { id: 'nearby-alerts' });
 
-      // Step 1: Get farmer info from localStorage
-      let farmerId = null;
-      let farmType = 'poultry'; // default
-      let pincode = '';
-
-      const farmerStr = localStorage.getItem('farmer');
-      if (farmerStr) {
-        try {
-          const farmer = JSON.parse(farmerStr);
-          farmerId = farmer.id || farmer._id || farmer.farmer_id || farmer.farmerId;
-          farmType = farmer.species || farmer.species_type || farmer.farm_type || 'poultry';
-          pincode = farmer.pincode || '';
-        } catch (e) {
-          console.error('Error parsing farmer from localStorage:', e);
-        }
-      }
-
-      // Fallback: Try 'user' key
-      if (!farmerId) {
-        const userStr = localStorage.getItem('user');
-        if (userStr) {
-          try {
-            const user = JSON.parse(userStr);
-            farmerId = user._id || user.id || user.farmer_id || user.farmerId;
-            farmType = user.species || user.species_type || user.farm_type || 'poultry';
-            pincode = user.pincode || '';
-          } catch (e) {
-            console.error('Error parsing user from localStorage:', e);
-          }
-        }
-      }
-
-      if (!farmerId) {
-        throw new Error('Farmer ID not found. Please ensure you are logged in.');
-      }
-
-      // Step 2: Fetch alerts from node backend using farmer ID
-      const nodeBackendUrl = 'http://localhost:3000';
-      const token = localStorage.getItem('token');
-      const alertsResponse = await api.get(`${nodeBackendUrl}/sosdiseasealerts/get-all`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      const dbRecords = alertsResponse.data?.data || alertsResponse.data || [];
-      console.log(dbRecords);
-      if (!Array.isArray(dbRecords)) {
-        throw new Error('Invalid response format from alerts API');
-      }
-      console.log({
-        user_id: farmerId,
-        farm_type: farmType,
-        pincode: pincode,
-      });
-
-      // Step 3: Call Python backend with formatted data
-      const pythonBackendUrl = 'http://localhost:8000';
-      const nearbyAlertsResponse = await axios.post(`${pythonBackendUrl}/nearby_alerts`, {
-        current_farmer: {
-          user_id: farmerId,
-          farm_type: farmType,
-          pincode: pincode,
-        },
-        db_records: dbRecords,
-      });
-
-      // Extract alerts from the response structure: response.data.data.alerts
-      const responseData = nearbyAlertsResponse.data?.data || {};
-      const alertsData = responseData.alerts || [];
-      const totalAlerts = responseData.total_alerts || alertsData.length;
-
-      console.log('Nearby alerts response:', nearbyAlertsResponse.data);
-      console.log('Alerts data:', alertsData);
-      const finalAlerts = Array.isArray(alertsData) ? alertsData : [];
+      const finalAlerts = await getNearbyAlerts();
       setNearbyAlerts(finalAlerts);
 
       // Save to cache
       saveNearbyAlertsToCache(finalAlerts);
 
-      toast.success(`Found ${totalAlerts} nearby alerts`, { id: 'nearby-alerts' });
+      toast.success(`Found ${finalAlerts.length} nearby alerts`, { id: 'nearby-alerts' });
     } catch (error: any) {
       console.error('Error fetching nearby alerts:', error);
-      toast.error(
-        error.response?.data?.message || error.message || 'Failed to fetch nearby alerts',
-        { id: 'nearby-alerts', duration: 5000 }
-      );
+      toast.error(errorMessage(error, 'Nearby alerts could not be loaded.'), { id: 'nearby-alerts', duration: 5000 });
       setNearbyAlerts([]);
     } finally {
       setIsLoadingNearbyAlerts(false);
@@ -1430,6 +1089,14 @@ const ExpertSystem = () => {
               </div>
             ) : vaccineRoadmap?.data ? (
               <>
+                <div className="flex flex-wrap gap-2 text-sm text-slate-600">
+                  <span>Source: {vaccineRoadmap.data.source}. Districts at risk: {vaccineRoadmap.data.districts_at_risk.join(', ') || 'none'}.</span>
+                  {vaccineRoadmap.data.saved_copy && <DemoBadge>Saved forecast: the live source could not be reached</DemoBadge>}
+                  {vaccineRoadmap.data.demo && <DemoBadge>Standard plan: add an OpenAI key for a tailored one</DemoBadge>}
+                </div>
+                {vaccineRoadmap.data.vaccine_roadmap.length === 0 && (
+                  <p className="text-slate-600">No disease is forecast for your animals this month. Keep up the usual vaccinations.</p>
+                )}
                 {/* Compact Summary Header with Stats and Predicted Diseases */}
                 <div className="bg-gradient-to-br from-purple-50 via-violet-50 to-indigo-50 rounded-2xl border border-purple-200 p-6 shadow-sm">
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -1841,7 +1508,7 @@ const ExpertSystem = () => {
                 </div>
                 <h3 className="text-xl font-bold text-slate-600 mb-2">No Forecast Data Available</h3>
                 <p className="text-slate-500 text-center max-w-md mb-6">
-                  Unable to load vaccine roadmap. Please ensure you are logged in and try refreshing the page.
+                  {forecastError || 'Unable to load vaccine roadmap. Please ensure you are logged in and try refreshing the page.'}
                 </p>
                 <button
                   onClick={() => fetchVaccineRoadmap(true)}
@@ -1858,6 +1525,15 @@ const ExpertSystem = () => {
         {/* Expert System - Analysis Sub-tab */}
         {activeSection === 'expert' && expertSubTab === 'analysis' && (
           <div className="space-y-6">
+            {riskAnalysis?.warnings?.map((warning) => <Notice key={warning}>{warning}</Notice>)}
+            {riskAnalysis?.confirmed_diseases?.map((disease) => (
+              <Notice key={`${disease.name}-${disease.date}`}>
+                Reported in your logs on {disease.date}: {disease.name}. Follow your vet's instructions for this disease first.
+              </Notice>
+            ))}
+            {riskAnalysis?.standard_guidance && (
+              <DemoBadge>Scores are calculated from your logs. The advice text is standard guidance: add a Gemini key in Settings for a written explanation.</DemoBadge>
+            )}
             {/* Disease Risk Cards - Professional Grid */}
             {riskAnalysis?.diseases_at_risk?.length ? (
               <GlowCard glowColor="red">
@@ -1882,6 +1558,12 @@ const ExpertSystem = () => {
                           <p className="text-sm text-slate-600 leading-relaxed pl-11">
                             {disease.disease_details}
                           </p>
+                          <p className="text-sm text-slate-700 mt-3 pl-11">
+                            <strong>Rule score: {Math.round(disease.score)}%.</strong> Signs found in your logs:
+                          </p>
+                          <ul className="list-disc text-sm text-slate-600 pl-16">
+                            {disease.signs.map((sign) => <li key={sign}>{sign}</li>)}
+                          </ul>
                         </div>
                         <span className={cn(
                           'px-4 py-2 rounded-lg text-xs font-bold border-2 uppercase tracking-wide ml-4 whitespace-nowrap',
@@ -2019,6 +1701,8 @@ const ExpertSystem = () => {
             )}
           </div>
         )}
+
+        {activeSection === 'expert' && !isLoading && analysisError && <Notice>{analysisError}</Notice>}
 
         {/* Empty State - Only for Expert System tab when no data */}
         {activeSection === 'expert' && !data && !isLoading && (

@@ -64,3 +64,15 @@ exports.deleteById = async function (req, res) {
 await sensor.deleteById()
 new JsonResponse(req, res).jsonSuccess(true, new Messages().SUCCESSFULLY_DELETED)
 }
+
+exports.getMySheds = async function (req, res) {
+  const sheds = await new Sensor().getLatestBySheds(String(req.apiUser._id));
+  const data = sheds.map(({ _id, reading }) => ({
+    shed: _id || 'shed',
+    temperature: reading.temperature,
+    humidity: reading.humidity,
+    water_level: reading.water_level,
+    measured_at: `${reading.date} ${reading.time}`
+  }));
+  new JsonResponse(req, res).jsonSuccess(data, new Messages().SUCCESSFULLY_RECEIVED);
+};

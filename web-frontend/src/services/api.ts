@@ -1,30 +1,30 @@
-import axios from 'axios';
+import axios, { AxiosInstance } from 'axios';
+import { AI_AGENTS_URL, API_URL, ML_API_URL } from '../lib/config';
+import { keyHeaders, ProviderId } from '../lib/providerKeys';
 
-// Create axios instance with base configuration
-const api = axios.create({
-  baseURL: 'http://localhost:3000',
-  timeout: 10000,
-});
+// Hosted free services sleep when idle and need up to a minute to wake up
+const TIMEOUT_MS = 70000;
 
-// Add a request interceptor to include the token
-api.interceptors.request.use(
-  (config) => {
+function createClient(baseURL: string, providers: ProviderId[], sendToken: boolean): AxiosInstance {
+  const client = axios.create({ baseURL, timeout: TIMEOUT_MS });
+  client.interceptors.request.use((config) => {
     const token = localStorage.getItem('token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
+    if (sendToken && token) config.headers.Authorization = `Bearer ${token}`;
+    Object.entries(keyHeaders(providers)).forEach(([name, value]) => config.headers.set(name, value));
     return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
+  });
+  return client;
+}
 
-// Add a response interceptor to handle errors
+/** Node backend: farmers, logs, alerts, chat */
+const api = createClient(API_URL, ['gemini', 'weather', 'heygen'], true);
+/** AI service: assistant, forecast, vaccine plan, schemes */
+export const aiApi = createClient(AI_AGENTS_URL, ['openai', 'openweather'], false);
+/** Photo diagnosis */
+export const mlApi = createClient(ML_API_URL, [], false);
+
 api.interceptors.response.use(
-  (response) => {
-    return response;
-  },
+  (response) => response,
   (error) => {
     if (error.response?.status === 401) {
       // Token is invalid or expired, clear localStorage and redirect to login
@@ -35,6 +35,25 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+/** The reason a request failed, in words for the user. */
+export function errorMessage(error: any, fallback = 'Something went wrong. Please try again.'): string {
+  const data = error?.response?.data;
+  const detail = data?.message || (typeof data?.detail === 'string' ? data.detail : '');
+  if (detail) return detail;
+  if (error?.code === 'ECONNABORTED') return 'The server took too long to answer. Please try again.';
+  if (error?.code === 'ERR_NETWORK') return 'The server cannot be reached. Check your connection and try again.';
+  return fallback;
+}
+
+/** Id of the signed-in farmer, or null */
+export function currentFarmerId(): string | null {
+  try {
+    return JSON.parse(localStorage.getItem('farmer') || 'null')?.id || null;
+  } catch {
+    return null;
+  }
+}
 
 export const questionnaireAPI = {
   create: async (data: {
@@ -55,22 +74,14 @@ export const authAPI = {
   },
 
   register: async (formData: FormData) => {
-    const response = await api.post('/farmer/register', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    const response = await api.post('/farmer/register', formData);
     return response.data;
   },
 
   uploadAadhar: async (file: File) => {
     const formData = new FormData();
     formData.append('aadhar', file);
-    const response = await api.post('/farmer/onboard/upload-aadhar', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    const response = await api.post('/farmer/onboard/upload-aadhar', formData);
     return response.data;
   },
 
@@ -79,39 +90,7 @@ export const authAPI = {
     return response.data;
   },
 
-  verifyOtpAndRegister: async (registrationData: {
-    phone: string;
-    otp: string;
-    password: string;
-    name: string;
-    email?: string;
-    gender?: string;
-    category?: string;
-    annual_income?: string;
-    species_type: string;
-    state: string;
-    district: string;
-    village: string;
-    pincode: string;
-    land_size_acres?: string;
-    poultry_production_type?: string;
-    poultry_flock_size?: string;
-    poultry_housing_type?: string;
-    poultry_batching_system?: string;
-    pig_production_type?: string;
-    pig_herd_size?: string;
-    pig_housing_type?: string;
-    sensors?: string[];
-    monitoring_equipment?: string[];
-    has_loan?: boolean;
-    loan_type?: string;
-    has_insurance?: boolean;
-    insurance_type?: string;
-    biosecurity_score?: number;
-    biosecurity_compliance_level?: string;
-  }) => {
-    // Note: User specified GET but registration with body should be POST
-    // Using POST here - change to GET if backend requires it
+  verifyOtpAndRegister: async (registrationData: Record<string, unknown>) => {
     const response = await api.post('/farmer/verify-otp-and-register/', registrationData);
     return response.data;
   },

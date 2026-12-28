@@ -17,6 +17,7 @@ import VideoConference from './pages/VideoConference';
 import QRScan from './pages/QRScan';
 import ExpertSystem from './pages/ExpertSystem';
 import RiskAnalysis from './pages/RiskAnalysis';
+import Settings from './pages/Settings';
 import { useEffect } from 'react';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -233,6 +234,16 @@ const AppContent = () => {
         }
       />
       <Route
+        path="/settings"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <Settings />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/video-conference"
         element={
           <ProtectedRoute>
@@ -244,6 +255,7 @@ const AppContent = () => {
         path="/qr-scan"
         element={<QRScan />}
       />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 };

@@ -1,45 +1,20 @@
-import { SchemesResponse, Scheme } from '../types/schemes';
-
-const API_BASE_URL = 'http://localhost:8000';
+import { RecommendedScheme, Scheme, SchemesResponse } from '../types/schemes';
+import { aiApi, currentFarmerId } from './api';
 
 export const schemesApi = {
   async getAllSchemes(): Promise<Scheme[]> {
-    try {
-      console.log('Fetching schemes from:', `${API_BASE_URL}/get_all_schemes`);
-      const response = await fetch(`${API_BASE_URL}/get_all_schemes`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-      
-      console.log('Response status:', response.status);
-      
-      if (!response.ok) {
-        throw new Error(`Failed to fetch schemes: ${response.status} ${response.statusText}`);
-      }
-      
-      const data: SchemesResponse = await response.json();
-      console.log('API Response:', data);
-      
-      // Convert the object of schemes to an array
-      const schemesArray = Object.values(data.data);
-      console.log('Schemes count:', schemesArray.length);
-      
-      return schemesArray;
-    } catch (error) {
-      console.error('Error fetching schemes:', error);
-      throw error;
-    }
+    const { data } = await aiApi.get<SchemesResponse>('/get_all_schemes');
+    return Object.values(data.data);
   },
 
   async getSchemeBySlug(slug: string): Promise<Scheme | null> {
-    try {
-      const schemes = await this.getAllSchemes();
-      return schemes.find(scheme => scheme.slug === slug) || null;
-    } catch (error) {
-      console.error('Error fetching scheme:', error);
-      throw error;
-    }
-  }
+    const schemes = await this.getAllSchemes();
+    return schemes.find((scheme) => scheme.slug === slug) || null;
+  },
+
+  /** Best matches for the signed-in farmer, scored by fixed rules */
+  async getRecommendedSchemes(): Promise<RecommendedScheme[]> {
+    const { data } = await aiApi.get('/recommend_schemes', { params: { farmer_id: currentFarmerId() } });
+    return data.data;
+  },
 };

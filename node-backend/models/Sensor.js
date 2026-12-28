@@ -54,6 +54,16 @@ Sensor.prototype.getAllSensors = async function (){
   return sensorDoc
 }
 
+/** Newest environment reading per shed */
+Sensor.prototype.getLatestBySheds = async function (farmerId) {
+  return sensorsCollection.aggregate([
+    { $match: { 'sensorData.farmer_id': farmerId, 'sensorData.kind': 'environment' } },
+    { $sort: { 'sensorData.date': -1, 'sensorData.time': -1 } },
+    { $group: { _id: '$sensorData.shed', reading: { $first: '$sensorData' } } },
+    { $sort: { _id: 1 } }
+  ]).toArray();
+}
+
 Sensor.prototype.deleteById = async function (id){
  await sensorsCollection.deleteOne({_id: new ObjectId(id)})
   return 

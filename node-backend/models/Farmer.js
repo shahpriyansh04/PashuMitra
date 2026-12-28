@@ -38,16 +38,16 @@ const SpeciesSchema = new mongoose.Schema({
   species_type: { type: String, enum: ['poultry', 'pig', 'both'], required: true },
 
   poultry_details: {
-    production_type: { type: String, enum: ['broilers', 'layers', null], default: null },
+    production_type: { type: String, enum: ['broilers', 'layers', 'breeders', 'desi', 'backyard', null], default: null },
     flock_size: { type: Number, default: null },
     housing_type: { type: String, enum: ['open', 'closed', null], default: null },
-    batching_system: { type: String, enum: ['all-in-all-out', 'continuous', null], default: null }
+    batching_system: { type: String, enum: ['all-in-all-out', 'continuous', 'multi-age', null], default: null }
   },
 
   pig_details: {
-    production_type: { type: String, enum: ['breeding', 'fattening', null], default: null },
+    production_type: { type: String, enum: ['breeding', 'fattening', 'farrow-to-finish', 'farrow_to_finish', 'backyard', null], default: null },
     herd_size: { type: Number, default: null },
-    housing_type: { type: String, enum: ['open', 'closed', null], default: null }
+    housing_type: { type: String, enum: ['open', 'closed', 'indoor', 'outdoor', 'mixed', 'traditional', null], default: null }
   }
 }, { _id: false });
 
@@ -78,7 +78,13 @@ const MonitoringSchema = new mongoose.Schema({
       'smart_door',
       'rfid_gate',
       'smoke_detector',
-      'gas_leak_detector'
+      'gas_leak_detector',
+      // names used by the web sign-up form
+      'temperature_sensor',
+      'humidity_sensor',
+      'ultrasonic_sensor',
+      'cctv',
+      'microphones'
     ]
   }]
 }, { _id: false });

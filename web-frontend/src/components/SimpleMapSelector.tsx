@@ -12,19 +12,8 @@ const SimpleMapSelector: React.FC<SimpleMapSelectorProps> = ({ onAreaCalculated 
   const handleAreaSubmit = () => {
     const area = parseFloat(selectedArea);
     if (area > 0) {
-      // Create simple rectangular coordinates as placeholder
-      const lat = 10.8505; // Kerala center
-      const lng = 76.2711;
-      const offset = 0.001; // Small offset for rectangle
-      
-      const coordinates: Array<[number, number]> = [
-        [lat - offset, lng - offset],
-        [lat + offset, lng - offset],
-        [lat + offset, lng + offset],
-        [lat - offset, lng + offset]
-      ];
-      
-      onAreaCalculated(area, coordinates);
+      // No boundary was drawn, so only the area is known. The form counts in hectares.
+      onAreaCalculated(area / 2.471, []);
     }
   };
 

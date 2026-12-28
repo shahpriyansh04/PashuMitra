@@ -42,7 +42,8 @@ import {
 import FarmBoundaryMap from '../components/FarmBoundaryMap';
 import SimpleMapSelector from '../components/SimpleMapSelector';
 import { useAuth } from '../context/AuthContext';
-import { authAPI } from '../services/api';
+import { authAPI, errorMessage } from '../services/api';
+import { DemoBadge } from '../components/shared/DemoBadge';
 import { cn } from '../lib/utils';
 import toast, { Toaster } from 'react-hot-toast';
 import { GlowCard } from '../components/ui/glow-card';
@@ -153,6 +154,8 @@ const Register = () => {
     insurance_type: '' as string,
   });
   const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [demoOtp, setDemoOtp] = useState('');
+  const [isDemoAadhaar, setIsDemoAadhaar] = useState(false);
   const [mobileStep, setMobileStep] = useState(1); // 1-9 steps
   const totalMobileSteps = 9;
 
@@ -234,16 +237,18 @@ const Register = () => {
             pincode: result.data.pincode || ''
           }));
 
-          setAutoFetchComplete(true);
-          toast.success('Details extracted from Aadhaar!');
+          setIsDemoAadhaar(Boolean(result.data.demo));
+          setAutoFetchComplete(!result.data.demo);
+          toast.success(result.data.demo ? 'Sample details filled in' : 'Details extracted from Aadhaar!');
           setTimeout(() => setAutoFetchComplete(false), 3000);
         } else {
           setAadharError(result.message || 'Failed to extract data from Aadhaar');
           toast.error('Failed to extract Aadhaar details');
         }
       } catch (error) {
-        setAadharError('Error uploading Aadhaar. Please try again.');
-        toast.error('Error uploading Aadhaar');
+        const message = errorMessage(error, 'Error uploading Aadhaar. Please try again.');
+        setAadharError(message);
+        toast.error(message);
       } finally {
         setIsAutoFetching(false);
       }
@@ -256,6 +261,7 @@ const Register = () => {
     setIsAutoFetching(false);
     setAutoFetchComplete(false);
     setAadharError(null);
+    setIsDemoAadhaar(false);
 
     // Clear auto-filled data
     setFormData(prev => ({
@@ -281,13 +287,14 @@ const Register = () => {
 
       if (result.success) {
         setMobileStep(2);
-        toast.success('OTP sent successfully!', { id: 'send-otp' });
+        setDemoOtp(result.data?.demo_otp || '');
+        toast.success(result.message || 'OTP sent successfully!', { id: 'send-otp' });
       } else {
         toast.error(result.message || 'Failed to send OTP', { id: 'send-otp' });
       }
     } catch (error: any) {
       console.error('Send OTP error:', error);
-      toast.error(error.response?.data?.message || 'Failed to send OTP. Please try again.', { id: 'send-otp' });
+      toast.error(errorMessage(error, 'Failed to send OTP. Please try again.'), { id: 'send-otp' });
     } finally {
       setIsSendingOtp(false);
     }
@@ -407,8 +414,7 @@ const Register = () => {
       }
     } catch (error: any) {
       console.error('Registration error:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Registration failed. Please try again.';
-      toast.error(errorMessage, { id: 'mobile-register' });
+      toast.error(errorMessage(error, 'Registration failed. Please try again.'), { id: 'mobile-register' });
     }
   };
 
@@ -451,6 +457,11 @@ const Register = () => {
       if (formData.pincode) formDataSubmit.append('pincode', formData.pincode);
       if (formData.village) formDataSubmit.append('village', formData.village);
       if (formData.land_size_acres) formDataSubmit.append('land_size_acres', formData.land_size_acres.toString());
+
+      if (formData.farmBoundary.length) {
+        formDataSubmit.append('farm_boundary', JSON.stringify(formData.farmBoundary));
+        formDataSubmit.append('calculated_area', formData.calculatedArea.toString());
+      }
 
       // Species details
       if (formData.poultry_production_type) formDataSubmit.append('poultry_production_type', formData.poultry_production_type);
@@ -515,7 +526,7 @@ const Register = () => {
       }
     } catch (error) {
       console.error('Registration error:', error);
-      toast.error('Registration failed. Please try again.', { id: 'register' });
+      toast.error(errorMessage(error, 'Registration failed. Please try again.'), { id: 'register' });
     }
   };
 
@@ -857,6 +868,7 @@ const Register = () => {
                     Enter the 6-digit code sent to{' '}
                     <span className="font-semibold text-slate-700">+91 {mobileFormData.phone}</span>
                   </p>
+                  {demoOtp && <DemoBadge>Demo: no text message was sent. Your code is {demoOtp}</DemoBadge>}
                 </div>
 
                 <div>
@@ -1549,7 +1561,7 @@ const Register = () => {
             <BiosecurityAssessment
               onComplete={(score, complianceLevel) => {
                 setBiosecurityData({ score, complianceLevel });
-                handleMobileRegister({ score, complianceLevel });
+                return handleMobileRegister({ score, complianceLevel });
               }}
               onBack={prevMobileStep}
             />
@@ -1656,6 +1668,7 @@ const Register = () => {
                           </div>
                           <button
                             onClick={removeAadharPreview}
+                            aria-label="Remove card"
                             className="text-red-500 hover:text-red-700 transition-colors"
                           >
                             <X className="w-5 h-5" />
@@ -1681,6 +1694,12 @@ const Register = () => {
                           <div className="mt-4 flex items-center justify-center space-x-2 text-emerald-600">
                             <CheckCircle className="w-5 h-5" />
                             <span className="text-sm font-medium">Details auto-filled!</span>
+                          </div>
+                        )}
+
+                        {isDemoAadhaar && (
+                          <div className="mt-4">
+                            <DemoBadge>Demo: your card was not read. Replace the sample details below with your own.</DemoBadge>
                           </div>
                         )}
 
@@ -1820,7 +1839,7 @@ const Register = () => {
                     {formData.calculatedArea > 0 && (
                       <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
                         <p className="text-sm text-emerald-800">
-                          <strong>Calculated Area:</strong> {formData.calculatedArea.toFixed(2)} acres
+                          <strong>Calculated Area:</strong> {formData.calculatedArea.toFixed(2)} hectares ({(formData.calculatedArea * 2.471).toFixed(2)} acres)
                         </p>
                         <p className="text-xs text-emerald-600 mt-1">
                           {formData.farmBoundary.length} boundary points recorded
@@ -1838,6 +1857,7 @@ const Register = () => {
                           </h3>
                           <button
                             onClick={() => setShowMap(false)}
+                            aria-label="Close map"
                             className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
                           >
                             <X className="w-5 h-5 text-slate-500" />
@@ -2168,7 +2188,7 @@ const Register = () => {
               <BiosecurityAssessment
                 onComplete={(score, complianceLevel) => {
                   setBiosecurityData({ score, complianceLevel });
-                  handleSubmit({ score, complianceLevel });
+                  return handleSubmit({ score, complianceLevel });
                 }}
                 onBack={prevStep}
               />

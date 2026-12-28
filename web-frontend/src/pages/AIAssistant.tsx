@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Send,
   Mic,
@@ -26,14 +26,19 @@ import { ChatMessage } from '../types';
 import { GlowCard } from '../components/ui/glow-card';
 import { GradientText } from '../components/ui/sparkles-text';
 import { cn } from '../lib/utils';
+import { escapeHtml, isQuotedLine } from '../lib/pdfHighlight';
+import { aiApi, currentFarmerId, errorMessage } from '../services/api';
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
+import { DemoBadge } from '../components/shared/DemoBadge';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-const AIAssistant = () => {
-  const API_BASE_URL = 'http://localhost:8000';
-  const FARMER_ID = '6931e9d27dfdee2a44375e15';
+const SPEECH_LANGUAGES: Record<string, string> = {
+  english: 'en-IN', hindi: 'hi-IN', malayalam: 'ml-IN', punjabi: 'pa-IN', tamil: 'ta-IN', telugu: 'te-IN',
+};
 
+const AIAssistant = () => {
   type WeatherData = {
     type: 'weather';
     main: {
@@ -85,7 +90,7 @@ const AIAssistant = () => {
     }>;
   };
 
-  type APIResponse = WeatherData | WeatherWeeklyData | RAGResponse | AlertsResponse;
+  type APIResponse = (WeatherData | WeatherWeeklyData | RAGResponse | AlertsResponse) & { demo?: boolean };
   type ChatMessageWithData = ChatMessage & { data?: APIResponse };
 
   const [messages, setMessages] = useState<ChatMessageWithData[]>([
@@ -99,9 +104,10 @@ const AIAssistant = () => {
     },
   ]);
   const [inputText, setInputText] = useState('');
-  const [isRecording, setIsRecording] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('english');
   const [isLoading, setIsLoading] = useState(false);
+  const [speechError, setSpeechError] = useState('');
+  const { isRecording, start, stop } = useSpeechRecognition(SPEECH_LANGUAGES[selectedLanguage], setInputText, setSpeechError);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // PDF Preview Modal State
@@ -172,7 +178,7 @@ const AIAssistant = () => {
   );
 
   const renderWeeklyCard = (data: WeatherWeeklyData) => {
-    const dates = Object.keys(data).filter((k) => k !== 'type');
+    const dates = Object.keys(data).filter((key) => Array.isArray(data[key]));
     return (
       <div className="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm p-4 max-w-4xl">
         <div className="flex items-center gap-2 mb-3">
@@ -355,21 +361,11 @@ const AIAssistant = () => {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          farmer_id: FARMER_ID,
-          language: selectedLanguage,
-          query,
-        }),
+      const { data } = await aiApi.post<APIResponse>('/chat', {
+        farmer_id: currentFarmerId(),
+        language: selectedLanguage,
+        query,
       });
-
-      if (!response.ok) {
-        throw new Error('Failed to get response from server');
-      }
-
-      const data: APIResponse = await response.json();
       let content = '';
       if (data.type === 'weather') {
         content = `Current weather in ${data.name}`;
@@ -395,7 +391,7 @@ const AIAssistant = () => {
       const assistantMessage: ChatMessageWithData = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: 'Sorry, I encountered an error. Please try again.',
+        content: `Sorry, I could not answer that. ${errorMessage(error)}`,
         timestamp: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, assistantMessage]);
@@ -408,9 +404,11 @@ const AIAssistant = () => {
     setInputText(question);
   };
 
-  // useEffect(() => {
-  //   messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  // }, [messages]);
+  // Scroll only inside the chat box, not the whole page
+  useEffect(() => {
+    const box = messagesEndRef.current?.parentElement;
+    box?.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+  }, [messages, isLoading]);
 
   const handleSpeak = (text: string) => {
     if (!window?.speechSynthesis || !text) return;
@@ -517,6 +515,13 @@ const AIAssistant = () => {
                         )}
                         {message.role === 'assistant' && message.data && (
                           <div className="pt-3 border-t border-slate-100">
+                            {message.data.demo && (
+                              <DemoBadge>
+                                {message.data.type === 'RAG'
+                                  ? 'Demo: matching sentences from the guides, in English. Add an OpenAI key for a full answer.'
+                                  : 'Demo: sample weather, not a real reading'}
+                              </DemoBadge>
+                            )}
                             {message.data.type === 'weather' && renderWeatherCard(message.data)}
                             {message.data.type === 'weather_weekly' && renderWeeklyCard(message.data)}
                             {message.data.type === 'RAG' && renderRAGCard(message.data)}
@@ -571,7 +576,12 @@ const AIAssistant = () => {
 
                   <div className="flex items-center gap-3">
                     <button
-                      onClick={() => setIsRecording(!isRecording)}
+                      aria-label={isRecording ? 'Stop recording' : 'Speak your question'}
+                      onClick={() => {
+                        setSpeechError('');
+                        if (isRecording) stop();
+                        else start();
+                      }}
                       disabled={isLoading}
                       className={cn(
                         'w-12 h-12 rounded-xl flex items-center justify-center transition-all flex-shrink-0',
@@ -598,6 +608,7 @@ const AIAssistant = () => {
                     />
                     <button
                       onClick={handleSendMessage}
+                      aria-label="Send"
                       disabled={isLoading || !inputText.trim()}
                       className={cn(
                         'w-12 h-12 rounded-xl flex items-center justify-center transition-all flex-shrink-0',
@@ -609,6 +620,7 @@ const AIAssistant = () => {
                       <Send className="w-5 h-5" />
                     </button>
                   </div>
+                  {speechError && <p role="alert" className="mt-3 text-sm text-red-700">{speechError}</p>}
                   {isRecording && (
                     <div className="mt-3 flex items-center gap-2 px-4 py-2 bg-red-50 rounded-lg border border-red-200">
                       <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
@@ -764,65 +776,15 @@ const AIAssistant = () => {
                         const currentRef = pdfReferences[currentPdfIndex];
                         const highlightPage = currentRef?.page_number || 1;
                         const highlightKeyword = currentRef?.keyword || '';
-                        const highlightTerms = highlightKeyword ? [highlightKeyword.toLowerCase()] : [];
-                        // Increase the number of items to highlight for better visibility
-                        const highlightFollowingItems = 10;
-
-                        let textItemCounter = -1;
-                        let highlightStartIndex: number | null = null;
-                        let highlightEndIndex: number | null = null;
 
                         return (
                           <Page
                             pageNumber={highlightPage}
                             renderTextLayer
                             renderAnnotationLayer={false}
-                            customTextRenderer={(textItem) => {
-                              textItemCounter += 1;
-                              const text = textItem.str;
-                              const lowerText = text.toLowerCase().trim();
-
-                              // Check if this text item contains any part of the keyword
-                              const hitsTerm = highlightTerms.some(term => {
-                                if (!term) return false;
-                                const lowerTerm = term.toLowerCase().trim();
-
-                                // Direct match
-                                if (lowerText.includes(lowerTerm)) return true;
-
-                                // Word-by-word match for multi-word phrases
-                                const termWords = lowerTerm.split(/\s+/).filter(w => w.length > 0);
-                                if (termWords.length > 1) {
-                                  // Check if any word from the term matches
-                                  return termWords.some(word => {
-                                    // Match whole word or part of word
-                                    return lowerText === word || lowerText.includes(word);
-                                  });
-                                } else if (termWords.length === 1) {
-                                  // Single word - check if it matches
-                                  return lowerText === termWords[0] || lowerText.includes(termWords[0]);
-                                }
-
-                                return false;
-                              });
-
-                              // If we found a match, set the highlight range
-                              if (hitsTerm && highlightStartIndex === null) {
-                                highlightStartIndex = Math.max(0, textItemCounter - 2); // Start a bit before
-                                highlightEndIndex = textItemCounter + highlightFollowingItems;
-                              }
-
-                              // Check if we're in the highlight range
-                              const shouldHighlight =
-                                highlightStartIndex !== null &&
-                                highlightEndIndex !== null &&
-                                textItemCounter >= highlightStartIndex &&
-                                textItemCounter <= highlightEndIndex;
-
-                              return shouldHighlight
-                                ? `<span class="pdf-highlight">${text}</span>`
-                                : text;
-                            }}
+                            customTextRenderer={({ str }) =>
+                              isQuotedLine(str, highlightKeyword) ? `<span class="pdf-highlight">${escapeHtml(str)}</span>` : escapeHtml(str)
+                            }
                             width={900}
                             className="border-0"
                           />

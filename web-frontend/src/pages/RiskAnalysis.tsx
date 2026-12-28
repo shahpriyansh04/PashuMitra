@@ -1,4 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import api, { errorMessage } from '../services/api';
+import { FarmAlert } from '../services/farmApi';
+import { useFarmAlerts } from '../hooks/useFarmAlerts';
+import { Notice } from '../components/shared/Notice';
 import {
   Shield,
   BarChart3,
@@ -7,14 +11,14 @@ import {
   ListChecks,
 } from 'lucide-react';
 
-type AlertItem = {
-  id: string;
-  title: string;
-  desc: string;
-  action: string;
-  severity: 'Low' | 'Medium' | 'High' | 'Critical';
-  timestamp: string;
+type Severity = FarmAlert['severity'];
+
+const RECOVERY_STEPS: Record<FarmAlert['source'], string> = {
+  CCTV: 'Check the shed or gate shown by the camera, correct the problem and log what you did.',
+  DiseaseConcern: 'Separate the sick animals, call a vet and log symptoms twice a day.',
+  SOS: 'Stop visits and vehicles from that area, refresh the footbath and check your animals twice a day.',
 };
+const RESOLVED_KEY = 'resolvedAlerts';
 
 type ChecklistItem = {
   id: string;
@@ -23,40 +27,21 @@ type ChecklistItem = {
   done: boolean;
 };
 
-type UnifiedAlert = {
-  id: string;
-  source: 'SOS' | 'DiseaseConcern' | 'CCTV';
-  title: string;
-  desc: string;
-  severity?: string;
-  riskImpactScore?: number;
-  createdAt?: string;
-};
-
 const RiskAnalysis: React.FC = () => {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
   const [activeTab, setActiveTab] = useState<'realtime' | 'initial'>('realtime');
-  const [alerts, setAlerts] = useState<AlertItem[]>([
-    {
-      id: 'a1',
-      title: 'Vehicle entered without biosecurity protocol',
-      desc: 'MH40 05993 entered via Gate 2 without wheel dip.',
-      action: 'Stop the vehicle, apply wheel/undercarriage disinfection, and log the driver.',
-      severity: 'High',
-      timestamp: '2 min ago',
-    },
-    {
-      id: 'a2',
-      title: 'Footbath overdue',
-      desc: 'Footbath not cleaned in the last 3 days.',
-      action: 'Drain, scrub, refill with fresh disinfectant immediately; log refresh.',
-      severity: 'Medium',
-      timestamp: '15 min ago',
-    },
-  ]);
-  const [resolvedAlerts, setResolvedAlerts] = useState<
-    { id: string; title: string; resolvedAt: string }[]
-  >([]);
+  const { alerts: allAlerts, isLoading: isLoadingAlerts, error: alertsError } = useFarmAlerts();
+  // Kept in this browser: alert id -> title and time it was resolved
+  const [resolved, setResolved] = useState<Record<string, { title: string; resolvedAt: string }>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(RESOLVED_KEY) || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const alerts = allAlerts.filter((alert) => !resolved[alert.id]);
+  const resolvedAlerts = Object.entries(resolved)
+    .filter(([id]) => allAlerts.some((alert) => alert.id === id))
+    .map(([id, item]) => ({ id, ...item }));
 
   const [checklist, setChecklist] = useState<ChecklistItem[]>([
     { id: 'c1', label: 'Install footbath at all entry points', impact: 5, done: false },
@@ -66,129 +51,48 @@ const RiskAnalysis: React.FC = () => {
     { id: 'c5', label: 'Dedicated loading/unloading bay', impact: 3, done: false },
   ]);
 
-  const [allAlerts, setAllAlerts] = useState<UnifiedAlert[]>([]);
-  const [overallScore, setOverallScore] = useState<number>(64);
-  const [isLoadingAlerts, setIsLoadingAlerts] = useState(false);
-  const [isLoadingScore, setIsLoadingScore] = useState(false);
+  const [overallScore, setOverallScore] = useState<number | null>(null);
+  const [scoreError, setScoreError] = useState('');
+  const [isLoadingScore, setIsLoadingScore] = useState(true);
+  const [baseInitialScore, setBaseInitialScore] = useState(65);
 
-  const baseInitialScore = 65;
   const initialScore = useMemo(() => {
     const total = checklist.reduce((acc, item) => acc + (item.done ? item.impact : 0), baseInitialScore);
     return Math.min(100, total);
-  }, [checklist]);
+  }, [checklist, baseInitialScore]);
 
-  const realtimeScore = useMemo(() => {
-    const penalty =
-      allAlerts.reduce((sum, a) => sum + (Number.isFinite(Number(a.riskImpactScore)) ? Number(a.riskImpactScore) : 0), 0);
-    return Math.max(0, overallScore - penalty);
-  }, [allAlerts, overallScore]);
+  const penalty = alerts.reduce((sum, alert) => sum + alert.riskImpactScore, 0);
+  const realtimeScore = overallScore === null ? null : Math.max(0, overallScore - penalty);
 
-  const resolveAlert = (id: string) => {
-    setAlerts((prev) => prev.filter((a) => a.id !== id));
-    const resolved = alerts.find((a) => a.id === id);
-    if (resolved) {
-      setResolvedAlerts((prev) => [
-        { id, title: resolved.title, resolvedAt: new Date().toLocaleTimeString() },
-        ...prev,
-      ]);
-    }
+  const resolveAlert = (alert: FarmAlert) => {
+    const next = { [alert.id]: { title: alert.title, resolvedAt: new Date().toLocaleString() }, ...resolved };
+    setResolved(next);
+    localStorage.setItem(RESOLVED_KEY, JSON.stringify(next));
   };
 
   const toggleChecklist = (id: string) => {
     setChecklist((prev) => prev.map((item) => (item.id === id ? { ...item, done: !item.done } : item)));
   };
 
-  // Fetch overall score
   useEffect(() => {
-    const fetchScore = async () => {
-      if (!token) return;
-      setIsLoadingScore(true);
+    const loadScores = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/activity/saved-analysis`, {
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-        });
-        if (!res.ok) throw new Error('Failed to fetch score');
-        const data = await res.json();
-        const score = data?.method_name?.overall_score ?? data?.overall_score ?? 0;
-        if (Number.isFinite(Number(score))) {
-          setOverallScore(Number(score));
-        }
-      } catch (err) {
-        console.error('Error fetching score', err);
+        const { data } = await api.get('/activity/saved-analysis');
+        setOverallScore(data.method_name?.overall_score ?? null);
+        const farmerId = JSON.parse(localStorage.getItem('farmer') || '{}').id;
+        const profile = await api.get(`/farmer/get-by-id/${farmerId}`);
+        // Score of the biosecurity questions answered at sign-up
+        if (profile.data.data?.biosecurity?.score) setBaseInitialScore(profile.data.data.biosecurity.score);
+      } catch (error) {
+        setScoreError(errorMessage(error, 'The score could not be loaded.'));
       } finally {
         setIsLoadingScore(false);
       }
     };
-    fetchScore();
-  }, [token]);
+    loadScores();
+  }, []);
 
-  // Fetch alerts from three endpoints
-  useEffect(() => {
-    const fetchAlerts = async () => {
-      if (!token) return;
-      setIsLoadingAlerts(true);
-      try {
-        const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-        const headers = {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        };
-
-        const [sosRes, dcRes, cctvRes] = await Promise.all([
-          fetch(`${base}/sosdiseasealerts/get-all`, { headers }),
-          fetch(`${base}/diseaseconcern/get-all`, { headers }),
-          fetch(`${base}/cctvalert/get-all`, { headers }),
-        ]);
-
-        const sosData = sosRes.ok ? await sosRes.json() : { data: [] };
-        const dcData = dcRes.ok ? await dcRes.json() : { data: [] };
-        const cctvData = cctvRes.ok ? await cctvRes.json() : { data: [] };
-
-        const unified: UnifiedAlert[] = [
-          ...(Array.isArray(sosData.data) ? sosData.data.map((item: any) => ({
-            id: item._id || crypto.randomUUID(),
-            source: 'SOS' as const,
-            title: item.problem_reported || 'SOS Disease Alert',
-            desc: item.farm_type || '',
-            severity: item.severity,
-            riskImpactScore: item.riskImpactScore,
-            createdAt: item.reported_date || item.createdAt,
-          })) : []),
-          ...(Array.isArray(dcData.data) ? dcData.data.map((item: any) => ({
-            id: item._id || crypto.randomUUID(),
-            source: 'DiseaseConcern' as const,
-            title: item.category || 'Disease Concern',
-            desc: item.notes || '',
-            severity: item.severity,
-            riskImpactScore: item.riskImpactScore,
-            createdAt: item.createdAt,
-          })) : []),
-          ...(Array.isArray(cctvData.data) ? cctvData.data.map((item: any) => ({
-            id: item._id || crypto.randomUUID(),
-            source: 'CCTV' as const,
-            title: item.alertType || 'CCTV Alert',
-            desc: item.alertDesc || '',
-            severity: item.severity,
-            riskImpactScore: item.riskImpactScore,
-            createdAt: item.createdAt,
-          })) : []),
-        ];
-
-        setAllAlerts(unified.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()));
-      } catch (err) {
-        console.error('Error fetching alerts', err);
-      } finally {
-        setIsLoadingAlerts(false);
-      }
-    };
-
-    fetchAlerts();
-  }, [token]);
-
-  const severityColor = (severity: AlertItem['severity']) => {
+  const severityColor = (severity: Severity) => {
     switch (severity) {
       case 'Critical':
         return 'text-red-600 bg-red-100';
@@ -248,8 +152,8 @@ const RiskAnalysis: React.FC = () => {
                 <span className="text-sm uppercase tracking-wide">Real-time Compliance Score</span>
               </div>
               <div className="text-5xl font-extrabold text-slate-900 flex items-baseline gap-2">
-                {isLoadingScore ? <span className="text-xl text-slate-500">Loading...</span> : realtimeScore}
-                {!isLoadingScore && (
+                {isLoadingScore ? <span className="text-xl text-slate-500">Loading...</span> : realtimeScore ?? '–'}
+                {!isLoadingScore && realtimeScore !== null && (
                   <span className="text-sm text-slate-400 font-semibold">after risk deductions</span>
                 )}
               </div>
@@ -257,6 +161,10 @@ const RiskAnalysis: React.FC = () => {
                 Based on latest saved analysis score minus summed riskImpactScore from all alerts. Resolve alerts to
                 improve the score.
               </p>
+              {!isLoadingScore && realtimeScore === null && !scoreError && (
+                <p className="text-slate-700 mt-2">No analysis yet. Run one under Logs, Compliance.</p>
+              )}
+              {scoreError && <div className="mt-2"><Notice>{scoreError}</Notice></div>}
             </div>
             <div className="bg-gradient-to-br from-amber-50 to-white border border-amber-100 rounded-xl p-5 shadow-sm">
               <p className="text-slate-900 font-semibold">Immediate steps</p>
@@ -273,12 +181,13 @@ const RiskAnalysis: React.FC = () => {
               <AlertTriangle className="w-5 h-5 text-amber-600" />
               <span className="font-semibold">Active alerts</span>
             </div>
+            {alertsError && <Notice>{alertsError}</Notice>}
             <div className="grid md:grid-cols-2 gap-4">
               {alerts.map((alert) => (
                 <div key={alert.id} className="bg-white border border-slate-200 rounded-lg p-4 space-y-3 shadow-sm">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-xs text-slate-400">{alert.timestamp}</p>
+                      <p className="text-xs text-slate-400">{new Date(alert.createdAt).toLocaleString()}</p>
                       <h3 className="text-lg font-semibold text-slate-900">{alert.title}</h3>
                       <p className="text-slate-600 mt-1">{alert.desc}</p>
                     </div>
@@ -290,17 +199,17 @@ const RiskAnalysis: React.FC = () => {
                   </div>
                   <div className="bg-slate-50 rounded-md p-3 border border-slate-100">
                     <p className="text-sm text-slate-600">Recovery step:</p>
-                    <p className="text-sm text-slate-800 mt-1">{alert.action}</p>
+                    <p className="text-sm text-slate-800 mt-1">{RECOVERY_STEPS[alert.source]}</p>
                   </div>
                   <button
-                    onClick={() => resolveAlert(alert.id)}
+                    onClick={() => resolveAlert(alert)}
                     className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-md font-semibold transition"
                   >
                     Mark as Resolved
                   </button>
                 </div>
               ))}
-              {alerts.length === 0 && (
+              {alerts.length === 0 && !isLoadingAlerts && !alertsError && (
                 <div className="col-span-2 text-center text-slate-500 border border-slate-200 rounded-lg p-6 bg-white shadow-sm">
                   All clear. No active alerts.
                 </div>
@@ -422,7 +331,7 @@ const RiskAnalysis: React.FC = () => {
                               <td className="px-4 py-3 text-sm text-slate-600">{row.desc || '-'}</td>
                               <td className="px-4 py-3 text-sm">
                                 {row.severity ? (
-                                  <span className={`px-2 py-1 rounded-full text-xs font-semibold ${severityColor(row.severity as any)}`}>
+                                  <span className={`px-2 py-1 rounded-full text-xs font-semibold ${severityColor(row.severity)}`}>
                                     {row.severity}
                                   </span>
                                 ) : (
