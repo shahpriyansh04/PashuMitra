@@ -1811,7 +1811,7 @@ components:
       example:
         success: true
         data:
-          token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          token: "<jwt>"
           id: "507f1f77bcf86cd799439011"
           name: "Rajesh Kumar"
           role: "farmer"

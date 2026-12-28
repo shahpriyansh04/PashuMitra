@@ -306,8 +306,8 @@ def main():
     # Sample user profile (Vedica's profile)
     user_profile = {
         "personal_details": {
-            "name": "Vedica Naduvallappil Mrudul",
-            "phone": "8828250125",
+            "name": "Asha Patil",
+            "phone": "9000000000",
             "email": "",
             "gender": "female",
             "category": "General",  # Changed from OBC
@@ -315,8 +315,8 @@ def main():
         },
         "aadhar_fields": {
             "aadhaar_number": "",
-            "aadhar_name": "Vedica Naduvallappil Mrudul",
-            "aadhar_phone": "8828250125",
+            "aadhar_name": "Asha Patil",
+            "aadhar_phone": "9000000000",
             "aadhar_district": "Mumbai",
             "aadhar_state": "Maharashtra",
             "aadhar_pincode": "400066"

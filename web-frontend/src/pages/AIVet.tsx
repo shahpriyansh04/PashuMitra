@@ -59,7 +59,7 @@ const AIVet = () => {
   // HeyGen Configuration
   // TODO: Set your HeyGen access token here or via environment variable
   // You can get a token by calling: curl -X POST https://api.heygen.com/v1/streaming.create_token -H "x-api-key: <api-key>"
-  const HEYGEN_TOKEN = "sk_V2_hgu_kqDHWHu8BAL_5E6SmQ09MJWOKiiwwyEaxDvuZhqp2akv";
+  const HEYGEN_TOKEN = "";
   const AVATAR_NAME = 'Thaddeus_ProfessionalLook_public'; // From the original embed URL
   const KNOWLEDGE_BASE_ID = '342288c56d7d491495fa9936abcefac6'; // From the original embed URL
 

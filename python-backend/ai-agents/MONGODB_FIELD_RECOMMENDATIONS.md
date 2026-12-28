@@ -111,8 +111,8 @@ Based on analysis of all 6 government schemes, here are the recommended changes 
 ```json
 {
   "personal_details": {
-    "name": "Vedica Naduvallappil Mrudul",
-    "phone": "8828250125",
+    "name": "Asha Patil",
+    "phone": "9000000000",
     "email": "",
     "gender": "female",
     "category": "General",           // ← CHANGED
@@ -120,8 +120,8 @@ Based on analysis of all 6 government schemes, here are the recommended changes 
   },
   "aadhar_fields": {
     "aadhaar_number": "",
-    "aadhar_name": "Vedica Naduvallappil Mrudul",
-    "aadhar_phone": "8828250125",
+    "aadhar_name": "Asha Patil",
+    "aadhar_phone": "9000000000",
     "aadhar_district": "Mumbai",
     "aadhar_state": "Maharashtra",
     "aadhar_pincode": "400066"
@@ -175,7 +175,7 @@ Run this in MongoDB Compass or mongosh:
 
 ```javascript
 db.farmers.updateOne(
-  { phone: "8828250125" },  // Find by phone
+  { phone: "9000000000" },  // Find by phone
   {
     $set: {
       "personal_details.category": "General",

@@ -3,8 +3,8 @@ import { MapPin, Ruler, Trash2, AlertCircle } from 'lucide-react';
 
 // API Configuration
 const API_CONFIG = {
-  GOOGLE_MAPS_API_KEY: 'AIzaSyDBp1eLaRUJW_nOULzeyqmkG--bTAaY-Qw',
-  OPENWEATHER_API_KEY: '65bfebec8ffbd999fa2440866bf57def'
+  GOOGLE_MAPS_API_KEY: '',
+  OPENWEATHER_API_KEY: ''
 };
 
 declare global {

@@ -33,7 +33,7 @@ Run this in MongoDB Compass or mongosh:
 
 ```javascript
 db.farmers.updateOne(
-  { phone: "8828250125" },
+  { phone: "9000000000" },
   {
     $set: {
       "personal_details.category": "General",
