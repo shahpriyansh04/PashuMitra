@@ -5,7 +5,7 @@ Processes 3-day historical farm logs with sensor data, mortality, morbidity, and
 """
 
 from disease_rules import DISEASE_RULES, REFERENCE_RANGES
-from symptom_normalizer import GEMINI_MODEL, gemini_client, get_normalizer, provider_message
+from symptom_normalizer import ask_gemini, get_normalizer, provider_message
 from datetime import datetime
 from statistics import mean
 
@@ -586,12 +586,7 @@ Make it actionable for farmers with limited resources."""
 
         try:
 
-            response = gemini_client(api_key).models.generate_content(
-                model=GEMINI_MODEL,
-                contents=prompt
-            )
-
-            recovery_plan_text = response.text
+            recovery_plan_text = ask_gemini(api_key, prompt)
 
             return {
                 "recovery_plan": recovery_plan_text,

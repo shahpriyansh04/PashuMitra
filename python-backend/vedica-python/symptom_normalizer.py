@@ -12,10 +12,12 @@ from google import genai
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 
 
-def gemini_client(api_key):
-    """Client for one request's key. GEMINI_BASE_URL is only needed for tests."""
+def ask_gemini(api_key, prompt):
+    """Text answer of Gemini for one request's key. GEMINI_BASE_URL is only needed for tests."""
     base_url = os.getenv("GEMINI_BASE_URL")
-    return genai.Client(api_key=api_key, http_options={"base_url": base_url} if base_url else None)
+    # Keep the client in a variable: it closes its connection when it is garbage collected
+    client = genai.Client(api_key=api_key, http_options={"base_url": base_url} if base_url else None)
+    return client.models.generate_content(model=GEMINI_MODEL, contents=prompt).text or ""
 
 
 def provider_message(error):
@@ -58,8 +60,7 @@ class SymptomNormalizer:
     def _normalize_with_llm(self, observations, animal_type, api_key):
         """Use Gemini to normalize symptoms"""
         prompt = self._build_normalization_prompt(observations, animal_type)
-        response = gemini_client(api_key).models.generate_content(model=GEMINI_MODEL, contents=prompt)
-        return self._parse_llm_response(response.text)
+        return self._parse_llm_response(ask_gemini(api_key, prompt))
 
     def _build_normalization_prompt(self, observations, animal_type):
         """Build the prompt for Gemini"""
