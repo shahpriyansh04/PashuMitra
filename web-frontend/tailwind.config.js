@@ -1,3 +1,10 @@
+// One family per script, so translated pages keep the same look
+const anek = [
+  ...['Latin', 'Devanagari', 'Telugu', 'Tamil', 'Kannada', 'Malayalam', 'Gujarati', 'Gurmukhi', 'Bangla', 'Odia'].map((script) => `Anek ${script} Variable`),
+  'system-ui',
+  'sans-serif',
+];
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
@@ -5,6 +12,12 @@ export default {
   theme: {
     extend: {
       colors: {
+        ink: '#20242C',
+        stone: { DEFAULT: '#4B515C' },
+        rule: '#D3D6DB',
+        brick: { DEFAULT: '#9A4536', dark: '#7F3629', wash: '#F8F2F1' },
+        ochre: '#7C5A14',
+        leaf: '#3F6650',
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
@@ -28,8 +41,8 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
-        display: ['Cal Sans', 'Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+        sans: anek,
+        display: ['Eczar Variable', ...anek],
       },
       animation: {
         'shimmer': 'shimmer 2s linear infinite',
@@ -37,7 +50,6 @@ export default {
         'float': 'float 6s ease-in-out infinite',
         'glow': 'glow 2s ease-in-out infinite alternate',
         'border-beam': 'border-beam calc(var(--duration)*1s) infinite linear',
-        'spotlight': 'spotlight 2s ease .75s 1 forwards',
       },
       keyframes: {
         shimmer: {
@@ -54,10 +66,6 @@ export default {
         },
         'border-beam': {
           '100%': { 'offset-distance': '100%' },
-        },
-        spotlight: {
-          '0%': { opacity: 0, transform: 'translate(-72%, -62%) scale(0.5)' },
-          '100%': { opacity: 1, transform: 'translate(-50%, -40%) scale(1)' },
         },
       },
       backgroundImage: {
