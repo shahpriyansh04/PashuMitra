@@ -3,13 +3,24 @@ Symptom Normalization Module
 Uses Gemini LLM to convert natural language observations to standardized keywords
 """
 
-import os
-from google import genai
-from dotenv import load_dotenv
 import json
+import os
+import re
 
-# Load environment variables
-load_dotenv()
+from google import genai
+
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+
+
+def gemini_client(api_key):
+    """Client for one request's key. GEMINI_BASE_URL is only needed for tests."""
+    base_url = os.getenv("GEMINI_BASE_URL")
+    return genai.Client(api_key=api_key, http_options={"base_url": base_url} if base_url else None)
+
+
+def provider_message(error):
+    """Short reason of a Gemini failure, without the request in it"""
+    return str(getattr(error, "message", None) or type(error).__name__)[:200]
 
 class SymptomNormalizer:
     """
@@ -18,90 +29,38 @@ class SymptomNormalizer:
     """
     
     def __init__(self):
-        api_key = os.getenv('GEMINI_API_KEY')
-        if not api_key or api_key == 'your_gemini_api_key_here':
-            print("⚠️  WARNING: Gemini API key not configured. Using fallback keyword matching.")
-            self.client = None
-        else:
-            self.client = genai.Client(api_key=api_key)
-        
-        # Fallback keyword mappings for offline mode
+        # Keyword mappings used when there is no Gemini key, or Gemini fails
         self.keyword_mappings = self._build_fallback_mappings()
-    
-    def normalize_observations(self, observations, animal_type="poultry"):
+
+    def normalize_observations(self, observations, animal_type="poultry", api_key="", warnings=None):
         """
-        Normalize a list of observations using Gemini LLM
-        
+        Normalize a list of observations: with Gemini when a key is given, else with keywords
+
         Args:
             observations (list): Raw farmer observations in natural language
             animal_type (str): "poultry" or "pig"
-            
+            api_key (str): Gemini key of this request, may be empty
+            warnings (list): collects a message when Gemini fails, so the user sees it
+
         Returns:
             list: Standardized medical keywords
         """
-        if not observations or len(observations) == 0:
-            print(f"📝 SYMPTOM NORMALIZATION: No observations to normalize")
+        if not observations:
             return []
-        
-        print(f"\n{'='*80}")
-        print(f"🔄 SYMPTOM NORMALIZATION START")
-        print(f"{'='*80}")
-        print(f"📥 Input: {len(observations)} raw observations")
-        for i, obs in enumerate(observations, 1):
-            print(f"   {i}. {obs}")
-        print(f"🐔 Animal type: {animal_type}")
-        
-        # Try LLM normalization first
-        if self.client:
+        if api_key:
             try:
-                print(f"\n🤖 Attempting Gemini LLM normalization...")
-                result = self._normalize_with_llm(observations, animal_type)
-                print(f"✅ LLM normalization successful!")
-                return result
-            except Exception as e:
-                print(f"❌ LLM normalization failed: {e}")
-                print(f"⚠️  Falling back to keyword matching...")
-        else:
-            print(f"⚠️  Gemini API not configured. Using fallback keyword matching...")
-        
-        # Fallback to keyword matching
-        result = self._normalize_with_fallback(observations)
-        print(f"\n✅ Fallback normalization complete")
-        return result
-    
-    def _normalize_with_llm(self, observations, animal_type):
+                return self._normalize_with_llm(observations, animal_type, api_key)
+            except Exception as error:
+                if warnings is not None:
+                    warnings.append(f"Gemini could not read the symptoms ({provider_message(error)}). Keyword matching was used instead.")
+        return self._normalize_with_fallback(observations)
+
+    def _normalize_with_llm(self, observations, animal_type, api_key):
         """Use Gemini to normalize symptoms"""
-        
-        print(f"\n📋 Building Gemini prompt...")
-        # Construct the prompt
         prompt = self._build_normalization_prompt(observations, animal_type)
-        print(f"✅ Prompt constructed ({len(prompt)} chars)")
-        
-        # Call Gemini API
-        print(f"\n🌐 Calling Gemini API...")
-        print(f"   Model: gemini-2.0-flash-exp")
-        print(f"   Input observations: {len(observations)}")
-        
-        response = self.client.models.generate_content(
-            model="gemini-2.0-flash-exp",
-            contents=prompt
-        )
-        
-        print(f"✅ Gemini API response received ({len(response.text)} chars)")
-        print(f"📄 Raw response preview: {response.text[:200]}...")
-        
-        # Parse response
-        print(f"\n🔍 Parsing LLM response...")
-        normalized = self._parse_llm_response(response.text)
-        
-        print(f"✅ Parsing successful!")
-        print(f"📊 LLM normalized {len(observations)} observations → {len(normalized)} keywords:")
-        for i, keyword in enumerate(normalized, 1):
-            print(f"   {i}. {keyword}")
-        print(f"{'='*80}")
-        
-        return normalized
-    
+        response = gemini_client(api_key).models.generate_content(model=GEMINI_MODEL, contents=prompt)
+        return self._parse_llm_response(response.text)
+
     def _build_normalization_prompt(self, observations, animal_type):
         """Build the prompt for Gemini"""
         
@@ -259,11 +218,8 @@ Return ONLY the JSON array with NO explanation:"""
             else:
                 return []
                 
-        except json.JSONDecodeError as e:
-            print(f"⚠️  JSON parsing failed: {e}")
-            print(f"Raw response: {response_text}")
+        except json.JSONDecodeError:
             # Fallback: extract quoted strings
-            import re
             matches = re.findall(r'"([^"]+)"', response_text)
             return [m.lower().strip() for m in matches]
     
@@ -277,7 +233,7 @@ Return ONLY the JSON array with NO explanation:"""
             # Check against all known mappings
             for standard_keyword, variations in self.keyword_mappings.items():
                 for variation in variations:
-                    if variation in obs_lower:
+                    if self._mentions(obs_lower, variation):
                         normalized.append(standard_keyword)
                         break
         
@@ -291,6 +247,14 @@ Return ONLY the JSON array with NO explanation:"""
         
         return result
     
+    @staticmethod
+    def _mentions(text, variation):
+        """Whole-word match for Latin text: "red" must not match "reduced" or "tired"."""
+        if variation.isascii():
+            return re.search(rf"\b{re.escape(variation)}", text) is not None and (
+                len(variation) > 4 or re.search(rf"\b{re.escape(variation)}\b", text) is not None)
+        return variation in text
+
     def _build_fallback_mappings(self):
         """Build fallback keyword mappings for offline mode"""
         return {
@@ -306,14 +270,14 @@ Return ONLY the JSON array with NO explanation:"""
             
             # Poultry - Diarrhea
             "greenish diarrhea": ["green", "हरा", "hara", "greenish", "green poop", "green waste"],
-            "bloody diarrhea": ["bloody", "blood", "red", "खूनी", "khooni", "laal", "लाल", "orange", "red poop", "red tatti", "laal tatti", "blood in waste"],
+            "bloody diarrhea": ["bloody", "blood", "खूनी", "khooni", "orange droppings", "red droppings", "red poop", "red stool", "लाल मल", "red tatti", "laal tatti", "blood in waste"],
             "brown diarrhea": ["brown", "भूरा", "bhoora", "chocolate", "चॉकलेट", "chocolate colored", "dark brown", "brown poop"],
             
             # Poultry - Respiratory
             "foamy eyes": ["foamy eyes", "झागदार आंखें", "foam eyes", "eye foam", "आंख में झाग"],
             "nasal discharge": ["nasal", "nose", "नाक", "naak", "runny nose", "snot"],
             "gasping": ["gasping", "हांफना", "haafna", "mouth breathing", "open mouth"],
-            "respiratory distress": ["respiratory distress", "breathing problem", "difficulty breathing", "सांस लेने में दिक्कत"],
+            "respiratory distress": ["respiratory distress", "wheezing", "breathing problem", "difficulty breathing", "सांस लेने में दिक्कत"],
             "coughing": ["coughing", "खांसी", "khaansi", "cough", "noisy breathing", "noisy_coughing"],
             "rattling sounds": ["rattling", "gurgling", "घरघराहट", "ghargharahat", "rales"],
             
@@ -322,8 +286,8 @@ Return ONLY the JSON array with NO explanation:"""
             "deformed eggs": ["deformed", "विकृत", "vikrit", "abnormal", "weird eggs", "strange eggs"],
             
             # Poultry - General
-            "lethargy": ["lethargic", "weak", "कमजोर", "kamzor", "tired", "सुस्त", "sust", "inactive"],
-            "loss of appetite": ["not eating", "नहीं खा रहा", "nahin kha raha", "no appetite", "भूख नहीं", "bhook nahin", "refusing food", "won't eat", "feed refusal"],
+            "lethargy": ["lethargic", "lethargy", "weak", "कमजोर", "kamzor", "tired", "सुस्त", "sust", "inactive"],
+            "loss of appetite": ["not eating", "loss of appetite", "reduced feed", "नहीं खा रहा", "nahin kha raha", "no appetite", "भूख नहीं", "bhook nahin", "refusing food", "won't eat", "feed refusal"],
             
             # Pig - Skin
             "red skin": ["red skin", "लाल त्वचा", "laal twacha", "purple skin", "बैंगनी", "baingani"],
@@ -331,7 +295,7 @@ Return ONLY the JSON array with NO explanation:"""
             "red belly": ["red belly", "लाल पेट", "laal pet", "purple belly", "purple abdomen"],
             
             # Pig - GI
-            "bloody diarrhea": ["bloody", "blood", "खूनी", "khooni", "red", "लाल", "laal", "red poop", "laal potty", "blood in stool"],
+            "bloody diarrhea": ["bloody", "blood", "खूनी", "khooni", "red droppings", "लाल मल", "red poop", "red stool", "laal potty", "blood in stool"],
             "vomiting": ["vomiting", "उल्टी", "ulti", "throwing up", "vomit"],
             "constipation": ["constipation", "कब्ज", "kabz", "hard stool", "can't poop", "hard pellets", "hard feces"],
             "diarrhea": ["diarrhea", "दस्त", "dast", "loose", "watery", "पतला", "patla", "watery feces", "loose stool", "loose stools", "yellowish diarrhea", "yellow poop"],
