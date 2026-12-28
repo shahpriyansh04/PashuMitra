@@ -131,7 +131,7 @@ const SchemeDetail = () => {
           <AlertCircle className="w-12 h-12 text-rose-500 mx-auto mb-4" />
           <p className="text-slate-600 font-medium mb-4">{error || 'Scheme not found'}</p>
           <button
-            onClick={() => navigate('/government-schemes')}
+            onClick={() => navigate('/schemes')}
             className="px-6 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-medium hover:shadow-lg hover:shadow-emerald-500/30 transition-all"
           >
             Back to Schemes
@@ -146,7 +146,7 @@ const SchemeDetail = () => {
       <div className="max-w-5xl mx-auto space-y-6">
         {/* Back Button */}
         <button
-          onClick={() => navigate('/government-schemes')}
+          onClick={() => navigate('/schemes')}
           className="flex items-center gap-2 text-slate-600 hover:text-slate-800 transition-colors"
         >
           <ArrowLeft className="w-5 h-5" />

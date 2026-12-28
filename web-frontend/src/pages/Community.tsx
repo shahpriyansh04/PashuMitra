@@ -1,9 +1,71 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { DemoBadge } from '../components/shared/DemoBadge';
 import { Heart, MessageCircle, Share2, Send, MapPin, TrendingUp, Award, Users, Star, ArrowLeft } from 'lucide-react';
 
 type TabType = 'feed' | 'chat' | 'vet';
 
+interface Post {
+  id: string;
+  author: { name: string; location: string };
+  timestamp: string;
+  content: string;
+  likes: number;
+  comments: number;
+  shares: number;
+  imageUrl?: string;
+}
+
+const INITIAL_POSTS: Post[] = [
+  {
+    id: '1',
+    author: { name: 'Rajesh Kumar', location: 'Wayanad, Kerala' },
+    timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    content: "Just completed my first batch of 2000 broilers with the new automated feeding system! The results are incredible - 15% better feed conversion ratio and uniform growth across the flock. The birds reached market weight 3 days earlier than expected. For fellow farmers considering automation, the initial investment pays off within 6 months. The key is maintaining proper calibration and having backup systems. Anyone interested in the technical details, feel free to ask. Also sharing some photos of the setup and the healthy birds ready for market.",
+    likes: 47,
+    comments: 12,
+    shares: 8,
+    imageUrl: '/Broiler.jpg'
+  },
+  {
+    id: '2',
+    author: { name: 'Priya Menon', location: 'Thrissur, Kerala' },
+    timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
+    content: "Monsoon biosecurity tips that saved my farm this season! 🌧️ After losing 200 birds last year due to monsoon-related diseases, I implemented strict protocols this time. Key changes: 1) Upgraded drainage system with proper slopes, 2) Installed additional ventilation fans for humidity control, 3) Changed bedding material twice weekly instead of monthly, 4) Implemented footbaths with disinfectant at all entry points, 5) Started using probiotics in drinking water. Result: Zero mortality this monsoon season! The investment was worth every rupee. Sharing detailed cost breakdown and supplier contacts with anyone who needs it.",
+    likes: 89,
+    comments: 23,
+    shares: 15,
+    imageUrl: '/monsoon.jpg'
+  }
+];
+
 const Community = () => {
+  const { farmer } = useAuth();
+  // The feed has no server yet: new posts and likes last until the page is reloaded
+  const [posts, setPosts] = useState(INITIAL_POSTS);
+  const [likedIds, setLikedIds] = useState<string[]>([]);
+  const [newPhotoUrl, setNewPhotoUrl] = useState('');
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const addPost = () => {
+    if (!newPostText.trim()) return;
+    setPosts([{
+      id: String(Date.now()),
+      author: { name: farmer?.name || 'You', location: farmer?.pincode || '' },
+      timestamp: new Date().toISOString(),
+      content: newPostText.trim(),
+      likes: 0,
+      comments: 0,
+      shares: 0,
+      imageUrl: newPhotoUrl || undefined,
+    }, ...posts]);
+    setNewPostText('');
+    setNewPhotoUrl('');
+  };
+
+  const toggleLike = (id: string) =>
+    setLikedIds(likedIds.includes(id) ? likedIds.filter((liked) => liked !== id) : [...likedIds, id]);
+
   const [activeTab, setActiveTab] = useState<TabType>('feed');
   const [newPostText, setNewPostText] = useState('');
   const [activeChatGroup, setActiveChatGroup] = useState<string | null>(null);
@@ -26,6 +88,7 @@ const Community = () => {
       <div>
         <h1 className="text-3xl font-bold text-slate-800">Community</h1>
         <p className="text-slate-600 mt-1">Connect, learn, and grow with fellow farmers</p>
+        <div className="mt-2"><DemoBadge>Demo: sample posts and chats. What you write stays on this page and is not sent to anyone.</DemoBadge></div>
       </div>
 
       <div className="bg-white rounded-lg shadow-md border border-slate-200">
@@ -61,10 +124,22 @@ const Community = () => {
                   className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent resize-none"
                 ></textarea>
                 <div className="flex items-center justify-between mt-3">
-                  <button className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200 rounded-lg">
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    aria-label="Photo for your post"
+                    className="hidden"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) setNewPhotoUrl(URL.createObjectURL(file));
+                    }}
+                  />
+                  <button onClick={() => photoInputRef.current?.click()} className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200 rounded-lg">
                     Add Photo
                   </button>
-                  <button className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium">
+                  {newPhotoUrl && <img src={newPhotoUrl} alt="Selected" className="h-12 rounded" />}
+                  <button onClick={addPost} className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium">
                     Post
                   </button>
                 </div>
@@ -73,28 +148,7 @@ const Community = () => {
               {/* Two-column layout: posts + right sidebar widgets */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 space-y-4">
-                  {[
-                    {
-                      id: '1',
-                      author: { name: 'Rajesh Kumar', location: 'Wayanad, Kerala' },
-                      timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-                      content: "Just completed my first batch of 2000 broilers with the new automated feeding system! The results are incredible - 15% better feed conversion ratio and uniform growth across the flock. The birds reached market weight 3 days earlier than expected. For fellow farmers considering automation, the initial investment pays off within 6 months. The key is maintaining proper calibration and having backup systems. Anyone interested in the technical details, feel free to ask. Also sharing some photos of the setup and the healthy birds ready for market.",
-                      likes: 47,
-                      comments: 12,
-                      shares: 8,
-                      imageUrl: '/Broiler.jpg'
-                    },
-                    {
-                      id: '2',
-                      author: { name: 'Priya Menon', location: 'Thrissur, Kerala' },
-                      timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
-                      content: "Monsoon biosecurity tips that saved my farm this season! 🌧️ After losing 200 birds last year due to monsoon-related diseases, I implemented strict protocols this time. Key changes: 1) Upgraded drainage system with proper slopes, 2) Installed additional ventilation fans for humidity control, 3) Changed bedding material twice weekly instead of monthly, 4) Implemented footbaths with disinfectant at all entry points, 5) Started using probiotics in drinking water. Result: Zero mortality this monsoon season! The investment was worth every rupee. Sharing detailed cost breakdown and supplier contacts with anyone who needs it.",
-                      likes: 89,
-                      comments: 23,
-                      shares: 15,
-                      imageUrl: '/monsoon.jpg'
-                    }
-                  ].map((post) => (
+                  {posts.map((post) => (
                     <div key={post.id} className="bg-white border border-slate-200 rounded-lg p-6">
                       <div className="flex items-center space-x-3 mb-4">
                         <div className="w-12 h-12 bg-gradient-to-br from-green-400 to-emerald-500 rounded-full flex items-center justify-center text-white font-bold">
@@ -122,9 +176,9 @@ const Community = () => {
                       )}
 
                       <div className="flex items-center space-x-6 pt-3 border-t border-slate-200">
-                        <button className="flex items-center space-x-2 text-slate-600 hover:text-red-600">
+                        <button onClick={() => toggleLike(post.id)} aria-label="Like" aria-pressed={likedIds.includes(post.id)} className="flex items-center space-x-2 text-slate-600 hover:text-red-600">
                           <Heart className="w-5 h-5" />
-                          <span className="text-sm">{post.likes}</span>
+                          <span className="text-sm">{post.likes + (likedIds.includes(post.id) ? 1 : 0)}</span>
                         </button>
                         <button className="flex items-center space-x-2 text-slate-600 hover:text-blue-600">
                           <MessageCircle className="w-5 h-5" />

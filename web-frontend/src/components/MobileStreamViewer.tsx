@@ -1,10 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Monitor, User, AlertCircle, Video, Check, Loader2, Signal, Camera, Copy } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { Monitor, User, AlertCircle, Check, Loader2, Signal, Camera, Copy } from 'lucide-react';
 import io from 'socket.io-client';
-import { cn } from '../lib/utils';
-
-// Signaling server URL
-const SIGNALING_SERVER_URL = 'https://haematoxylic-kyndall-lightheadedly.ngrok-free.dev';
+import { API_URL } from '../lib/config';
 
 export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
   const [mode, setMode] = useState<'select' | 'camera' | 'viewer'>('select');
@@ -14,7 +11,6 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
   const [isConnected, setIsConnected] = useState(false);
   const [model, setModel] = useState<any>(null);
   const [modelLoading, setModelLoading] = useState(false);
-  const [detections, setDetections] = useState<any[]>([]);
   const [peopleCount, setPeopleCount] = useState(0);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -33,37 +29,12 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
       const loadModel = async () => {
         setModelLoading(true);
         try {
-          // Load TensorFlow.js
-          if (!(window as any).tf) {
-            await new Promise((resolve, reject) => {
-              const script = document.createElement('script');
-              script.src = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0/dist/tf.min.js';
-              script.onload = resolve;
-              script.onerror = reject;
-              document.body.appendChild(script);
-            });
-          }
-
-          // Load COCO-SSD
-          if (!(window as any).cocoSsd) {
-            await new Promise((resolve, reject) => {
-              const script = document.createElement('script');
-              script.src = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js';
-              script.onload = resolve;
-              script.onerror = reject;
-              document.body.appendChild(script);
-            });
-          }
-
-          // Load the model
-          if ((window as any).cocoSsd) {
-            const loadedModel = await (window as any).cocoSsd.load();
-            setModel(loadedModel);
-            console.log('Detection model loaded successfully');
-          }
+          // The detector is large, so it is loaded only here
+          const [tf, cocoSsd] = await Promise.all([import('@tensorflow/tfjs'), import('@tensorflow-models/coco-ssd')]);
+          await tf.ready();
+          setModel(await cocoSsd.load({ base: 'lite_mobilenet_v2' }));
         } catch (err: any) {
-          setError('Failed to load detection model: ' + err.message);
-          console.error('Model loading error:', err);
+          setError(`The video works, but people cannot be counted: the detection model did not load (${err.message}).`);
         } finally {
           setModelLoading(false);
         }
@@ -74,23 +45,13 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
 
   // Initialize Socket.io
   useEffect(() => {
-    socketRef.current = io(SIGNALING_SERVER_URL, {
-      transports: ['polling', 'websocket'],
-      transportOptions: {
-        polling: {
-          extraHeaders: {
-            "ngrok-skip-browser-warning": true
-          }
-        }
-      }
-    });
+    // The Node backend passes the connection messages between the two devices
+    socketRef.current = io(API_URL);
+    socketRef.current.on('connect_error', () => setError('The server cannot be reached.'));
 
-    socketRef.current.on('connect', () => {
-      console.log('Connected to signaling server');
-    });
+    socketRef.current.on('connect', () => setError(''));
 
     socketRef.current.on('disconnect', () => {
-      console.log('Disconnected from signaling server');
       setIsConnected(false);
     });
 
@@ -102,7 +63,6 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
   // Start object detection when streaming begins (Viewer Mode)
   useEffect(() => {
     if (isStreaming && model && mode === 'viewer') {
-      console.log('Starting object detection...');
       detectObjects();
     }
     return () => {
@@ -203,7 +163,6 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
 
       // Wait for viewer to join
       socketRef.current.on('user-connected', async () => {
-        console.log("Viewer joined, creating offer...");
         await setupPeerConnection(newRoomId, true, stream);
       });
 
@@ -243,7 +202,6 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
 
     // Wait for Offer from Camera
     socketRef.current.on('offer', async (offer: any) => {
-      console.log('Received offer, creating answer...');
       await setupPeerConnection(inputRoomId, false, null, offer);
     });
 
@@ -280,7 +238,6 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
         const predictions = await model.detect(video);
         const people = predictions.filter((pred: any) => pred.class === 'person');
 
-        setDetections(people);
         setPeopleCount(people.length);
 
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -323,8 +280,8 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
     setIsConnected(false);
     setRoomId('');
     setInputRoomId('');
+    ['user-connected', 'offer', 'answer', 'ice-candidate'].forEach((event) => socketRef.current?.off(event));
     setPeopleCount(0);
-    setDetections([]);
     setError('');
     iceCandidatesQueue.current = [];
   };
@@ -363,6 +320,7 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
                 <input
                   type="text"
                   placeholder="Room ID"
+                  aria-label="Room ID"
                   value={inputRoomId}
                   onChange={(e) => setInputRoomId(e.target.value.toUpperCase())}
                   className="flex-1 px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-center font-mono uppercase text-sm focus:outline-none focus:border-blue-500"
@@ -416,7 +374,7 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
               <div className="flex items-center gap-2 bg-blue-500/20 backdrop-blur-md border border-blue-500/30 px-3 py-1.5 rounded-lg">
                 <span className="text-xs text-blue-200">Room ID:</span>
                 <span className="font-mono font-bold text-sm text-white">{roomId}</span>
-                <button onClick={copyToClipboard} className="ml-2 text-white/80 hover:text-white">
+                <button onClick={copyToClipboard} aria-label="Copy room ID" className="ml-2 text-white/80 hover:text-white">
                   {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                 </button>
               </div>
@@ -429,6 +387,8 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
               </div>
             )}
           </div>
+
+          {error && <p role="alert" className="absolute bottom-20 left-4 right-4 z-20 rounded-lg bg-black/70 p-3 text-sm text-white">{error}</p>}
 
           {/* Video Area */}
           <div className="relative flex-1 bg-black overflow-hidden flex items-center justify-center">

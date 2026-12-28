@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Landmark,
   Sparkles,
@@ -8,7 +8,9 @@ import {
   ArrowRight,
   ExternalLink
 } from 'lucide-react';
-import { Scheme } from '../types/schemes';
+import { RecommendedScheme, Scheme } from '../types/schemes';
+import { errorMessage } from '../services/api';
+import { Notice } from '../components/shared/Notice';
 import { schemesApi } from '../services/schemesApi';
 import { GlowCard } from '../components/ui/glow-card';
 import { GradientText } from '../components/ui/sparkles-text';
@@ -19,19 +21,31 @@ const GovernmentSchemes = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [recommended, setRecommended] = useState<RecommendedScheme[] | null>(null);
+  const [isRecommending, setIsRecommending] = useState(false);
+  const [recommendError, setRecommendError] = useState('');
+
+  const handleRecommend = async () => {
+    setIsRecommending(true);
+    setRecommendError('');
+    try {
+      setRecommended(await schemesApi.getRecommendedSchemes());
+    } catch (err) {
+      setRecommendError(errorMessage(err, 'Recommendations could not be loaded.'));
+    } finally {
+      setIsRecommending(false);
+    }
+  };
+
   useEffect(() => {
     const fetchSchemes = async () => {
       try {
-        console.log('GovernmentSchemes: Starting fetch...');
         setLoading(true);
         setError(null);
         const data = await schemesApi.getAllSchemes();
-        console.log('GovernmentSchemes: Received schemes:', data.length);
         setSchemes(data);
       } catch (err) {
-        console.error('GovernmentSchemes: Error:', err);
-        const errorMessage = err instanceof Error ? err.message : 'Failed to load schemes. Please try again later.';
-        setError(errorMessage);
+        setError(errorMessage(err, 'Failed to load schemes. Please try again later.'));
       } finally {
         setLoading(false);
       }
@@ -93,7 +107,7 @@ const GovernmentSchemes = () => {
               </p>
             </div>
           </div>
-          <button className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold shadow-lg shadow-amber-500/30 hover:shadow-xl hover:shadow-amber-500/40 transition-all">
+          <button onClick={handleRecommend} disabled={isRecommending} className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold shadow-lg shadow-amber-500/30 hover:shadow-xl hover:shadow-amber-500/40 transition-all">
             <Sparkles className="w-5 h-5" />
             <span>Recommend Schemes</span>
           </button>
@@ -123,6 +137,30 @@ const GovernmentSchemes = () => {
             </div>
           </div>
         </GlowCard>
+
+        {recommendError && <Notice>{recommendError}</Notice>}
+        {recommended && (
+          <section aria-labelledby="recommended-heading" className="space-y-3">
+            <h2 id="recommended-heading" className="text-xl font-bold text-slate-800">Recommended for your farm</h2>
+            <p className="text-sm text-slate-600">
+              Scored with fixed rules from your profile: animals, state, category, income and farm size. Schemes you cannot apply for are left out.
+            </p>
+            {recommended.length === 0 && <p className="text-slate-700">No scheme in the list fits your profile.</p>}
+            <ol className="space-y-3">
+              {recommended.map((scheme) => (
+                <li key={scheme.slug} className="rounded-xl border border-slate-200 bg-white p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Link to={`/schemes/${scheme.slug}`} className="font-semibold text-emerald-700 underline">{scheme.schemeName}</Link>
+                    <span className="text-sm font-medium text-slate-700">{scheme.score} points</span>
+                  </div>
+                  <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+                    {[...scheme.matching_criteria, ...scheme.missing_criteria].map((reason) => <li key={reason}>{reason}</li>)}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
 
         {/* Schemes Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

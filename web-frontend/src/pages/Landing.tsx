@@ -250,7 +250,7 @@ const Landing = () => {
                   Start Free Trial
                   <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </Link>
-                <button className="group px-8 py-4 text-base font-semibold text-white bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-all flex items-center gap-2 backdrop-blur-sm">
+                <button onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' })} className="group px-8 py-4 text-base font-semibold text-white bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-all flex items-center gap-2 backdrop-blur-sm">
                   <Play className="w-5 h-5 text-emerald-400" />
                   Watch Demo
                 </button>

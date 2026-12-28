@@ -1,35 +1,112 @@
-import { useState } from 'react';
+import { ChangeEvent, useEffect, useRef, useState } from 'react';
+import { DemoBadge } from '../components/shared/DemoBadge';
+import { Notice } from '../components/shared/Notice';
+import { Animal, describeDiagnosis, diagnosePhoto, Diagnosis, reportDiagnosis } from '../services/photoApi';
+import { errorMessage } from '../services/api';
 import { Camera, AlertCircle, ExternalLink } from 'lucide-react';
+
+interface PhotoOptionsProps {
+  animal: Animal;
+  onAnimalChange: (animal: Animal) => void;
+  onUpload: (event: ChangeEvent<HTMLInputElement>) => void;
+}
+
+const PhotoOptions = ({ animal, onAnimalChange, onUpload }: PhotoOptionsProps) => (
+  <div className="mt-6 flex flex-wrap items-end justify-center gap-4 text-left text-sm text-slate-700">
+    <label>
+      Photo of
+      <select value={animal} onChange={(event) => onAnimalChange(event.target.value as Animal)} className="ml-2 rounded-lg border border-slate-300 px-3 py-2">
+        <option value="chicken">Chicken droppings</option>
+        <option value="pig">Pig skin</option>
+      </select>
+    </label>
+    <label>
+      Or upload a photo
+      <input type="file" accept="image/*" onChange={onUpload} className="ml-2" />
+    </label>
+  </div>
+);
 
 const Gamification = () => {
   const [cameraActive, setCameraActive] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
-  const [analysisResult, setAnalysisResult] = useState<any>(null);
+  const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
+  const [animal, setAnimal] = useState<Animal>('chicken');
+  const [photoUrl, setPhotoUrl] = useState('');
+  const [error, setError] = useState('');
+  const [reportStatus, setReportStatus] = useState('');
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const analysisResult = diagnosis && describeDiagnosis(diagnosis);
 
-  const handleOpenCamera = () => {
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+  };
+
+  useEffect(() => stopCamera, []);
+  useEffect(() => () => URL.revokeObjectURL(photoUrl), [photoUrl]);
+
+  const handleOpenCamera = async () => {
     setCameraActive(true);
-    setTimeout(() => {
-      setAnalyzing(true);
-      setTimeout(() => {
-        setAnalyzing(false);
-        setAnalysisResult({
-          disease: 'Avian Influenza (Suspected)',
-          confidence: 78,
-          symptoms: [
-            'Swollen purple comb',
-            'Mild eye irritation',
-            'Lethargic behavior',
-          ],
-          recommendations: [
-            'Isolate the affected chicken immediately',
-            'Monitor body temperature every 2 hours',
-            'Provide supportive care with clean water and feed',
-            'Consult a veterinarian for confirmation and treatment',
-            'Increase biosecurity measures for the entire flock',
-          ],
-        });
-      }, 3000);
-    }, 1000);
+    setError('');
+    try {
+      streamRef.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      if (videoRef.current) videoRef.current.srcObject = streamRef.current;
+    } catch {
+      setError('The camera could not be opened. Allow access in your browser, or upload a photo.');
+    }
+  };
+
+  const analyzePhoto = async (photo: Blob) => {
+    stopCamera();
+    setPhotoUrl(URL.createObjectURL(photo));
+    setDiagnosis(null);
+    setReportStatus('');
+    setError('');
+    setAnalyzing(true);
+    try {
+      setDiagnosis(await diagnosePhoto(animal, photo));
+    } catch (reason) {
+      setError(errorMessage(reason, 'The photo could not be analysed.'));
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const takePhoto = () => {
+    const video = videoRef.current;
+    if (!video?.videoWidth) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d')?.drawImage(video, 0, 0);
+    canvas.toBlob((blob) => blob && analyzePhoto(blob), 'image/jpeg', 0.9);
+  };
+
+  const uploadPhoto = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setCameraActive(true);
+    analyzePhoto(file);
+  };
+
+  const closeCamera = () => {
+    stopCamera();
+    setCameraActive(false);
+    setDiagnosis(null);
+    setPhotoUrl('');
+    setError('');
+  };
+
+  const handleReport = async () => {
+    if (!diagnosis) return;
+    try {
+      await reportDiagnosis(diagnosis);
+      setReportStatus('Saved to your disease concerns. Contact a vet from the Vet page.');
+    } catch (reason) {
+      setError(errorMessage(reason, 'The report could not be saved.'));
+    }
   };
 
   const handleFrameVR = () => {
@@ -85,6 +162,7 @@ const Gamification = () => {
               >
                 Open Camera
               </button>
+              <PhotoOptions animal={animal} onAnimalChange={setAnimal} onUpload={uploadPhoto} />
             </div>
           )}
 
@@ -93,48 +171,28 @@ const Gamification = () => {
               <div className="lg:col-span-2">
                 <div className="bg-slate-900 rounded-lg aspect-video flex items-center justify-center relative overflow-hidden">
                   <div className="absolute inset-0 bg-gradient-to-br from-slate-800 to-slate-900"></div>
-                  <div className="relative z-10 text-center">
-                    {!analyzing && !analysisResult && (
-                      <>
-                        <Camera className="w-16 h-16 text-slate-400 mx-auto mb-4 animate-pulse" />
-                        <p className="text-slate-300 text-lg">Camera Feed Active</p>
-                        <p className="text-slate-500 text-sm mt-2">
-                          Point camera at animal for analysis
-                        </p>
-                      </>
-                    )}
-                    {analyzing && (
-                      <>
-                        <div className="w-16 h-16 border-4 border-green-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-                        <p className="text-green-400 text-lg">Analyzing...</p>
-                        <p className="text-slate-400 text-sm mt-2">
-                          Detecting symptoms and health indicators
-                        </p>
-                      </>
-                    )}
-                    {analysisResult && (
-                      <div className="text-left max-w-lg mx-auto">
-                        <img
-                          src="https://images.pexels.com/photos/1108099/pexels-photo-1108099.jpeg"
-                          alt="Chicken"
-                          className="w-full rounded-lg mb-4"
-                        />
-                      </div>
-                    )}
-                  </div>
+                  {photoUrl ? (
+                    <img src={photoUrl} alt="Your photo" className="relative z-10 h-full w-full object-contain" />
+                  ) : (
+                    <video ref={videoRef} autoPlay playsInline muted aria-label="Camera view" className="relative z-10 h-full w-full object-contain" />
+                  )}
+                  {analyzing && (
+                    <p role="status" className="absolute z-20 rounded-lg bg-black/70 px-4 py-2 text-lg text-green-400">Analyzing...</p>
+                  )}
+                  {!photoUrl && (
+                    <button onClick={takePhoto} className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2 rounded-lg bg-white px-6 py-3 font-medium text-slate-800">
+                      Take photo
+                    </button>
+                  )}
 
-                  <div className="absolute top-4 left-4 flex items-center space-x-2">
+                  <div className="absolute top-4 left-4 z-20 flex items-center space-x-2">
                     <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
-                    <span className="text-white text-sm font-medium">Live</span>
+                    <span className="text-white text-sm font-medium">{photoUrl ? 'Photo' : 'Live'}</span>
                   </div>
 
-                  <div className="absolute top-4 right-4">
+                  <div className="absolute top-4 right-4 z-20">
                     <button
-                      onClick={() => {
-                        setCameraActive(false);
-                        setAnalysisResult(null);
-                        setAnalyzing(false);
-                      }}
+                      onClick={closeCamera}
                       className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-medium"
                     >
                       Close Camera
@@ -150,7 +208,8 @@ const Gamification = () => {
                     Analysis Panel
                   </h3>
 
-                  {!analysisResult && !analyzing && (
+                  {error && <Notice>{error}</Notice>}
+                  {!analysisResult && !analyzing && !error && (
                     <div className="text-center py-8">
                       <p className="text-slate-500 text-sm">
                         Point your camera at an animal to begin real-time health analysis
@@ -170,6 +229,7 @@ const Gamification = () => {
 
                   {analysisResult && (
                     <div className="space-y-6">
+                      {analysisResult.demo && <DemoBadge>Sample result: your photo was not analysed. The trained model is not installed.</DemoBadge>}
                       <div>
                         <div className="flex items-center justify-between mb-2">
                           <span className="text-sm font-medium text-slate-700">
@@ -222,7 +282,13 @@ const Gamification = () => {
                         </ul>
                       </div>
 
-                      <button className="w-full px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium">
+                      {analysisResult.demo && <p className="text-sm text-slate-600">A sample result cannot be saved as a report.</p>}
+                      {reportStatus && <p role="status" className="text-sm text-emerald-700">{reportStatus}</p>}
+                      <button
+                        onClick={handleReport}
+                        disabled={analysisResult.demo || Boolean(reportStatus)}
+                        className="w-full px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium disabled:opacity-50"
+                      >
                         Save Report & Notify Vet
                       </button>
                     </div>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MapPin, Ruler, Trash2, AlertCircle } from 'lucide-react';
 import { distanceKm, LatLng, polygonAreaHectares } from '../lib/geo';
 import { getGoogleMapsKey } from '../lib/providerKeys';
@@ -72,25 +72,26 @@ const FarmBoundaryMap: React.FC<FarmBoundaryMapProps> = ({ pincode, onAreaCalcul
       .finally(() => setIsLoading(false));
   }, [pincode, testPincode, attempt]);
 
-  const updatePoints = useCallback((next: LatLng[]) => {
+  // The newest points, also between two quick clicks before the page is redrawn
+  const pointsRef = useRef<LatLng[]>([]);
+
+  const updatePoints = (next: LatLng[]) => {
+    pointsRef.current = next;
     setPoints(next);
     onAreaCalculated(parseFloat(polygonAreaHectares(next).toFixed(2)), next);
-  }, [onAreaCalculated]);
+  };
 
   const addPoint = (point: LatLng) => {
-    if (isDrawing) updatePoints([...points, point]);
+    const last = pointsRef.current[pointsRef.current.length - 1];
+    // The second click of a double-click lands on the same spot
+    const isRepeat = last && distanceKm(last, point) < 0.001;
+    if (isDrawing && !isRepeat) updatePoints([...pointsRef.current, point]);
   };
 
-  const movePoint = useCallback((index: number, point: LatLng) => {
-    updatePoints(points.map((old, i) => (i === index ? point : old)));
-  }, [points, updatePoints]);
+  const movePoint = (index: number, point: LatLng) =>
+    updatePoints(pointsRef.current.map((old, i) => (i === index ? point : old)));
 
-  /** A double-click also counts as two clicks, so the last point is there twice */
-  const finishDrawing = () => {
-    if (!isDrawing) return;
-    setIsDrawing(false);
-    updatePoints(points.filter((point, i) => i === 0 || distanceKm(point, points[i - 1]) > 0.0005));
-  };
+  const finishDrawing = () => setIsDrawing(false);
 
   const clearPolygon = () => updatePoints([]);
 

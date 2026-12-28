@@ -38,6 +38,7 @@ const Education = () => {
   const [quizScore, setQuizScore] = useState(0);
   const [flippedCards, setFlippedCards] = useState<Set<string>>(new Set());
   const [flashcardPage, setFlashcardPage] = useState(0);
+  const [playingId, setPlayingId] = useState<string | null>(null);
   const [selectedLanguage, setSelectedLanguage] = useState<'english' | 'hindi'>('english');
 
   const sampleQuiz: Quiz = {
@@ -200,6 +201,10 @@ const Education = () => {
                     {/* Full Height Image */}
                     <img
                       src={flashcardImages[globalIdx] || flashcardImages[0]}
+                      onError={(event) => {
+                        // Offline or blocked: use the picture that ships with the app
+                        if (!event.currentTarget.src.endsWith('/Broiler.jpg')) event.currentTarget.src = '/Broiler.jpg';
+                      }}
                       alt="Flashcard illustration"
                       className="w-full h-full object-cover"
                     />
@@ -285,6 +290,19 @@ const Education = () => {
     );
   };
 
+  /** Reads the capsule aloud with the browser's voice; a second click stops it */
+  const playCapsule = (capsule: (typeof mockAudioCapsules)[number]) => {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    if (playingId === capsule.id) return setPlayingId(null);
+    const isHindi = selectedLanguage === 'hindi';
+    const utterance = new SpeechSynthesisUtterance(isHindi ? capsule.contentHindi : capsule.content);
+    utterance.lang = isHindi ? 'hi-IN' : 'en-IN';
+    utterance.onend = () => setPlayingId(null);
+    window.speechSynthesis.speak(utterance);
+    setPlayingId(capsule.id);
+  };
+
   const renderAudioCapsules = () => (
     <GlowCard glowColor="green" className="mb-8">
       <div className="flex items-center justify-between mb-6">
@@ -324,9 +342,12 @@ const Education = () => {
       </div>
       <div className="space-y-3">
         {mockAudioCapsules.map((capsule) => (
-          <div
+          <button
+            type="button"
             key={capsule.id}
-            className="flex items-center gap-4 p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-all group cursor-pointer border border-slate-200"
+            onClick={() => playCapsule(capsule)}
+            aria-pressed={playingId === capsule.id}
+            className="w-full text-left flex items-center gap-4 p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-all group cursor-pointer border border-slate-200"
           >
             <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
               <Volume2 className="w-5 h-5 text-white" />
@@ -343,7 +364,7 @@ const Education = () => {
               <Clock className="w-4 h-4" />
               <span className="text-sm">{capsule.duration}s</span>
             </div>
-          </div>
+          </button>
         ))}
       </div>
     </GlowCard>

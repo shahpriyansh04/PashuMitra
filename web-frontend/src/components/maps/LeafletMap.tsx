@@ -19,6 +19,9 @@ interface LeafletMapProps {
   onMovePoint?: (index: number, point: LatLng) => void;
 }
 
+// Shared empty list, so a map without markers is not redrawn on every render
+const NONE: never[] = [];
+
 const dot = L.divIcon({
   className: '',
   html: '<div style="width:14px;height:14px;border-radius:50%;background:#059669;border:2px solid #fff;box-shadow:0 0 3px #0008"></div>',
@@ -27,10 +30,11 @@ const dot = L.divIcon({
 });
 
 /** OpenStreetMap, no key needed */
-export const LeafletMap = ({ center, zoom, label, markers = [], polygon = [], onClick, onDoubleClick, onMovePoint }: LeafletMapProps) => {
+export const LeafletMap = ({ center, zoom, label, markers = NONE, polygon = NONE, onClick, onDoubleClick, onMovePoint }: LeafletMapProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
+  const isEditable = Boolean(onMovePoint);
   const handlers = useRef({ onClick, onDoubleClick, onMovePoint });
   handlers.current = { onClick, onDoubleClick, onMovePoint };
 
@@ -67,13 +71,13 @@ export const LeafletMap = ({ center, zoom, label, markers = [], polygon = [], on
     });
     if (polygon.length > 1) L.polygon(polygon, { color: '#059669', weight: 3, fillOpacity: 0.3 }).addTo(layer);
     polygon.forEach((point, index) => {
-      const marker = L.marker(point, { icon: dot, draggable: Boolean(onMovePoint), title: `Point ${index + 1}` }).addTo(layer);
+      const marker = L.marker(point, { icon: dot, draggable: isEditable, title: `Point ${index + 1}` }).addTo(layer);
       marker.on('dragend', () => {
         const { lat, lng } = marker.getLatLng();
         handlers.current.onMovePoint?.(index, [lat, lng]);
       });
     });
-  }, [markers, polygon, onMovePoint]);
+  }, [markers, polygon, isEditable]);
 
   return <div ref={containerRef} role="application" aria-label={label} className="z-0 h-full w-full bg-slate-200" />;
 };
