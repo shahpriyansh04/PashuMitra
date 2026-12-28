@@ -1,8 +1,9 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Mic, Stethoscope } from 'lucide-react';
+import { Mic } from 'lucide-react';
 import { useSpeechRecognition } from '../../hooks/useSpeechRecognition';
 import { aiApi, currentFarmerId, errorMessage } from '../../services/api';
 import { DemoBadge } from './DemoBadge';
+import { Loading } from './Loading';
 import { Notice } from './Notice';
 import { VetNotice } from './VetNotice';
 
@@ -53,34 +54,33 @@ export const DemoConsultation = ({ onEnd }: { onEnd: () => void }) => {
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="consultation-title" className="fixed inset-0 z-[10000] flex flex-col bg-slate-900">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-4">
-        <div className="flex items-center gap-3">
-          <Stethoscope className="h-6 w-6 text-emerald-600" aria-hidden />
-          <h2 id="consultation-title" className="text-xl font-bold text-slate-800">AI Veterinarian Consultation</h2>
+    <div role="dialog" aria-modal="true" aria-labelledby="consultation-title" className="fixed inset-0 z-[10000] flex flex-col bg-white text-ink">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b-[1.5px] border-ink px-4 py-3 sm:px-6 lg:px-9">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+          <h2 id="consultation-title" className="font-display text-2xl font-medium leading-tight">AI Veterinarian Consultation</h2>
           <DemoBadge>Demo: the talking video avatar needs a HeyGen key</DemoBadge>
         </div>
-        <button onClick={onEnd} className="rounded-xl bg-red-600 px-6 py-3 font-semibold text-white">End Consultation</button>
+        <button onClick={onEnd} className="btn-outline">End Consultation</button>
       </div>
-      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 overflow-hidden p-6">
-        <ol aria-live="polite" className="flex-1 space-y-4 overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 overflow-hidden px-4 py-5 sm:px-6">
+        <ol aria-live="polite" className="flex-1 space-y-5 overflow-y-auto">
           {turns.map((turn, index) => (
             <li key={index} className={turn.speaker === 'farmer' ? 'text-right' : ''}>
-              <p className="text-xs text-slate-400">{turn.speaker === 'farmer' ? 'You' : 'AI vet'}</p>
-              <p className={`inline-block max-w-[85%] whitespace-pre-line rounded-lg px-4 py-3 text-left ${turn.speaker === 'farmer' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-800'}`}>
+              <p className="mb-1 text-sm text-stone">{turn.speaker === 'farmer' ? 'You' : 'AI vet'}</p>
+              <p className={`inline-block max-w-[90%] whitespace-pre-line px-4 py-3 text-left leading-relaxed ${turn.speaker === 'farmer' ? 'bg-ink text-white' : 'border border-rule'}`}>
                 {turn.text.replace(/\*\*/g, '')}
               </p>
             </li>
           ))}
-          {isAnswering && <li className="text-slate-300">Looking through the guides...</li>}
+          {isAnswering && <li><Loading>Looking through the guides...</Loading></li>}
         </ol>
         {error && <Notice>{error}</Notice>}
-        <form onSubmit={ask} className="flex gap-2">
+        <form onSubmit={ask} className="flex gap-2.5">
           <button
             type="button"
             onClick={() => (speech.isRecording ? speech.stop() : speech.start())}
             aria-label={speech.isRecording ? 'Stop recording' : 'Speak'}
-            className={`rounded-lg px-4 text-white ${speech.isRecording ? 'bg-red-600' : 'bg-slate-700'}`}
+            className={speech.isRecording ? 'btn-primary px-3.5' : 'btn-outline px-3.5'}
           >
             <Mic className="h-5 w-5" />
           </button>
@@ -89,11 +89,9 @@ export const DemoConsultation = ({ onEnd }: { onEnd: () => void }) => {
             onChange={(event) => setText(event.target.value)}
             aria-label="Describe the problem"
             placeholder="Describe the problem"
-            className="min-w-0 flex-1 rounded-lg px-4 py-3"
+            className="field min-w-0 flex-1"
           />
-          <button type="submit" disabled={!text.trim() || isAnswering} className="rounded-lg bg-emerald-600 px-6 font-semibold text-white disabled:opacity-50">
-            Ask
-          </button>
+          <button type="submit" disabled={!text.trim() || isAnswering} className="btn-primary">Ask</button>
         </form>
         <VetNotice />
       </div>

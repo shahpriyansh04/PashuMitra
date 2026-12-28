@@ -1,17 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { ReactNode, useEffect, useMemo, useState } from 'react';
 import api, { errorMessage } from '../services/api';
 import { FarmAlert } from '../services/farmApi';
 import { useFarmAlerts } from '../hooks/useFarmAlerts';
 import { Notice } from '../components/shared/Notice';
-import {
-  Shield,
-  BarChart3,
-  AlertTriangle,
-  CheckCircle,
-  ListChecks,
-} from 'lucide-react';
-
-type Severity = FarmAlert['severity'];
+import { CheckCircle2 } from 'lucide-react';
+import { Loading } from '../components/shared/Loading';
+import { PageHead } from '../components/shared/PageHead';
+import { SeverityLabel } from '../components/shared/SeverityLabel';
+import { Tabs } from '../components/shared/Tabs';
 
 const RECOVERY_STEPS: Record<FarmAlert['source'], string> = {
   CCTV: 'Check the shed or gate shown by the camera, correct the problem and log what you did.',
@@ -26,6 +22,51 @@ type ChecklistItem = {
   impact: number;
   done: boolean;
 };
+
+const TABS = [
+  { id: 'realtime', label: 'Real-time Score' },
+  { id: 'initial', label: 'Initial Score' },
+] as const;
+
+const ALERT_TABLES = [
+  { label: 'SOS Disease Alerts', source: 'SOS' },
+  { label: 'Disease Concerns', source: 'DiseaseConcern' },
+  { label: 'CCTV Alerts', source: 'CCTV' },
+] as const;
+
+interface ScorePanelProps {
+  title: string;
+  score: number | null;
+  loading?: boolean;
+  suffix?: string;
+  stepsTitle: string;
+  steps: string[];
+  children: ReactNode;
+}
+
+const ScorePanel = ({ title, score, loading, suffix, stepsTitle, steps, children }: ScorePanelProps) => (
+  <div className="grid border-b border-rule md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+    <section className="py-6 md:pr-8">
+      <h2 className="font-semibold">{title}</h2>
+      {loading ? (
+        <Loading className="py-4">Loading...</Loading>
+      ) : (
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-3">
+          <span className="font-display text-5xl font-medium leading-tight">{score ?? '–'}</span>
+          {suffix && score !== null && <span className="text-stone">{suffix}</span>}
+        </p>
+      )}
+      <div aria-hidden className="mb-4 mt-2 h-1.5 bg-rule"><div className="h-full bg-ink transition-[width] duration-200" style={{ width: `${score ?? 0}%` }} /></div>
+      <div className="max-w-[70ch] leading-normal text-stone">{children}</div>
+    </section>
+    <section className="border-rule py-6 max-md:border-t md:border-l md:pl-8">
+      <h2 className="font-semibold">{stepsTitle}</h2>
+      <ul className="mt-2 list-disc space-y-1.5 pl-5 leading-normal marker:text-stone">
+        {steps.map((step) => <li key={step}>{step}</li>)}
+      </ul>
+    </section>
+  </div>
+);
 
 const RiskAnalysis: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'realtime' | 'initial'>('realtime');
@@ -92,268 +133,142 @@ const RiskAnalysis: React.FC = () => {
     loadScores();
   }, []);
 
-  const severityColor = (severity: Severity) => {
-    switch (severity) {
-      case 'Critical':
-        return 'text-red-600 bg-red-100';
-      case 'High':
-        return 'text-orange-600 bg-orange-100';
-      case 'Medium':
-        return 'text-amber-600 bg-amber-100';
-      default:
-        return 'text-emerald-700 bg-emerald-100';
-    }
-  };
-
   return (
-    <div className="p-6 space-y-6 bg-slate-50 min-h-screen">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-full bg-amber-100 text-amber-600 shadow-sm border border-amber-200">
-            <Shield className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">Risk Analysis</h1>
-            <p className="text-sm text-slate-500">
-              Real-time risk posture and baseline compliance improvements.
-            </p>
-          </div>
-        </div>
-        <div className="flex gap-2 bg-white rounded-lg p-1 border border-slate-200 shadow-sm">
-          <button
-            onClick={() => setActiveTab('realtime')}
-            className={`px-4 py-2 rounded-md font-semibold ${
-              activeTab === 'realtime'
-                ? 'bg-amber-500 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Real-time Score
-          </button>
-          <button
-            onClick={() => setActiveTab('initial')}
-            className={`px-4 py-2 rounded-md font-semibold ${
-              activeTab === 'initial'
-                ? 'bg-amber-500 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Initial Score
-          </button>
-        </div>
-      </div>
+    <div>
+      <PageHead title="Risk Analysis" note="Real-time risk posture and baseline compliance improvements." />
+      <Tabs tabs={TABS} active={activeTab} onChange={setActiveTab} />
 
       {activeTab === 'realtime' && (
-        <div className="space-y-6">
-          <div className="grid md:grid-cols-3 gap-4">
-            <div className="md:col-span-2 bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
-              <div className="flex items-center gap-2 text-amber-600 mb-2">
-                <BarChart3 className="w-5 h-5" />
-                <span className="text-sm uppercase tracking-wide">Real-time Compliance Score</span>
-              </div>
-              <div className="text-5xl font-extrabold text-slate-900 flex items-baseline gap-2">
-                {isLoadingScore ? <span className="text-xl text-slate-500">Loading...</span> : realtimeScore ?? '–'}
-                {!isLoadingScore && realtimeScore !== null && (
-                  <span className="text-sm text-slate-400 font-semibold">after risk deductions</span>
-                )}
-              </div>
-              <p className="text-slate-500 mt-2">
-                Based on latest saved analysis score minus summed riskImpactScore from all alerts. Resolve alerts to
-                improve the score.
-              </p>
-              {!isLoadingScore && realtimeScore === null && !scoreError && (
-                <p className="text-slate-700 mt-2">No analysis yet. Run one under Logs, Compliance.</p>
-              )}
-              {scoreError && <div className="mt-2"><Notice>{scoreError}</Notice></div>}
-            </div>
-            <div className="bg-gradient-to-br from-amber-50 to-white border border-amber-100 rounded-xl p-5 shadow-sm">
-              <p className="text-slate-900 font-semibold">Immediate steps</p>
-              <ul className="mt-3 space-y-2 text-slate-600 text-sm list-disc list-inside">
-                <li>Stop non-compliant vehicle entries; disinfect wheels/undercarriage.</li>
-                <li>Refresh footbath disinfectant and record the change.</li>
-                <li>Ensure PPE is available and enforced at all checkpoints.</li>
-              </ul>
-            </div>
-          </div>
+        <>
+          <ScorePanel
+            title="Real-time Compliance Score"
+            score={isLoadingScore ? null : realtimeScore}
+            loading={isLoadingScore}
+            suffix="after risk deductions"
+            stepsTitle="Immediate steps"
+            steps={[
+              'Stop non-compliant vehicle entries; disinfect wheels/undercarriage.',
+              'Refresh footbath disinfectant and record the change.',
+              'Ensure PPE is available and enforced at all checkpoints.',
+            ]}
+          >
+            <p>
+              Based on latest saved analysis score minus summed riskImpactScore from all alerts. Resolve alerts to
+              improve the score.
+            </p>
+            {!isLoadingScore && realtimeScore === null && !scoreError && (
+              <p className="mt-2 text-ink">No analysis yet. Run one under Logs, Compliance.</p>
+            )}
+            {scoreError && <div className="mt-3"><Notice>{scoreError}</Notice></div>}
+          </ScorePanel>
 
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 text-slate-800">
-              <AlertTriangle className="w-5 h-5 text-amber-600" />
-              <span className="font-semibold">Active alerts</span>
-            </div>
+          <section className="pt-9">
+            <h2 className="section-title mb-3">Active alerts</h2>
             {alertsError && <Notice>{alertsError}</Notice>}
-            <div className="grid md:grid-cols-2 gap-4">
+            {isLoadingAlerts && <Loading>Loading alerts...</Loading>}
+            <ul className="border-b border-rule">
               {alerts.map((alert) => (
-                <div key={alert.id} className="bg-white border border-slate-200 rounded-lg p-4 space-y-3 shadow-sm">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-xs text-slate-400">{new Date(alert.createdAt).toLocaleString()}</p>
-                      <h3 className="text-lg font-semibold text-slate-900">{alert.title}</h3>
-                      <p className="text-slate-600 mt-1">{alert.desc}</p>
+                <li key={alert.id} className="grid gap-x-8 gap-y-3 border-t border-rule py-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] lg:items-start">
+                  <div>
+                    <div className="flex flex-wrap items-start justify-between gap-x-4 lg:justify-start">
+                      <h3 className="font-semibold">{alert.title}</h3>
+                      <SeverityLabel severity={alert.severity} />
                     </div>
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-semibold ${severityColor(alert.severity)}`}
-                    >
-                      {alert.severity}
-                    </span>
+                    <p className="mt-0.5 leading-normal">{alert.desc}</p>
+                    <p className="mt-0.5 text-stone">{new Date(alert.createdAt).toLocaleString()}</p>
                   </div>
-                  <div className="bg-slate-50 rounded-md p-3 border border-slate-100">
-                    <p className="text-sm text-slate-600">Recovery step:</p>
-                    <p className="text-sm text-slate-800 mt-1">{RECOVERY_STEPS[alert.source]}</p>
+                  <div className="leading-normal">
+                    <p className="text-stone">Recovery step:</p>
+                    <p>{RECOVERY_STEPS[alert.source]}</p>
                   </div>
-                  <button
-                    onClick={() => resolveAlert(alert)}
-                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-md font-semibold transition"
-                  >
-                    Mark as Resolved
-                  </button>
-                </div>
+                  <button onClick={() => resolveAlert(alert)} className="btn-outline">Mark as Resolved</button>
+                </li>
               ))}
               {alerts.length === 0 && !isLoadingAlerts && !alertsError && (
-                <div className="col-span-2 text-center text-slate-500 border border-slate-200 rounded-lg p-6 bg-white shadow-sm">
-                  All clear. No active alerts.
-                </div>
+                <li className="border-t border-rule py-4 text-stone">All clear. No active alerts.</li>
               )}
-            </div>
-          </div>
+            </ul>
+          </section>
 
           {resolvedAlerts.length > 0 && (
-            <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
-              <div className="flex items-center gap-2 text-slate-800 mb-3">
-                <CheckCircle className="w-5 h-5 text-emerald-500" />
-                <span className="font-semibold">Recently resolved</span>
-              </div>
-              <div className="space-y-2">
+            <section className="pt-9">
+              <h2 className="section-title mb-3">Recently resolved</h2>
+              <ul className="border-b border-rule">
                 {resolvedAlerts.map((item) => (
-                  <div key={item.id} className="flex items-center justify-between text-sm text-slate-700">
-                    <span>{item.title}</span>
-                    <span className="text-slate-400">{item.resolvedAt}</span>
-                  </div>
+                  <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-6 border-t border-rule py-2.5">
+                    <span className="flex items-center gap-2.5"><CheckCircle2 className="h-[18px] w-[18px] text-leaf" aria-hidden />{item.title}</span>
+                    <span className="text-stone">{item.resolvedAt}</span>
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ul>
+            </section>
           )}
-        </div>
+        </>
       )}
 
       {activeTab === 'initial' && (
-        <div className="space-y-6">
-          <div className="grid md:grid-cols-3 gap-4">
-            <div className="md:col-span-2 bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
-              <div className="flex items-center gap-2 text-amber-600 mb-2">
-                <BarChart3 className="w-5 h-5" />
-                <span className="text-sm uppercase tracking-wide">Initial Compliance Score</span>
-              </div>
-              <div className="text-5xl font-extrabold text-slate-900">{initialScore}</div>
-              <p className="text-slate-500 mt-2">
-                Base score: {baseInitialScore}. Complete checklist items to raise your baseline up to 100.
-              </p>
-            </div>
-            <div className="bg-gradient-to-br from-amber-50 to-white border border-amber-100 rounded-xl p-5 shadow-sm">
-              <p className="text-slate-900 font-semibold">Guidance</p>
-              <ul className="mt-3 space-y-2 text-slate-600 text-sm list-disc list-inside">
-                <li>Prioritize perimeter control and entry hygiene.</li>
-                <li>Log visitors and enforce PPE usage consistently.</li>
-                <li>Keep equipment sanitation on a daily cadence.</li>
-              </ul>
-            </div>
-          </div>
+        <>
+          <ScorePanel
+            title="Initial Compliance Score"
+            score={initialScore}
+            stepsTitle="Guidance"
+            steps={[
+              'Prioritize perimeter control and entry hygiene.',
+              'Log visitors and enforce PPE usage consistently.',
+              'Keep equipment sanitation on a daily cadence.',
+            ]}
+          >
+            <p>Base score: {baseInitialScore}. Complete checklist items to raise your baseline up to 100.</p>
+          </ScorePanel>
 
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 text-slate-800">
-              <ListChecks className="w-5 h-5 text-amber-600" />
-              <span className="font-semibold">Improvement checklist</span>
-            </div>
-            <div className="grid md:grid-cols-2 gap-3">
+          <section className="pt-9">
+            <h2 className="section-title mb-3">Improvement checklist</h2>
+            <ul className="grid gap-x-10 border-b border-rule md:grid-cols-2">
               {checklist.map((item) => (
-                <label
-                  key={item.id}
-                  className="flex items-start gap-3 bg-white border border-slate-200 rounded-lg p-3 cursor-pointer hover:border-slate-300 shadow-sm"
-                >
-                  <input
-                    type="checkbox"
-                    checked={item.done}
-                    onChange={() => toggleChecklist(item.id)}
-                    className="mt-1 h-5 w-5 accent-amber-500"
-                  />
-                  <div>
-                    <p className="text-slate-900 font-semibold">{item.label}</p>
-                    <p className="text-xs text-slate-500">Adds {item.impact} points</p>
-                  </div>
-                </label>
+                <li key={item.id} className="border-t border-rule">
+                  <label className="flex min-h-[48px] cursor-pointer items-center gap-3 py-2 hover:text-brick">
+                    <input type="checkbox" checked={item.done} onChange={() => toggleChecklist(item.id)} className="check" />
+                    <span className="flex-1 font-medium">{item.label}</span>
+                    <span className="flex-none text-stone">Adds {item.impact} points</span>
+                  </label>
+                </li>
               ))}
-            </div>
-          </div>
+            </ul>
+          </section>
 
-          {[
-            { label: 'SOS Disease Alerts', source: 'SOS' as const },
-            { label: 'Disease Concerns', source: 'DiseaseConcern' as const },
-            { label: 'CCTV Alerts', source: 'CCTV' as const },
-          ].map(({ label, source }) => {
+          {ALERT_TABLES.map(({ label, source }) => {
             const rows = allAlerts.filter((a) => a.source === source);
             return (
-              <div key={source} className="space-y-3">
-                <div className="flex items-center gap-2 text-slate-800">
-                  <AlertTriangle className="w-5 h-5 text-amber-600" />
-                  <span className="font-semibold">{label}</span>
-                </div>
-                <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
-                  <div className="overflow-auto">
-                    <table className="min-w-full divide-y divide-slate-200">
-                      <thead className="bg-slate-50">
-                        <tr>
-                          <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Title</th>
-                          <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Description</th>
-                          <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Severity</th>
-                          <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Risk Impact</th>
-                          <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Created</th>
-                        </tr>
+              <section key={source} className="pt-9">
+                <h2 className="section-title mb-2">{label}</h2>
+                {isLoadingAlerts ? (
+                  <Loading className="border-t border-rule py-3">Loading alerts...</Loading>
+                ) : rows.length === 0 ? (
+                  <p className="border-y border-rule py-3 text-stone">No alerts found.</p>
+                ) : (
+                  <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+                    <table className="table-ruled min-w-[720px]">
+                      <thead>
+                        <tr><th>Title</th><th>Description</th><th>Severity</th><th className="text-right">Risk Impact</th><th>Created</th></tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {isLoadingAlerts && (
-                          <tr>
-                            <td className="px-4 py-3 text-sm text-slate-500" colSpan={5}>
-                              Loading alerts...
-                            </td>
+                      <tbody>
+                        {rows.map((row) => (
+                          <tr key={row.id}>
+                            <td className="font-semibold">{row.title}</td>
+                            <td>{row.desc || '-'}</td>
+                            <td>{row.severity ? <SeverityLabel severity={row.severity} /> : '-'}</td>
+                            <td className="text-right tabular-nums">{Number.isFinite(Number(row.riskImpactScore)) ? row.riskImpactScore : '-'}</td>
+                            <td className="whitespace-nowrap text-stone">{row.createdAt ? new Date(row.createdAt).toLocaleString() : '-'}</td>
                           </tr>
-                        )}
-                        {!isLoadingAlerts && rows.length === 0 && (
-                          <tr>
-                            <td className="px-4 py-3 text-sm text-slate-500" colSpan={5}>
-                              No alerts found.
-                            </td>
-                          </tr>
-                        )}
-                        {!isLoadingAlerts &&
-                          rows.map((row) => (
-                            <tr key={row.id} className="hover:bg-slate-50">
-                              <td className="px-4 py-3 text-sm text-slate-800">{row.title}</td>
-                              <td className="px-4 py-3 text-sm text-slate-600">{row.desc || '-'}</td>
-                              <td className="px-4 py-3 text-sm">
-                                {row.severity ? (
-                                  <span className={`px-2 py-1 rounded-full text-xs font-semibold ${severityColor(row.severity)}`}>
-                                    {row.severity}
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-500">-</span>
-                                )}
-                              </td>
-                              <td className="px-4 py-3 text-sm text-slate-800">
-                                {Number.isFinite(Number(row.riskImpactScore)) ? row.riskImpactScore : '-'}
-                              </td>
-                              <td className="px-4 py-3 text-sm text-slate-500">
-                                {row.createdAt ? new Date(row.createdAt).toLocaleString() : '-'}
-                              </td>
-                            </tr>
-                          ))}
+                        ))}
                       </tbody>
                     </table>
                   </div>
-                </div>
-              </div>
+                )}
+              </section>
             );
           })}
-        </div>
+        </>
       )}
     </div>
   );

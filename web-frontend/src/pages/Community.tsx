@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { DemoBadge } from '../components/shared/DemoBadge';
-import { Heart, MessageCircle, Share2, Send, MapPin, TrendingUp, Award, Users, Star, ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Heart, IndianRupee, MessageCircle, Send, Share2, Siren, Sprout } from 'lucide-react';
+import { PageHead } from '../components/shared/PageHead';
+import { Tabs } from '../components/shared/Tabs';
+import { cn } from '../lib/utils';
 
-type TabType = 'feed' | 'chat' | 'vet';
+type TabType = 'feed' | 'chat';
 
 interface Post {
   id: string;
@@ -37,6 +40,30 @@ const INITIAL_POSTS: Post[] = [
     shares: 15,
     imageUrl: '/monsoon.jpg'
   }
+];
+
+const TABS = [
+  { id: 'feed', label: 'News Feed' },
+  { id: 'chat', label: 'Farmer Chat' },
+] as const;
+
+const CHAT_GROUPS = [
+  {
+    name: 'Kerala Poultry Farmers',
+    members: 234,
+    active: 45,
+    description: 'Main discussion group for broiler and layer farmers across Kerala',
+    lastMessage: 'Dr. Rajesh: New vaccination schedule shared',
+    lastTime: '2 min ago',
+  },
+  {
+    name: 'Wayanad Livestock Group',
+    members: 156,
+    active: 32,
+    description: 'Regional group for Wayanad district farmers',
+    lastMessage: 'Maria: Feed prices update for this week',
+    lastTime: '15 min ago',
+  },
 ];
 
 const Community = () => {
@@ -83,365 +110,228 @@ const Community = () => {
   ];
 
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-slate-800">Community</h1>
-        <p className="text-slate-600 mt-1">Connect, learn, and grow with fellow farmers</p>
-        <div className="mt-2"><DemoBadge>Demo: sample posts and chats. What you write stays on this page and is not sent to anyone.</DemoBadge></div>
-      </div>
+  const sendChat = (reply: string) => {
+    if (!chatInput.trim()) return;
+    const time = () => new Date().toLocaleTimeString();
+    setDummyMessages((prev) => [...prev, { id: Date.now().toString(), author: 'you', text: chatInput, time: time() }]);
+    setChatInput('');
+    setTimeout(() => {
+      setDummyMessages((prev) => [...prev, { id: (Date.now() + 1).toString(), author: 'other', text: reply, time: time() }]);
+    }, 600);
+  };
 
-      <div className="bg-white rounded-lg shadow-md border border-slate-200">
-        <div className="border-b border-slate-200">
-          <div className="flex space-x-1 p-2">
-            {[
-              { id: 'feed', label: 'News Feed' },
-              { id: 'chat', label: 'Farmer Chat' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as TabType)}
-                className={`px-4 py-3 rounded-lg font-medium transition-colors ${activeTab === tab.id
-                  ? 'bg-green-100 text-green-700'
-                  : 'text-slate-600 hover:bg-slate-100'
-                  }`}
-              >
-                {tab.label}
-              </button>
+  return (
+    <div>
+      <PageHead
+        title="Community"
+        note="Connect, learn, and grow with fellow farmers"
+        label={<DemoBadge>Demo: sample posts and chats. What you write stays on this page and is not sent to anyone.</DemoBadge>}
+      />
+      <Tabs tabs={TABS} active={activeTab} onChange={setActiveTab} />
+
+      {activeTab === 'feed' && (
+        <div className="grid lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+          <div className="min-w-0 border-rule lg:border-r lg:pr-8">
+            <div className="py-6">
+              <textarea
+                value={newPostText}
+                onChange={(e) => setNewPostText(e.target.value)}
+                placeholder="Share your farming experience, success stories, or ask for help..."
+                aria-label="Your post"
+                rows={3}
+                className="field resize-none leading-normal"
+              ></textarea>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/*"
+                  aria-label="Photo for your post"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) setNewPhotoUrl(URL.createObjectURL(file));
+                  }}
+                />
+                <div className="flex items-center gap-3">
+                  <button onClick={() => photoInputRef.current?.click()} className="btn-outline">Add Photo</button>
+                  {newPhotoUrl && <img src={newPhotoUrl} alt="Selected" className="h-11" />}
+                </div>
+                <button onClick={addPost} className="btn-primary">Post</button>
+              </div>
+            </div>
+
+            {posts.map((post) => (
+              <article key={post.id} className="border-t border-rule py-6">
+                <p className="text-lg font-semibold leading-snug">{post.author.name}</p>
+                <p className="text-stone">
+                  {post.author.location}{post.author.location && ', '}{new Date(post.timestamp).toLocaleString()}
+                </p>
+                <p className="mt-3 max-w-[72ch] whitespace-pre-line break-words leading-relaxed">{post.content}</p>
+                {post.imageUrl && <img src={post.imageUrl} alt="Post" className="mt-4 h-72 w-full object-cover" />}
+                <div className="-ml-2 mt-3 flex items-center gap-3">
+                  <button
+                    onClick={() => toggleLike(post.id)}
+                    aria-label="Like"
+                    aria-pressed={likedIds.includes(post.id)}
+                    className={cn('flex min-h-[44px] min-w-[44px] items-center gap-2 px-2 hover:text-brick', likedIds.includes(post.id) && 'font-semibold text-brick')}
+                  >
+                    <Heart className={cn('h-5 w-5', likedIds.includes(post.id) && 'fill-current')} />
+                    {post.likes + (likedIds.includes(post.id) ? 1 : 0)}
+                  </button>
+                  <button className="flex min-h-[44px] min-w-[44px] items-center gap-2 px-2 hover:text-brick" aria-label={`${post.comments} comments`}>
+                    <MessageCircle className="h-5 w-5" /> {post.comments}
+                  </button>
+                  <button className="flex min-h-[44px] min-w-[44px] items-center gap-2 px-2 hover:text-brick" aria-label={`${post.shares} shares`}>
+                    <Share2 className="h-5 w-5" /> {post.shares}
+                  </button>
+                </div>
+              </article>
             ))}
           </div>
-        </div>
 
-        <div className="p-6">
-          {activeTab === 'feed' && (
-            <div className="space-y-6">
-              <div className="bg-slate-50 rounded-lg p-4 border border-slate-200">
-                <textarea
-                  value={newPostText}
-                  onChange={(e) => setNewPostText(e.target.value)}
-                  placeholder="Share your farming experience, success stories, or ask for help..."
-                  rows={3}
-                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent resize-none"
-                ></textarea>
-                <div className="flex items-center justify-between mt-3">
-                  <input
-                    ref={photoInputRef}
-                    type="file"
-                    accept="image/*"
-                    aria-label="Photo for your post"
-                    className="hidden"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) setNewPhotoUrl(URL.createObjectURL(file));
-                    }}
-                  />
-                  <button onClick={() => photoInputRef.current?.click()} className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200 rounded-lg">
-                    Add Photo
-                  </button>
-                  {newPhotoUrl && <img src={newPhotoUrl} alt="Selected" className="h-12 rounded" />}
-                  <button onClick={addPost} className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium">
-                    Post
-                  </button>
-                </div>
+          <aside className="min-w-0 space-y-8 py-6 max-lg:border-t-[1.5px] max-lg:border-ink lg:pl-8">
+            <section>
+              <h3 className="section-title mb-2">Crowd Wisdom</h3>
+              <ul className="border-b border-rule">
+                {crowdWisdom.map((wisdom) => (
+                  <li key={wisdom.title} className="border-t border-rule py-3 leading-snug">
+                    <h4 className="text-stone">{wisdom.title}</h4>
+                    <p className="my-0.5 font-display text-[22px] font-medium">{wisdom.stat}</p>
+                    <p>{wisdom.description}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section>
+              <h4 className="section-title mb-2">Market Prices</h4>
+              <ul className="border-b border-rule">
+                {[['Broiler feed (50kg)', '₹ 1,380'], ['Maize', '₹ 2,050/q'], ['Soybean meal', '₹ 4,250/q']].map(([item, price]) => (
+                  <li key={item} className="flex justify-between gap-4 border-t border-rule py-2"><span>{item}</span><span className="font-semibold tabular-nums">{price}</span></li>
+                ))}
+              </ul>
+            </section>
+            <section>
+              <h4 className="section-title mb-1">Weather Snapshot</h4>
+              <p className="font-medium">29°C, Humidity 66%</p>
+              <p className="text-stone">Heat stress risk: Low. Keep ventilation on.</p>
+            </section>
+            <section>
+              <div className="mb-1 flex items-center justify-between gap-4">
+                <h4 className="section-title">Suggested Groups</h4>
+                <button className="text-link min-h-[44px]">View all</button>
               </div>
+              <ul className="border-b border-rule">
+                {[['Kerala Poultry Farmers', 234], ['Wayanad Livestock Group', 156], ['Pig Farming Support', 98]].map(([name, members]) => (
+                  <li key={name} className="flex flex-wrap justify-between gap-x-4 border-t border-rule py-2"><span className="font-medium">{name}</span><span className="text-stone">{members} members</span></li>
+                ))}
+              </ul>
+            </section>
+            <section>
+              <h4 className="section-title mb-1">Trending Topics</h4>
+              <p className="flex flex-wrap gap-x-4 gap-y-1 text-stone">
+                {['#biosecurity', '#feedOptimization', '#vaccination', '#brooding', '#marketRates', '#pigletCare'].map((tag) => <span key={tag}>{tag}</span>)}
+              </p>
+            </section>
+          </aside>
+        </div>
+      )}
 
-              {/* Two-column layout: posts + right sidebar widgets */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 space-y-4">
-                  {posts.map((post) => (
-                    <div key={post.id} className="bg-white border border-slate-200 rounded-lg p-6">
-                      <div className="flex items-center space-x-3 mb-4">
-                        <div className="w-12 h-12 bg-gradient-to-br from-green-400 to-emerald-500 rounded-full flex items-center justify-center text-white font-bold">
-                          {post.author.name.charAt(0)}
-                        </div>
-                        <div>
-                          <p className="font-semibold text-slate-800">{post.author.name}</p>
-                          <div className="flex items-center space-x-2 text-sm text-slate-500">
-                            <MapPin className="w-3 h-3" />
-                            <span>{post.author.location}</span>
-                            <span>•</span>
-                            <span>{new Date(post.timestamp).toLocaleString()}</span>
-                          </div>
-                        </div>
-                      </div>
+      {activeTab === 'chat' && !activeChatGroup && (
+        <div className="grid lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+          <div className="min-w-0 border-rule py-6 lg:border-r lg:pr-8">
+            <h3 className="font-display text-2xl font-medium">Farmer Chat Groups</h3>
+            <p className="mt-1 max-w-[72ch] leading-normal">Connect with farmers in your region, share experiences, and get real-time support from the community</p>
+            <ul className="mt-5 grid border-y border-rule sm:grid-cols-3">
+              {[
+                { icon: Sprout, title: 'Knowledge Sharing', text: 'Learn from experienced farmers' },
+                { icon: Siren, title: 'Emergency Support', text: 'Get help during disease outbreaks' },
+                { icon: IndianRupee, title: 'Market Updates', text: 'Real-time price information' },
+              ].map(({ icon: Icon, title, text }) => (
+                <li key={title} className="flex gap-3 border-rule py-3 max-sm:border-t max-sm:first:border-t-0 sm:border-l sm:px-4 sm:first:border-l-0 sm:first:pl-0">
+                  <Icon className="mt-0.5 h-5 w-5 flex-none text-stone" strokeWidth={1.7} aria-hidden />
+                  <div className="leading-snug"><p className="font-semibold">{title}</p><p className="text-stone">{text}</p></div>
+                </li>
+              ))}
+            </ul>
 
-                      <p className="text-slate-700 mb-4 leading-relaxed">{post.content}</p>
-
-                      {post.imageUrl && (
-                        <img
-                          src={post.imageUrl}
-                          alt="Post"
-                          className="w-full h-64 object-cover rounded-lg mb-4"
-                        />
-                      )}
-
-                      <div className="flex items-center space-x-6 pt-3 border-t border-slate-200">
-                        <button onClick={() => toggleLike(post.id)} aria-label="Like" aria-pressed={likedIds.includes(post.id)} className="flex items-center space-x-2 text-slate-600 hover:text-red-600">
-                          <Heart className="w-5 h-5" />
-                          <span className="text-sm">{post.likes + (likedIds.includes(post.id) ? 1 : 0)}</span>
-                        </button>
-                        <button className="flex items-center space-x-2 text-slate-600 hover:text-blue-600">
-                          <MessageCircle className="w-5 h-5" />
-                          <span className="text-sm">{post.comments}</span>
-                        </button>
-                        <button className="flex items-center space-x-2 text-slate-600 hover:text-green-600">
-                          <Share2 className="w-5 h-5" />
-                          <span className="text-sm">{post.shares}</span>
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="space-y-4">
+            {CHAT_GROUPS.map((group) => (
+              <article key={group.name} className="border-b border-rule py-6">
+                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
                   <div>
-                    <h3 className="font-semibold text-slate-800 mb-3 flex items-center"><TrendingUp className="w-5 h-5 mr-2 text-green-600" />Crowd Wisdom</h3>
-                    <div className="grid grid-cols-1 gap-3">
-                      {crowdWisdom.map((wisdom, idx) => (
-                        <div key={idx} className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg p-4 border border-green-200">
-                          <div className="flex items-center space-x-2 mb-2">
-                            <Award className="w-5 h-5 text-green-600" />
-                            <h4 className="font-semibold text-green-800 text-sm">{wisdom.title}</h4>
-                          </div>
-                          <p className="text-xl font-bold text-green-700 mb-1">{wisdom.stat}</p>
-                          <p className="text-xs text-green-600">{wisdom.description}</p>
-                        </div>
-                      ))}
-                    </div>
+                    <h4 className="font-display text-xl font-medium">{group.name}</h4>
+                    <p className="leading-normal">{group.description}</p>
+                    <p className="text-stone">{group.members} members, {group.active} active now</p>
                   </div>
-                  <div className="bg-white rounded-lg border border-slate-200 p-4">
-                    <h4 className="font-semibold text-slate-800 mb-2">Market Prices</h4>
-                    <ul className="text-sm text-slate-700 space-y-1">
-                      <li className="flex justify-between"><span>Broiler feed (50kg)</span><span className="font-medium">₹ 1,380</span></li>
-                      <li className="flex justify-between"><span>Maize</span><span className="font-medium">₹ 2,050/q</span></li>
-                      <li className="flex justify-between"><span>Soybean meal</span><span className="font-medium">₹ 4,250/q</span></li>
-                    </ul>
-                  </div>
-                  <div className="bg-gradient-to-br from-sky-50 to-blue-50 rounded-lg border border-blue-200 p-4">
-                    <h4 className="font-semibold text-blue-800 mb-1">Weather Snapshot</h4>
-                    <p className="text-sm text-blue-700">29°C • Humidity 66%</p>
-                    <p className="text-xs text-blue-600 mt-1">Heat stress risk: Low. Keep ventilation on.</p>
-                  </div>
-                  <div className="bg-white border border-slate-200 rounded-lg p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <h4 className="font-semibold text-slate-800 flex items-center"><Users className="w-4 h-4 mr-2 text-slate-500" />Suggested Groups</h4>
-                      <button className="text-xs text-green-700 hover:underline">View all</button>
-                    </div>
-                    <div className="space-y-2">
-                      {[
-                        { name: 'Kerala Poultry Farmers', members: 234 },
-                        { name: 'Wayanad Livestock Group', members: 156 },
-                        { name: 'Pig Farming Support', members: 98 },
-                      ].map((g, i) => (
-                        <div key={i} className="p-3 border border-slate-200 rounded-lg hover:border-green-300 transition-colors">
-                          <p className="text-sm font-medium text-slate-800">{g.name}</p>
-                          <p className="text-xs text-slate-500">{g.members} members</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="bg-white border border-slate-200 rounded-lg p-4">
-                    <h4 className="font-semibold text-slate-800 mb-2">Trending Topics</h4>
-                    <div className="flex flex-wrap gap-2">
-                      {["#biosecurity", "#feedOptimization", "#vaccination", "#brooding", "#marketRates", "#pigletCare"].map((tag) => (
-                        <span key={tag} className="px-3 py-1 text-xs bg-slate-100 hover:bg-green-50 border border-slate-200 hover:border-green-300 rounded-full text-slate-700 cursor-default">
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
+                  <button onClick={() => setActiveChatGroup(group.name)} className="btn-primary">Join Conversation</button>
                 </div>
-              </div>
-            </div>
-          )}
+                <p className="mt-3 flex flex-wrap justify-between gap-x-6 text-stone"><span className="text-ink">{group.lastMessage}</span><span>{group.lastTime}</span></p>
+              </article>
+            ))}
+          </div>
 
-          {activeTab === 'chat' && (
-            <div className="space-y-6">
-              {!activeChatGroup ? (
-                <>
-                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-6">
-                    <h3 className="font-semibold text-blue-800 mb-2 text-lg">Farmer Chat Groups</h3>
-                    <p className="text-blue-700 mb-4">Connect with farmers in your region, share experiences, and get real-time support from the community</p>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-                      <div className="bg-white bg-opacity-70 rounded-lg p-3">
-                        <div className="text-blue-800 font-medium">🌱 Knowledge Sharing</div>
-                        <div className="text-blue-600 text-xs">Learn from experienced farmers</div>
-                      </div>
-                      <div className="bg-white bg-opacity-70 rounded-lg p-3">
-                        <div className="text-blue-800 font-medium">🚨 Emergency Support</div>
-                        <div className="text-blue-600 text-xs">Get help during disease outbreaks</div>
-                      </div>
-                      <div className="bg-white bg-opacity-70 rounded-lg p-3">
-                        <div className="text-blue-800 font-medium">💰 Market Updates</div>
-                        <div className="text-blue-600 text-xs">Real-time price information</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="space-y-4">
-                      {[
-                        {
-                          name: 'Kerala Poultry Farmers',
-                          members: 234,
-                          active: 45,
-                          description: 'Main discussion group for broiler and layer farmers across Kerala',
-                          lastMessage: 'Dr. Rajesh: New vaccination schedule shared',
-                          lastTime: '2 min ago'
-                        },
-                        {
-                          name: 'Wayanad Livestock Group',
-                          members: 156,
-                          active: 32,
-                          description: 'Regional group for Wayanad district farmers',
-                          lastMessage: 'Maria: Feed prices update for this week',
-                          lastTime: '15 min ago'
-                        }
-                      ].map((group, idx) => (
-                        <div key={idx} className="bg-white border border-slate-200 rounded-xl p-5 hover:border-green-300 hover:shadow-md transition-all">
-                          <div className="flex items-start justify-between mb-3">
-                            <div className="flex-1">
-                              <h4 className="font-semibold text-slate-800 text-lg mb-1">{group.name}</h4>
-                              <p className="text-sm text-slate-600 mb-2">{group.description}</p>
-                              <div className="flex items-center justify-between text-sm text-slate-500 mb-3">
-                                <span className="flex items-center">
-                                  <Users className="w-4 h-4 mr-1" />
-                                  {group.members} members
-                                </span>
-                                <span className="flex items-center">
-                                  <div className="w-2 h-2 bg-green-500 rounded-full mr-1"></div>
-                                  {group.active} active now
-                                </span>
-                              </div>
-                              <div className="bg-slate-50 rounded-lg p-2 mb-3">
-                                <p className="text-xs text-slate-600">{group.lastMessage}</p>
-                                <p className="text-xs text-slate-400">{group.lastTime}</p>
-                              </div>
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => setActiveChatGroup(group.name)}
-                            className="w-full px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-medium transition-colors flex items-center justify-center space-x-2"
-                          >
-                            <MessageCircle className="w-4 h-4" />
-                            <span>Join Conversation</span>
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="space-y-4">
-                      <div className="bg-white border border-slate-200 rounded-xl p-5">
-                        <h4 className="font-semibold text-slate-800 mb-3 flex items-center">
-                          <TrendingUp className="w-5 h-5 mr-2 text-green-600" />
-                          Trending Discussions
-                        </h4>
-                        <div className="space-y-3">
-                          {[
-                            { topic: 'Monsoon preparedness checklist', replies: 23, time: '2h ago' },
-                            { topic: 'Best feed suppliers in Kerala', replies: 18, time: '4h ago' },
-                            { topic: 'Vaccination schedule optimization', replies: 31, time: '6h ago' },
-                            { topic: 'Cost reduction strategies', replies: 15, time: '8h ago' },
-                          ].map((item, i) => (
-                            <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer">
-                              <div>
-                                <p className="text-sm font-medium text-slate-800">{item.topic}</p>
-                                <p className="text-xs text-slate-500">{item.replies} replies • {item.time}</p>
-                              </div>
-                              <div className="w-2 h-2 bg-orange-400 rounded-full"></div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200 rounded-xl p-5">
-                        <h4 className="font-semibold text-green-800 mb-3">Quick Help</h4>
-                        <div className="space-y-2 text-sm">
-                          <div className="flex items-center text-green-700">
-                            <span className="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
-                            Emergency vet contact: +91-9876543210
-                          </div>
-                          <div className="flex items-center text-green-700">
-                            <span className="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
-                            Disease outbreak helpline: 1800-xxx-xxxx
-                          </div>
-                          <div className="flex items-center text-green-700">
-                            <span className="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
-                            Market price updates: Daily at 6 PM
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <div className="bg-white rounded-lg border border-slate-200 h-[520px] flex flex-col">
-                  <div className="p-3 border-b border-slate-200 flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <button onClick={() => setActiveChatGroup(null)} className="p-2 rounded-lg hover:bg-slate-100">
-                        <ArrowLeft className="w-4 h-4 text-slate-600" />
-                      </button>
-                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-green-400 to-emerald-500 text-white font-bold flex items-center justify-center">{activeChatGroup?.charAt(0)}</div>
-                      <div>
-                        <p className="font-semibold text-slate-800 text-sm">{activeChatGroup}</p>
-                        <p className="text-xs text-slate-500">23 online • Dummy chat</p>
-                      </div>
-                    </div>
-                    <span className="text-xs text-slate-500">{new Date().toLocaleDateString()}</span>
-                  </div>
-                  <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50">
-                    {dummyMessages.map((m) => (
-                      <div key={m.id} className={`flex ${m.author === 'you' ? 'justify-end' : 'justify-start'}`}>
-                        <div className={`flex items-end space-x-2 ${m.author === 'you' ? 'flex-row-reverse space-x-reverse' : ''}`}>
-                          <div className={`w-7 h-7 rounded-full ${m.author === 'you' ? 'bg-emerald-200' : 'bg-slate-300'} text-[10px] text-slate-700 flex items-center justify-center`}>{m.author === 'you' ? 'You' : 'F'}</div>
-                          <div className={`max-w-[75%] px-3 py-2 rounded-2xl text-sm shadow-sm ${m.author === 'you' ? 'bg-green-600 text-white rounded-br-sm' : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm'}`}>
-                            <p>{m.text}</p>
-                            <p className={`text-[10px] mt-1 ${m.author === 'you' ? 'text-green-100' : 'text-slate-400'}`}>{m.time}</p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="p-3 border-t border-slate-200 flex items-center space-x-2">
-                    <input
-                      value={chatInput}
-                      onChange={(e) => setChatInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && chatInput.trim()) {
-                          const newMsg = { id: Date.now().toString(), author: 'you' as const, text: chatInput, time: new Date().toLocaleTimeString() };
-                          setDummyMessages((prev) => [...prev, newMsg]);
-                          setChatInput('');
-                          setTimeout(() => {
-                            setDummyMessages((prev) => [...prev, { id: (Date.now() + 1).toString(), author: 'other', text: 'Thanks for sharing! 👍', time: new Date().toLocaleTimeString() }]);
-                          }, 600);
-                        }
-                      }}
-                      placeholder="Write a message..."
-                      className="flex-1 px-4 py-2 border border-slate-300 rounded-full focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                    />
-                    <button
-                      onClick={() => {
-                        if (!chatInput.trim()) return;
-                        const newMsg = { id: Date.now().toString(), author: 'you' as const, text: chatInput, time: new Date().toLocaleTimeString() };
-                        setDummyMessages((prev) => [...prev, newMsg]);
-                        setChatInput('');
-                        setTimeout(() => {
-                          setDummyMessages((prev) => [...prev, { id: (Date.now() + 1).toString(), author: 'other', text: 'Noted!', time: new Date().toLocaleTimeString() }]);
-                        }, 600);
-                      }}
-                      className="p-3 bg-green-600 text-white rounded-full hover:bg-green-700"
-                    >
-                      <Send className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-
-
+          <aside className="min-w-0 space-y-8 py-6 lg:pl-8">
+            <section>
+              <h4 className="section-title mb-2">Trending Discussions</h4>
+              <ul className="border-b border-rule">
+                {[
+                  { topic: 'Monsoon preparedness checklist', replies: 23, time: '2h ago' },
+                  { topic: 'Best feed suppliers in Kerala', replies: 18, time: '4h ago' },
+                  { topic: 'Vaccination schedule optimization', replies: 31, time: '6h ago' },
+                  { topic: 'Cost reduction strategies', replies: 15, time: '8h ago' },
+                ].map((item) => (
+                  <li key={item.topic} className="border-t border-rule py-2.5 leading-snug">
+                    <p className="font-medium">{item.topic}</p>
+                    <p className="text-stone">{item.replies} replies, {item.time}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section>
+              <h4 className="section-title mb-2">Quick Help</h4>
+              <ul className="border-b border-rule">
+                {['Emergency vet contact: +91-9876543210', 'Disease outbreak helpline: 1800-xxx-xxxx', 'Market price updates: Daily at 6 PM'].map((item) => (
+                  <li key={item} className="border-t border-rule py-2.5 leading-snug">{item}</li>
+                ))}
+              </ul>
+            </section>
+          </aside>
         </div>
-      </div>
+      )}
+
+      {activeTab === 'chat' && activeChatGroup && (
+        <div className="mt-6 flex h-[min(600px,75dvh)] flex-col border border-ink">
+          <div className="flex items-center gap-2 border-b border-rule py-2 pl-1 pr-4">
+            <button onClick={() => setActiveChatGroup(null)} aria-label="Back to chat groups" className="icon-btn"><ArrowLeft className="h-5 w-5" /></button>
+            <div className="min-w-0 flex-1 leading-snug">
+              <p className="font-semibold">{activeChatGroup}</p>
+              <p className="text-stone">23 online, Dummy chat</p>
+            </div>
+            <span className="text-stone">{new Date().toLocaleDateString()}</span>
+          </div>
+          <ol aria-live="polite" className="flex-1 space-y-4 overflow-y-auto p-4">
+            {dummyMessages.map((m) => (
+              <li key={m.id} className={m.author === 'you' ? 'text-right' : ''}>
+                <p className="mb-1 text-sm text-stone">{m.author === 'you' ? 'You' : 'Farmer'}, {m.time}</p>
+                <p className={cn('inline-block max-w-[80%] break-words px-3 py-2 text-left leading-snug', m.author === 'you' ? 'bg-ink text-white' : 'border border-rule')}>{m.text}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="flex gap-2.5 border-t border-rule p-3">
+            <input
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') sendChat('Thanks for sharing! 👍');
+              }}
+              placeholder="Write a message..."
+              aria-label="Message"
+              className="field min-w-0 flex-1"
+            />
+            <button onClick={() => sendChat('Noted!')} aria-label="Send" className="btn-primary px-3.5"><Send className="h-5 w-5" /></button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

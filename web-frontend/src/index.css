@@ -64,6 +64,9 @@
   .field-label {
     @apply mb-1.5 block font-medium text-ink;
   }
+  .file-field {
+    @apply file:mr-3 file:border-0 file:bg-transparent file:font-medium file:text-brick;
+  }
   .choice {
     @apply flex min-h-[44px] cursor-pointer items-center gap-3 border border-rule px-3 py-2 text-ink transition-colors hover:border-stone has-[:checked]:border-ink has-[:checked]:bg-brick-wash;
   }
@@ -73,6 +76,15 @@
   }
   .section-title {
     @apply font-display text-xl font-medium leading-tight text-ink;
+  }
+  .table-ruled {
+    @apply w-full border-b border-rule text-left;
+  }
+  .table-ruled th {
+    @apply whitespace-nowrap pb-2 pr-5 align-bottom text-[15px] font-medium text-stone last:pr-0;
+  }
+  .table-ruled td {
+    @apply border-t border-rule py-2.5 pr-5 align-top leading-snug last:pr-0;
   }
   .dialog-backdrop {
     @apply fixed inset-0 z-[7000] flex items-center justify-center bg-ink/60 p-3 sm:p-6;

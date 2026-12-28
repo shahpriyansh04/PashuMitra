@@ -1,6 +1,6 @@
 import { ArrowRight, Check, Clock, Loader2, MapPin, Smartphone } from 'lucide-react';
 import { FormEvent, ReactNode, useState, useEffect } from 'react';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { mockTasks } from '../data/mockData';
 import api, { errorMessage } from '../services/api';
@@ -13,6 +13,7 @@ import { RiskPanel } from '../components/dashboard/RiskPanel';
 import { SensorPanel } from '../components/dashboard/SensorPanel';
 import { DemoBadge } from '../components/shared/DemoBadge';
 import { Notice } from '../components/shared/Notice';
+import { Toasts } from '../components/shared/Toasts';
 import { SeverityIcon } from '../components/shared/SeverityIcon';
 import { TaskModal } from '../components/ui/task-modal';
 import { cn } from '../lib/utils';
@@ -235,7 +236,7 @@ const Dashboard = () => {
 
   return (
     <div>
-      <Toaster position="top-right" containerStyle={{ zIndex: 7200, top: 76 }} toastOptions={{ style: { borderRadius: 0, border: '1px solid #20242C', color: '#20242C' } }} />
+      <Toasts />
 
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 py-4">
         <div className="flex flex-wrap items-baseline gap-x-[18px]">

@@ -35,29 +35,29 @@ export const DemoVideoCall = ({ onLeave }: { onLeave: () => void }) => {
   };
 
   return (
-    <main className="flex h-screen w-screen flex-col gap-4 bg-slate-900 p-6 text-white">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold">Vet video call</h1>
+    <main className="flex min-h-screen flex-col bg-white px-4 text-ink sm:px-6 lg:h-screen lg:px-9">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b-[1.5px] border-ink py-4">
+        <h1 className="font-display text-[28px] font-medium leading-tight">Vet video call</h1>
         <DemoBadge>Demo: no video service is set up, so no vet can join</DemoBadge>
       </div>
-      {error && <Notice>{error}</Notice>}
-      <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-2">
-        <div className="relative overflow-hidden rounded-xl bg-slate-800">
-          <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
-          <p className="absolute bottom-2 left-2 rounded bg-black/60 px-2 py-1 text-sm">You</p>
-        </div>
-        <div className="flex items-center justify-center rounded-xl bg-slate-800 p-6 text-center text-slate-300">
+      {error && <div className="pt-4"><Notice>{error}</Notice></div>}
+      <div className="grid min-h-0 flex-1 gap-5 py-5 md:grid-cols-2">
+        <figure className="flex min-h-[15rem] flex-col border border-rule">
+          <video ref={videoRef} autoPlay playsInline muted className="min-h-0 w-full flex-1 bg-ink object-cover" />
+          <figcaption className="border-t border-rule px-3 py-2">You</figcaption>
+        </figure>
+        <div className="flex min-h-[15rem] items-center justify-center border border-rule bg-[#F2F3F4] p-6 text-center text-stone">
           The vet appears here once a 100ms room is set up
         </div>
       </div>
-      <div className="flex justify-center gap-3">
-        <button onClick={() => { toggle('audio', !isMuted); setIsMuted(!isMuted); }} aria-pressed={isMuted} className="rounded-lg bg-slate-700 px-5 py-3">
+      <div className="flex flex-wrap justify-center gap-3 border-t border-rule py-4">
+        <button onClick={() => { toggle('audio', !isMuted); setIsMuted(!isMuted); }} aria-pressed={isMuted} className="btn-outline">
           {isMuted ? 'Unmute' : 'Mute'}
         </button>
-        <button onClick={() => { toggle('video', !isCameraOff); setIsCameraOff(!isCameraOff); }} aria-pressed={isCameraOff} className="rounded-lg bg-slate-700 px-5 py-3">
+        <button onClick={() => { toggle('video', !isCameraOff); setIsCameraOff(!isCameraOff); }} aria-pressed={isCameraOff} className="btn-outline">
           {isCameraOff ? 'Turn camera on' : 'Turn camera off'}
         </button>
-        <button onClick={onLeave} className="rounded-lg bg-red-600 px-5 py-3 font-semibold">Leave call</button>
+        <button onClick={onLeave} className="btn-primary">Leave call</button>
       </div>
     </main>
   );
