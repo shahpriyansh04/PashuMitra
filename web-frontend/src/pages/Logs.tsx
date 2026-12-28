@@ -1,36 +1,16 @@
-import { useState, useEffect, useRef } from 'react';
+import { ReactNode, useState, useEffect, useRef } from 'react';
 import {
-  FileText,
-  Mic,
-  List,
-  Download,
-  TrendingUp,
   AlertTriangle,
-  BarChart3,
-  ChevronLeft,
-  ChevronRight,
-  Upload,
-  FileImage,
-  Loader2,
-  X,
-  Shield,
-  Search,
-  Filter,
+  ArrowRight,
   CheckCircle2,
-  Car,
-  Syringe,
-  Skull,
-  Droplets,
-  Home,
-  Trash2,
-  Bug,
-  Egg,
-  StickyNote,
-  Utensils,
-  ChevronDown,
-  User,
+  Filter,
+  List,
+  Loader2,
+  Mic,
   RefreshCw,
-  Package,
+  Search,
+  Upload,
+  X,
 } from 'lucide-react';
 import pdfGenerationService from '../services/pdfGenerationService';
 import api, { errorMessage } from '../services/api';
@@ -38,10 +18,12 @@ import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { DemoBadge } from '../components/shared/DemoBadge';
 import { Notice } from '../components/shared/Notice';
 import { SAMPLE_NOTE_URL, SAMPLE_SENTENCES } from '../data/demoSamples';
-import toast, { Toaster } from 'react-hot-toast';
-import { GlowCard } from '../components/ui/glow-card';
-import { StatCard } from '../components/ui/stat-card';
-import { GradientText } from '../components/ui/sparkles-text';
+import { Figures } from '../components/shared/Figures';
+import { Loading } from '../components/shared/Loading';
+import { PageHead } from '../components/shared/PageHead';
+import { Tabs } from '../components/shared/Tabs';
+import { Toasts } from '../components/shared/Toasts';
+import toast from 'react-hot-toast';
 import { cn } from '../lib/utils';
 import { useAuth } from '../context/AuthContext';
 
@@ -63,22 +45,73 @@ type LogFormType =
   | 'general_note'
   | 'inventory_log';
 
-const logTypeConfig: Record<LogFormType, { label: string; icon: any; color: string }> = {
-  visitor_entry: { label: 'Visitor Entry', icon: User, color: 'blue' },
-  vehicle_entry: { label: 'Vehicle Entry', icon: Car, color: 'purple' },
-  vaccination: { label: 'Vaccination', icon: Syringe, color: 'green' },
-  mortality: { label: 'Mortality', icon: Skull, color: 'red' },
-  footbath_disinfection: { label: 'Footbath Disinfection', icon: Droplets, color: 'cyan' },
-  shed_disinfection: { label: 'Shed Disinfection', icon: Home, color: 'amber' },
-  water_disinfection: { label: 'Water Disinfection', icon: Droplets, color: 'blue' },
-  waste_disposal: { label: 'Waste Disposal', icon: Trash2, color: 'orange' },
-  disease_report: { label: 'Disease Report', icon: Bug, color: 'red' },
-  morbidity: { label: 'Morbidity', icon: AlertTriangle, color: 'amber' },
-  egg_production: { label: 'Egg Production', icon: Egg, color: 'yellow' },
-  feed_check: { label: 'Feed Check', icon: Utensils, color: 'emerald' },
-  general_note: { label: 'General Note', icon: StickyNote, color: 'slate' },
-  inventory_log: { label: 'Inventory Log', icon: Package, color: 'indigo' },
+const logTypeConfig: Record<LogFormType, { label: string }> = {
+  visitor_entry: { label: 'Visitor Entry' },
+  vehicle_entry: { label: 'Vehicle Entry' },
+  vaccination: { label: 'Vaccination' },
+  mortality: { label: 'Mortality' },
+  footbath_disinfection: { label: 'Footbath Disinfection' },
+  shed_disinfection: { label: 'Shed Disinfection' },
+  water_disinfection: { label: 'Water Disinfection' },
+  waste_disposal: { label: 'Waste Disposal' },
+  disease_report: { label: 'Disease Report' },
+  morbidity: { label: 'Morbidity' },
+  egg_production: { label: 'Egg Production' },
+  feed_check: { label: 'Feed Check' },
+  general_note: { label: 'General Note' },
+  inventory_log: { label: 'Inventory Log' },
 };
+
+const TABS = [
+  { id: 'make', label: 'Create Log' },
+  { id: 'view', label: 'View Logs' },
+  { id: 'compliance', label: 'Compliance' },
+] as const;
+
+const INPUT_TYPES = [
+  { id: 'form', label: 'Quick Entry', icon: List, desc: 'Digital form entry' },
+  { id: 'notes', label: 'Upload Notes', icon: Upload, desc: 'Upload handwritten notes' },
+  { id: 'voice', label: 'Voice Log', icon: Mic, desc: 'Record audio logs' },
+] as const;
+
+const typeLabel = (type: string) => logTypeConfig[type as LogFormType]?.label || type.replace(/_/g, ' ');
+
+const LogTypeSelect = ({ value, onChange }: { value: LogFormType; onChange: (type: LogFormType) => void }) => (
+  <label className="block md:max-w-sm">
+    <span className="field-label">Select Log Type</span>
+    <select value={value} onChange={(e) => onChange(e.target.value as LogFormType)} className="field min-h-[48px] cursor-pointer text-lg font-medium">
+      {(Object.keys(logTypeConfig) as LogFormType[]).map((type) => <option key={type} value={type}>{logTypeConfig[type].label}</option>)}
+    </select>
+  </label>
+);
+
+/** Two or three answers side by side */
+const OptionRow = ({ label, options, value, onChange }: { label: string; options: readonly string[]; value: string; onChange: (value: string) => void }) => (
+  <div role="group" aria-label={label}>
+    <span className="field-label">{label}</span>
+    <div className="flex gap-2.5">
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={value === option}
+          onClick={() => onChange(option)}
+          className={cn('min-h-[48px] flex-1 border px-3 font-medium capitalize transition-colors', value === option ? 'border-ink bg-ink text-white' : 'border-stone hover:border-ink')}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  </div>
+);
+
+const Block = ({ title, note, children }: { title: string; note?: string; children: ReactNode }) => (
+  <section className="min-w-0">
+    <h3 className="font-display text-2xl font-medium leading-tight">{title}</h3>
+    {note && <p className="text-stone">{note}</p>}
+    <div className="mt-3">{children}</div>
+  </section>
+);
 
 const locationOptions = ['poultry_shed_1', 'poultry_shed_2', 'pig_pen_1', 'pig_pen_2'];
 const wasteTypeOptions = ['litter', 'manure', 'plastic', 'feed_waste'];
@@ -1201,29 +1234,6 @@ const Logs = () => {
     }
   }, [activeTab]);
 
-  // Get color classes for activity type chips
-  const getTypeColorClasses = (type: string): string => {
-    const config = logTypeConfig[type as LogFormType];
-    if (!config) {
-      return 'bg-slate-100 text-slate-700';
-    }
-
-    const colorMap: Record<string, string> = {
-      blue: 'bg-blue-100 text-blue-700',
-      purple: 'bg-purple-100 text-purple-700',
-      green: 'bg-green-100 text-green-700',
-      red: 'bg-red-100 text-red-700',
-      cyan: 'bg-cyan-100 text-cyan-700',
-      amber: 'bg-amber-100 text-amber-700',
-      orange: 'bg-orange-100 text-orange-700',
-      yellow: 'bg-yellow-100 text-yellow-700',
-      emerald: 'bg-emerald-100 text-emerald-700',
-      slate: 'bg-slate-100 text-slate-700',
-    };
-
-    return colorMap[config.color] || 'bg-slate-100 text-slate-700';
-  };
-
   // Get unique activity types from logs
   const getUniqueActivityTypes = () => {
     const types = new Set(activityLogs.map(log => log.type));
@@ -1269,43 +1279,42 @@ const Logs = () => {
   }, [selectedLogType, logInputType]);
 
   const renderFormFields = () => {
-    const inputClass = "w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all text-sm text-slate-800";
-    const labelClass = "block text-sm font-medium text-slate-700 mb-1.5";
-    const selectClass = inputClass + " cursor-pointer appearance-none";
+    const inputClass = 'field';
+    const selectClass = 'field cursor-pointer';
 
     switch (selectedLogType) {
       case 'visitor_entry':
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Visitor Name</label><input type="text" value={visitorForm.visitor_name} onChange={(e) => setVisitorForm({ ...visitorForm, visitor_name: e.target.value })} className={inputClass} placeholder="Enter visitor name" /></div>
-            <div><label className={labelClass}>Purpose</label><input type="text" value={visitorForm.purpose} onChange={(e) => setVisitorForm({ ...visitorForm, purpose: e.target.value })} className={inputClass} placeholder="Purpose of visit" /></div>
-            <div><label className={labelClass}>PPE Used</label><select value={visitorForm.ppe_used} onChange={(e) => setVisitorForm({ ...visitorForm, ppe_used: e.target.value })} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
-            <div><label className={labelClass}>Footbath Used</label><select value={visitorForm.footbath_used} onChange={(e) => setVisitorForm({ ...visitorForm, footbath_used: e.target.value })} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
-            <div><label className={labelClass}>Entry Date</label><input type="date" value={visitorForm.entry_date} onChange={(e) => setVisitorForm({ ...visitorForm, entry_date: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Entry Time</label><input type="time" value={visitorForm.entry_time} onChange={(e) => setVisitorForm({ ...visitorForm, entry_time: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Exit Date</label><input type="date" value={visitorForm.exit_date} onChange={(e) => setVisitorForm({ ...visitorForm, exit_date: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Exit Time</label><input type="time" value={visitorForm.exit_time} onChange={(e) => setVisitorForm({ ...visitorForm, exit_time: e.target.value })} className={inputClass} /></div>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            <label className="block"><span className="field-label">Visitor Name</span><input type="text" value={visitorForm.visitor_name} onChange={(e) => setVisitorForm({ ...visitorForm, visitor_name: e.target.value })} className={inputClass} placeholder="Enter visitor name" /></label>
+            <label className="block"><span className="field-label">Purpose</span><input type="text" value={visitorForm.purpose} onChange={(e) => setVisitorForm({ ...visitorForm, purpose: e.target.value })} className={inputClass} placeholder="Purpose of visit" /></label>
+            <label className="block"><span className="field-label">PPE Used</span><select value={visitorForm.ppe_used} onChange={(e) => setVisitorForm({ ...visitorForm, ppe_used: e.target.value })} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></label>
+            <label className="block"><span className="field-label">Footbath Used</span><select value={visitorForm.footbath_used} onChange={(e) => setVisitorForm({ ...visitorForm, footbath_used: e.target.value })} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></label>
+            <label className="block"><span className="field-label">Entry Date</span><input type="date" value={visitorForm.entry_date} onChange={(e) => setVisitorForm({ ...visitorForm, entry_date: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Entry Time</span><input type="time" value={visitorForm.entry_time} onChange={(e) => setVisitorForm({ ...visitorForm, entry_time: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Exit Date</span><input type="date" value={visitorForm.exit_date} onChange={(e) => setVisitorForm({ ...visitorForm, exit_date: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Exit Time</span><input type="time" value={visitorForm.exit_time} onChange={(e) => setVisitorForm({ ...visitorForm, exit_time: e.target.value })} className={inputClass} /></label>
           </div>
         );
       case 'vehicle_entry':
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Vehicle Number</label><input type="text" value={vehicleForm.vehicle_number} onChange={(e) => setVehicleForm({ ...vehicleForm, vehicle_number: e.target.value })} className={inputClass} placeholder="e.g., MH-12-AB-1234" /></div>
-            <div><label className={labelClass}>Purpose</label><input type="text" value={vehicleForm.purpose} onChange={(e) => setVehicleForm({ ...vehicleForm, purpose: e.target.value })} className={inputClass} placeholder="Purpose of entry" /></div>
-            <div><label className={labelClass}>Vehicle Disinfected</label><select value={vehicleForm.vehicle_disinfected} onChange={(e) => setVehicleForm({ ...vehicleForm, vehicle_disinfected: e.target.value })} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
-            <div><label className={labelClass}>Entry Date</label><input type="date" value={vehicleForm.entry_date} onChange={(e) => setVehicleForm({ ...vehicleForm, entry_date: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Entry Time</label><input type="time" value={vehicleForm.entry_time} onChange={(e) => setVehicleForm({ ...vehicleForm, entry_time: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Exit Date</label><input type="date" value={vehicleForm.exit_date} onChange={(e) => setVehicleForm({ ...vehicleForm, exit_date: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Exit Time</label><input type="time" value={vehicleForm.exit_time} onChange={(e) => setVehicleForm({ ...vehicleForm, exit_time: e.target.value })} className={inputClass} /></div>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            <label className="block"><span className="field-label">Vehicle Number</span><input type="text" value={vehicleForm.vehicle_number} onChange={(e) => setVehicleForm({ ...vehicleForm, vehicle_number: e.target.value })} className={inputClass} placeholder="e.g., MH-12-AB-1234" /></label>
+            <label className="block"><span className="field-label">Purpose</span><input type="text" value={vehicleForm.purpose} onChange={(e) => setVehicleForm({ ...vehicleForm, purpose: e.target.value })} className={inputClass} placeholder="Purpose of entry" /></label>
+            <label className="block"><span className="field-label">Vehicle Disinfected</span><select value={vehicleForm.vehicle_disinfected} onChange={(e) => setVehicleForm({ ...vehicleForm, vehicle_disinfected: e.target.value })} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></label>
+            <label className="block"><span className="field-label">Entry Date</span><input type="date" value={vehicleForm.entry_date} onChange={(e) => setVehicleForm({ ...vehicleForm, entry_date: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Entry Time</span><input type="time" value={vehicleForm.entry_time} onChange={(e) => setVehicleForm({ ...vehicleForm, entry_time: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Exit Date</span><input type="date" value={vehicleForm.exit_date} onChange={(e) => setVehicleForm({ ...vehicleForm, exit_date: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Exit Time</span><input type="time" value={vehicleForm.exit_time} onChange={(e) => setVehicleForm({ ...vehicleForm, exit_time: e.target.value })} className={inputClass} /></label>
           </div>
         );
       case 'vaccination':
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Vaccination Name</label><input type="text" value={vaccinationForm.vaccination_name} onChange={(e) => setVaccinationForm({ ...vaccinationForm, vaccination_name: e.target.value })} className={inputClass} placeholder="e.g., Newcastle Disease" /></div>
-            <div><label className={labelClass}>Location</label><select value={vaccinationForm.location} onChange={(e) => setVaccinationForm({ ...vaccinationForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Date</label><input type="date" value={vaccinationForm.date} onChange={(e) => setVaccinationForm({ ...vaccinationForm, date: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={vaccinationForm.time} onChange={(e) => setVaccinationForm({ ...vaccinationForm, time: e.target.value })} className={inputClass} /></div>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            <label className="block"><span className="field-label">Vaccination Name</span><input type="text" value={vaccinationForm.vaccination_name} onChange={(e) => setVaccinationForm({ ...vaccinationForm, vaccination_name: e.target.value })} className={inputClass} placeholder="e.g., Newcastle Disease" /></label>
+            <label className="block"><span className="field-label">Location</span><select value={vaccinationForm.location} onChange={(e) => setVaccinationForm({ ...vaccinationForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace(/_/g, ' ')}</option>)}</select></label>
+            <label className="block"><span className="field-label">Date</span><input type="date" value={vaccinationForm.date} onChange={(e) => setVaccinationForm({ ...vaccinationForm, date: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Time</span><input type="time" value={vaccinationForm.time} onChange={(e) => setVaccinationForm({ ...vaccinationForm, time: e.target.value })} className={inputClass} /></label>
           </div>
         );
       case 'mortality':
@@ -1314,14 +1323,14 @@ const Logs = () => {
 
         return (
           <div className="space-y-5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div><label className={labelClass}>Date</label><input type="date" value={mortalityForm.date} onChange={(e) => setMortalityForm({ ...mortalityForm, date: e.target.value })} className={inputClass} /></div>
-              <div><label className={labelClass}>Count</label><input type="number" min="0" value={mortalityForm.count} onChange={(e) => setMortalityForm({ ...mortalityForm, count: parseInt(e.target.value) || 0 })} className={inputClass} /></div>
-              <div><label className={labelClass}>Mortality Percentage</label><input type="number" min="0" max="100" step="0.1" value={mortalityForm.mortality_percent} onChange={(e) => setMortalityForm({ ...mortalityForm, mortality_percent: parseFloat(e.target.value) || 0 })} className={inputClass} /></div>
+            <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+              <label className="block"><span className="field-label">Date</span><input type="date" value={mortalityForm.date} onChange={(e) => setMortalityForm({ ...mortalityForm, date: e.target.value })} className={inputClass} /></label>
+              <label className="block"><span className="field-label">Count</span><input type="number" min="0" value={mortalityForm.count} onChange={(e) => setMortalityForm({ ...mortalityForm, count: parseInt(e.target.value) || 0 })} className={inputClass} /></label>
+              <label className="block"><span className="field-label">Mortality Percentage</span><input type="number" min="0" max="100" step="0.1" value={mortalityForm.mortality_percent} onChange={(e) => setMortalityForm({ ...mortalityForm, mortality_percent: parseFloat(e.target.value) || 0 })} className={inputClass} /></label>
 
               {/* Disposal Method Dropdown */}
-              <div>
-                <label className={labelClass}>Disposal Method *</label>
+              <label className="block">
+                <span className="field-label">Disposal Method *</span>
                 <select
                   value={mortalityForm.disposal_method}
                   onChange={(e) => {
@@ -1349,32 +1358,22 @@ const Logs = () => {
                     <option key={key} value={key}>{method.label}</option>
                   ))}
                 </select>
-              </div>
+              </label>
             </div>
 
             {/* Show completion status if method selected */}
             {mortalityForm.disposal_method && (
-              <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200">
-                <div className="flex items-center gap-3">
-                  {allStepsCompleted ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                  ) : (
-                    <AlertTriangle className="w-5 h-5 text-amber-500" />
-                  )}
+              <div className="flex flex-wrap items-center justify-between gap-3 border border-rule px-4 py-3">
+                <div className="flex items-start gap-2.5 leading-snug">
+                  {allStepsCompleted
+                    ? <CheckCircle2 className="mt-0.5 h-5 w-5 flex-none text-leaf" aria-hidden />
+                    : <AlertTriangle className="mt-0.5 h-5 w-5 flex-none text-ochre" aria-hidden />}
                   <div>
-                    <p className="text-sm font-medium text-slate-900">
-                      {mortalityDisposalMethods[selectedMethod]?.label}
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      {mortalityForm.checklist.filter(Boolean).length}/{mortalityForm.checklist.length} steps completed
-                    </p>
+                    <p className="font-semibold">{mortalityDisposalMethods[selectedMethod]?.label}</p>
+                    <p className="text-stone">{mortalityForm.checklist.filter(Boolean).length}/{mortalityForm.checklist.length} steps completed</p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsDisposalModalOpen(true)}
-                  className="px-4 py-2 text-sm font-medium text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
-                >
+                <button type="button" onClick={() => setIsDisposalModalOpen(true)} className="btn-outline">
                   {allStepsCompleted ? 'Review Steps' : 'Complete Steps'}
                 </button>
               </div>
@@ -1383,125 +1382,105 @@ const Logs = () => {
         );
       case 'footbath_disinfection':
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Location</label><select value={footbathForm.location} onChange={(e) => setFootbathForm({ ...footbathForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Status</label><select value={footbathForm.status} onChange={(e) => setFootbathForm({ ...footbathForm, status: e.target.value })} className={selectClass}><option value="yes">Completed</option><option value="no">Not Completed</option></select></div>
-            <div><label className={labelClass}>Date</label><input type="date" value={footbathForm.date} onChange={(e) => setFootbathForm({ ...footbathForm, date: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={footbathForm.time} onChange={(e) => setFootbathForm({ ...footbathForm, time: e.target.value })} className={inputClass} /></div>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            <label className="block"><span className="field-label">Location</span><select value={footbathForm.location} onChange={(e) => setFootbathForm({ ...footbathForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace(/_/g, ' ')}</option>)}</select></label>
+            <label className="block"><span className="field-label">Status</span><select value={footbathForm.status} onChange={(e) => setFootbathForm({ ...footbathForm, status: e.target.value })} className={selectClass}><option value="yes">Completed</option><option value="no">Not Completed</option></select></label>
+            <label className="block"><span className="field-label">Date</span><input type="date" value={footbathForm.date} onChange={(e) => setFootbathForm({ ...footbathForm, date: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Time</span><input type="time" value={footbathForm.time} onChange={(e) => setFootbathForm({ ...footbathForm, time: e.target.value })} className={inputClass} /></label>
           </div>
         );
       case 'shed_disinfection':
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Location</label><select value={shedDisinfectionForm.location} onChange={(e) => setShedDisinfectionForm({ ...shedDisinfectionForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Status</label><select value={shedDisinfectionForm.status} onChange={(e) => setShedDisinfectionForm({ ...shedDisinfectionForm, status: e.target.value })} className={selectClass}><option value="yes">Completed</option><option value="no">Not Completed</option></select></div>
-            <div><label className={labelClass}>Date</label><input type="date" value={shedDisinfectionForm.date} onChange={(e) => setShedDisinfectionForm({ ...shedDisinfectionForm, date: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={shedDisinfectionForm.time} onChange={(e) => setShedDisinfectionForm({ ...shedDisinfectionForm, time: e.target.value })} className={inputClass} /></div>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            <label className="block"><span className="field-label">Location</span><select value={shedDisinfectionForm.location} onChange={(e) => setShedDisinfectionForm({ ...shedDisinfectionForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace(/_/g, ' ')}</option>)}</select></label>
+            <label className="block"><span className="field-label">Status</span><select value={shedDisinfectionForm.status} onChange={(e) => setShedDisinfectionForm({ ...shedDisinfectionForm, status: e.target.value })} className={selectClass}><option value="yes">Completed</option><option value="no">Not Completed</option></select></label>
+            <label className="block"><span className="field-label">Date</span><input type="date" value={shedDisinfectionForm.date} onChange={(e) => setShedDisinfectionForm({ ...shedDisinfectionForm, date: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Time</span><input type="time" value={shedDisinfectionForm.time} onChange={(e) => setShedDisinfectionForm({ ...shedDisinfectionForm, time: e.target.value })} className={inputClass} /></label>
           </div>
         );
       case 'water_disinfection':
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Date</label><input type="date" value={waterDisinfectionForm.date} onChange={(e) => setWaterDisinfectionForm({ ...waterDisinfectionForm, date: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={waterDisinfectionForm.time} onChange={(e) => setWaterDisinfectionForm({ ...waterDisinfectionForm, time: e.target.value })} className={inputClass} /></div>
-            <div className="md:col-span-2"><label className={labelClass}>Chlorine Added</label><select value={waterDisinfectionForm.chlorine_added} onChange={(e) => setWaterDisinfectionForm({ ...waterDisinfectionForm, chlorine_added: e.target.value })} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></div>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            <label className="block"><span className="field-label">Date</span><input type="date" value={waterDisinfectionForm.date} onChange={(e) => setWaterDisinfectionForm({ ...waterDisinfectionForm, date: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Time</span><input type="time" value={waterDisinfectionForm.time} onChange={(e) => setWaterDisinfectionForm({ ...waterDisinfectionForm, time: e.target.value })} className={inputClass} /></label>
+            <label className="block sm:col-span-2"><span className="field-label">Chlorine Added</span><select value={waterDisinfectionForm.chlorine_added} onChange={(e) => setWaterDisinfectionForm({ ...waterDisinfectionForm, chlorine_added: e.target.value })} className={selectClass}><option value="yes">Yes</option><option value="no">No</option></select></label>
           </div>
         );
       case 'waste_disposal':
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Waste Type</label><select value={wasteDisposalForm.waste_type} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, waste_type: e.target.value })} className={selectClass}>{wasteTypeOptions.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Location</label><select value={wasteDisposalForm.location} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Disposal Method</label><select value={wasteDisposalForm.disposal_method} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, disposal_method: e.target.value })} className={selectClass}>{disposalMethodOptions.map(m => <option key={m} value={m}>{m.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Date</label><input type="date" value={wasteDisposalForm.date} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, date: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={wasteDisposalForm.time} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, time: e.target.value })} className={inputClass} /></div>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            <label className="block"><span className="field-label">Waste Type</span><select value={wasteDisposalForm.waste_type} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, waste_type: e.target.value })} className={selectClass}>{wasteTypeOptions.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}</select></label>
+            <label className="block"><span className="field-label">Location</span><select value={wasteDisposalForm.location} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace(/_/g, ' ')}</option>)}</select></label>
+            <label className="block"><span className="field-label">Disposal Method</span><select value={wasteDisposalForm.disposal_method} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, disposal_method: e.target.value })} className={selectClass}>{disposalMethodOptions.map(m => <option key={m} value={m}>{m.replace(/_/g, ' ')}</option>)}</select></label>
+            <label className="block"><span className="field-label">Date</span><input type="date" value={wasteDisposalForm.date} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, date: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Time</span><input type="time" value={wasteDisposalForm.time} onChange={(e) => setWasteDisposalForm({ ...wasteDisposalForm, time: e.target.value })} className={inputClass} /></label>
           </div>
         );
       case 'disease_report':
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Location</label><select value={diseaseReportForm.location} onChange={(e) => setDiseaseReportForm({ ...diseaseReportForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Disease Name</label><input type="text" value={diseaseReportForm.disease_name} onChange={(e) => setDiseaseReportForm({ ...diseaseReportForm, disease_name: e.target.value })} className={inputClass} placeholder="Enter disease name" /></div>
-            <div><label className={labelClass}>Date</label><input type="date" value={diseaseReportForm.date} onChange={(e) => setDiseaseReportForm({ ...diseaseReportForm, date: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={diseaseReportForm.time} onChange={(e) => setDiseaseReportForm({ ...diseaseReportForm, time: e.target.value })} className={inputClass} /></div>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            <label className="block"><span className="field-label">Location</span><select value={diseaseReportForm.location} onChange={(e) => setDiseaseReportForm({ ...diseaseReportForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace(/_/g, ' ')}</option>)}</select></label>
+            <label className="block"><span className="field-label">Disease Name</span><input type="text" value={diseaseReportForm.disease_name} onChange={(e) => setDiseaseReportForm({ ...diseaseReportForm, disease_name: e.target.value })} className={inputClass} placeholder="Enter disease name" /></label>
+            <label className="block"><span className="field-label">Date</span><input type="date" value={diseaseReportForm.date} onChange={(e) => setDiseaseReportForm({ ...diseaseReportForm, date: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Time</span><input type="time" value={diseaseReportForm.time} onChange={(e) => setDiseaseReportForm({ ...diseaseReportForm, time: e.target.value })} className={inputClass} /></label>
           </div>
         );
       case 'morbidity':
         return (
-          <div className="space-y-4">
-            <label className={labelClass}>Morbidity Cases Reported</label>
+          <div className="space-y-3">
+            <p className="field-label">Morbidity Cases Reported</p>
             {morbidityForm.morbidity_reported.map((item, index) => (
-              <div key={index} className="flex gap-3">
-                <input type="text" value={item} onChange={(e) => updateMorbidityItem(index, e.target.value)} className={inputClass} placeholder="Describe morbidity case..." />
+              <div key={index} className="flex gap-2.5">
+                <input type="text" value={item} onChange={(e) => updateMorbidityItem(index, e.target.value)} className={inputClass} aria-label={`Case ${index + 1}`} placeholder="Describe morbidity case..." />
                 {morbidityForm.morbidity_reported.length > 1 && (
-                  <button type="button" onClick={() => removeMorbidityItem(index)} className="px-3 py-2 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-colors text-sm font-medium">Remove</button>
+                  <button type="button" onClick={() => removeMorbidityItem(index)} className="btn-outline">Remove</button>
                 )}
               </div>
             ))}
-            <button type="button" onClick={addMorbidityItem} className="w-full py-2.5 border-2 border-dashed border-slate-300 rounded-xl text-slate-600 hover:border-emerald-400 hover:text-emerald-600 transition-colors text-sm font-medium">+ Add Another Case</button>
+            <button type="button" onClick={addMorbidityItem} className="btn-outline">+ Add Another Case</button>
           </div>
         );
       case 'egg_production':
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div>
-              <label className={labelClass}>Count Status</label>
-              <div className="grid grid-cols-3 gap-3 mt-1">
-                {(['low', 'medium', 'high'] as const).map((status) => (
-                  <button key={status} type="button" onClick={() => setEggProductionForm({ ...eggProductionForm, count_status: status })}
-                    className={cn('px-4 py-2.5 rounded-xl border-2 text-sm font-medium capitalize transition-all',
-                      eggProductionForm.count_status === status ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-600 hover:border-emerald-300'
-                    )}>{status}</button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className={labelClass}>Defect Noticed</label>
-              <div className="grid grid-cols-2 gap-3 mt-1">
-                {(['yes', 'no'] as const).map((val) => (
-                  <button key={val} type="button" onClick={() => setEggProductionForm({ ...eggProductionForm, defect_noticed: val })}
-                    className={cn('px-4 py-2.5 rounded-xl border-2 text-sm font-medium capitalize transition-all',
-                      eggProductionForm.defect_noticed === val ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-200 text-slate-600 hover:border-emerald-300'
-                    )}>{val}</button>
-                ))}
-              </div>
-            </div>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            <OptionRow label="Count Status" options={['low', 'medium', 'high']} value={eggProductionForm.count_status} onChange={(count_status) => setEggProductionForm({ ...eggProductionForm, count_status })} />
+            <OptionRow label="Defect Noticed" options={['yes', 'no']} value={eggProductionForm.defect_noticed} onChange={(defect_noticed) => setEggProductionForm({ ...eggProductionForm, defect_noticed })} />
           </div>
         );
       case 'feed_check':
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Date</label><input type="date" value={feedCheckForm.date} onChange={(e) => setFeedCheckForm({ ...feedCheckForm, date: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={feedCheckForm.time} onChange={(e) => setFeedCheckForm({ ...feedCheckForm, time: e.target.value })} className={inputClass} /></div>
-            <div className="md:col-span-2">
-              <label className={labelClass}>Percentage of Feed Given</label>
-              <div className="relative">
-                <input type="number" min="0" max="100" value={feedCheckForm.percentage} onChange={(e) => setFeedCheckForm({ ...feedCheckForm, percentage: parseFloat(e.target.value) || 0 })} className={inputClass} />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400">%</span>
-              </div>
-              <div className="mt-2 h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div style={{ width: `${Math.min(100, Math.max(0, feedCheckForm.percentage))}%` }} className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-300" />
-              </div>
-            </div>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            <label className="block"><span className="field-label">Date</span><input type="date" value={feedCheckForm.date} onChange={(e) => setFeedCheckForm({ ...feedCheckForm, date: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Time</span><input type="time" value={feedCheckForm.time} onChange={(e) => setFeedCheckForm({ ...feedCheckForm, time: e.target.value })} className={inputClass} /></label>
+            <label className="block sm:col-span-2">
+              <span className="field-label">Percentage of Feed Given</span>
+              <span className="relative block">
+                <input type="number" min="0" max="100" value={feedCheckForm.percentage} onChange={(e) => setFeedCheckForm({ ...feedCheckForm, percentage: parseFloat(e.target.value) || 0 })} className="field pr-12" />
+                <span className="absolute right-9 top-1/2 -translate-y-1/2 text-stone">%</span>
+              </span>
+              <span aria-hidden className="mt-2 block h-1.5 bg-rule">
+                <span style={{ width: `${Math.min(100, Math.max(0, feedCheckForm.percentage))}%` }} className="block h-full bg-ink transition-[width] duration-200" />
+              </span>
+            </label>
           </div>
         );
       case 'general_note':
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Location</label><select value={generalNoteForm.location} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace('_', ' ')}</option>)}</select></div>
-            <div><label className={labelClass}>Date</label><input type="date" value={generalNoteForm.date} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, date: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Time</label><input type="time" value={generalNoteForm.time} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, time: e.target.value })} className={inputClass} /></div>
-            <div className="md:col-span-2"><label className={labelClass}>Note</label><textarea value={generalNoteForm.note} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, note: e.target.value })} rows={4} className={cn(inputClass, 'resize-none')} placeholder="Enter your notes here..." /></div>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            <label className="block"><span className="field-label">Location</span><select value={generalNoteForm.location} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, location: e.target.value })} className={selectClass}>{locationOptions.map(loc => <option key={loc} value={loc}>{loc.replace(/_/g, ' ')}</option>)}</select></label>
+            <label className="block"><span className="field-label">Date</span><input type="date" value={generalNoteForm.date} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, date: e.target.value })} className={inputClass} /></label>
+            <label className="block"><span className="field-label">Time</span><input type="time" value={generalNoteForm.time} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, time: e.target.value })} className={inputClass} /></label>
+            <label className="block sm:col-span-2"><span className="field-label">Note</span><textarea value={generalNoteForm.note} onChange={(e) => setGeneralNoteForm({ ...generalNoteForm, note: e.target.value })} rows={4} className={"field resize-none leading-normal"} placeholder="Enter your notes here..." /></label>
           </div>
         );
       case 'inventory_log':
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div><label className={labelClass}>Type</label><select value={inventoryForm.type} onChange={(e) => setInventoryForm({ ...inventoryForm, type: e.target.value as 'food' | 'tool' })} className={selectClass}><option value="food">Food</option><option value="tool">Tool</option></select></div>
-            <div><label className={labelClass}>Date of Purchase</label><input type="date" value={inventoryForm.date_of_purchase} onChange={(e) => setInventoryForm({ ...inventoryForm, date_of_purchase: e.target.value })} className={inputClass} /></div>
-            <div className="md:col-span-2"><label className={labelClass}>Name of Product</label><input type="text" value={inventoryForm.name_of_product} onChange={(e) => setInventoryForm({ ...inventoryForm, name_of_product: e.target.value })} className={inputClass} placeholder="e.g., Feed, Medicine, etc." /></div>
-            <div className="md:col-span-2"><label className={labelClass}>Source of Purchase</label><input type="text" value={inventoryForm.source_of_purchase} onChange={(e) => setInventoryForm({ ...inventoryForm, source_of_purchase: e.target.value })} className={inputClass} placeholder="e.g., XYZ Suppliers" /></div>
-            <div className="md:col-span-2"><label className={labelClass}>Quantity of Purchase</label><input type="text" value={inventoryForm.quantity_of_purchase} onChange={(e) => setInventoryForm({ ...inventoryForm, quantity_of_purchase: e.target.value })} className={inputClass} placeholder="e.g., 50 kg, 10 units, etc." /></div>
+          <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+            <label className="block"><span className="field-label">Type</span><select value={inventoryForm.type} onChange={(e) => setInventoryForm({ ...inventoryForm, type: e.target.value as 'food' | 'tool' })} className={selectClass}><option value="food">Food</option><option value="tool">Tool</option></select></label>
+            <label className="block"><span className="field-label">Date of Purchase</span><input type="date" value={inventoryForm.date_of_purchase} onChange={(e) => setInventoryForm({ ...inventoryForm, date_of_purchase: e.target.value })} className={inputClass} /></label>
+            <label className="block sm:col-span-2"><span className="field-label">Name of Product</span><input type="text" value={inventoryForm.name_of_product} onChange={(e) => setInventoryForm({ ...inventoryForm, name_of_product: e.target.value })} className={inputClass} placeholder="e.g., Feed, Medicine, etc." /></label>
+            <label className="block sm:col-span-2"><span className="field-label">Source of Purchase</span><input type="text" value={inventoryForm.source_of_purchase} onChange={(e) => setInventoryForm({ ...inventoryForm, source_of_purchase: e.target.value })} className={inputClass} placeholder="e.g., XYZ Suppliers" /></label>
+            <label className="block sm:col-span-2"><span className="field-label">Quantity of Purchase</span><input type="text" value={inventoryForm.quantity_of_purchase} onChange={(e) => setInventoryForm({ ...inventoryForm, quantity_of_purchase: e.target.value })} className={inputClass} placeholder="e.g., 50 kg, 10 units, etc." /></label>
           </div>
         );
       default:
@@ -1509,279 +1488,153 @@ const Logs = () => {
     }
   };
 
+  const hasFilters = selectedFilterTypes.length > 0 || searchQuery.trim() !== '';
+  const pageCount = Math.ceil(filteredLogs.length / logsPerPage);
+  const disposalMethod = mortalityDisposalMethods[mortalityForm.disposal_method as keyof typeof mortalityDisposalMethods];
+  const doneSteps = mortalityForm.checklist.filter(Boolean).length;
+
   return (
-    <div className="min-h-screen pt-5">
-      <Toaster position="top-right" />
+    <div>
+      <Toasts />
+      <PageHead title="Activity Logs" note="Track farm activities, record biosecurity events, and generate compliance reports" />
+      <Tabs tabs={TABS} active={activeTab} onChange={setActiveTab} />
 
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-800 mb-2">
-          <GradientText>Activity Logs</GradientText>
-        </h1>
-        <p className="text-slate-600">Track farm activities, record biosecurity events, and generate compliance reports</p>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex gap-2 p-1.5 bg-white border border-slate-200 rounded-2xl w-fit mb-8 shadow-sm">
-        {[
-          { id: 'make', label: 'Create Log', icon: FileText },
-          { id: 'view', label: 'View Logs', icon: List },
-          { id: 'compliance', label: 'Compliance', icon: BarChart3 },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as TabType)}
-              className={cn(
-                'flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold transition-all duration-200',
-                activeTab === tab.id
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/25'
-                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-              )}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Create Log Tab */}
+      {/* Create Log */}
       {activeTab === 'make' && (
-        <div className="space-y-6">
-          {/* Input Type Selection */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {[
-              { id: 'form', label: 'Quick Entry', icon: List, desc: 'Digital form entry' },
-              { id: 'notes', label: 'Upload Notes', icon: Upload, desc: 'Upload handwritten notes' },
-              { id: 'voice', label: 'Voice Log', icon: Mic, desc: 'Record audio logs' },
-            ].map((type) => {
-              const Icon = type.icon;
-              const isSelected = logInputType === type.id;
+        <div className="grid gap-x-10 pt-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+          <div className="grid content-start border-rule max-lg:mb-6 max-lg:grid-cols-3 max-lg:border-y lg:border-b">
+            {INPUT_TYPES.map(({ id, label, icon: Icon, desc }) => {
+              const isSelected = logInputType === id;
               return (
                 <button
-                  key={type.id}
-                  onClick={() => setLogInputType(type.id as LogInputType)}
+                  key={id}
+                  onClick={() => setLogInputType(id)}
+                  aria-pressed={isSelected}
                   className={cn(
-                    'relative p-5 rounded-2xl text-left transition-all duration-300 border-2 group',
-                    isSelected
-                      ? 'border-emerald-500 bg-gradient-to-br from-emerald-50 to-teal-50 shadow-lg shadow-emerald-500/10'
-                      : 'border-slate-200 bg-white hover:border-emerald-300 hover:shadow-md'
+                    'flex gap-x-3 gap-y-1 border-rule px-2 py-3 text-left leading-snug transition-colors max-lg:flex-col max-lg:border-l max-lg:first:border-l-0 sm:px-4 lg:border-t lg:py-4',
+                    isSelected ? 'bg-brick-wash' : 'hover:text-brick'
                   )}
                 >
-                  <div className={cn(
-                    'w-12 h-12 rounded-xl flex items-center justify-center mb-4 transition-all',
-                    isSelected
-                      ? 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/30'
-                      : 'bg-slate-100 text-slate-500 group-hover:bg-emerald-100 group-hover:text-emerald-600'
-                  )}>
-                    <Icon className="w-6 h-6" />
-                  </div>
-                  <div className="font-semibold text-slate-900 mb-1">{type.label}</div>
-                  <div className="text-sm text-slate-500">{type.desc}</div>
+                  <Icon className="h-5 w-5 flex-none lg:mt-0.5" strokeWidth={1.8} aria-hidden />
+                  <span>
+                    <span className={cn('block', isSelected ? 'font-semibold' : 'font-medium')}>{label}</span>
+                    <span className="text-stone max-sm:sr-only">{desc}</span>
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          {/* Quick Entry Form */}
-          {logInputType === 'form' && (
-            <GlowCard glowColor="green">
-              {/* Log Type Selector - Dropdown */}
-              <div className="mb-8">
-                <label className="block text-sm font-semibold text-slate-700 mb-3">Select Log Type</label>
-                <div className="relative">
-                  <select
-                    value={selectedLogType}
-                    onChange={(e) => setSelectedLogType(e.target.value as LogFormType)}
-                    className="w-full md:w-96 px-4 py-3 pr-10 rounded-xl border-2 border-slate-200 bg-white text-slate-800 font-medium focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all appearance-none cursor-pointer"
-                  >
-                    {(Object.keys(logTypeConfig) as LogFormType[]).map((type) => (
-                      <option key={type} value={type}>
-                        {logTypeConfig[type].label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
-                </div>
-              </div>
-
-              {/* Dynamic Form */}
-              <div className="bg-slate-50/50 rounded-2xl p-6 border border-slate-100">
-                <div className="flex items-center gap-3 mb-6">
-                  {(() => { const Icon = logTypeConfig[selectedLogType].icon; return <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20"><Icon className="w-5 h-5 text-white" /></div>; })()}
-                  <div>
-                    <h3 className="font-bold text-slate-800">{logTypeConfig[selectedLogType].label}</h3>
-                    <p className="text-sm text-slate-500">Fill in the details below</p>
-                  </div>
+          <div className="min-w-0 max-w-3xl">
+            {logInputType === 'form' && (
+              <>
+                <LogTypeSelect value={selectedLogType} onChange={setSelectedLogType} />
+                <div className="mb-5 mt-7 border-t-[1.5px] border-ink pt-4">
+                  <h3 className="font-display text-[26px] font-medium leading-tight">{logTypeConfig[selectedLogType].label}</h3>
+                  <p className="text-stone">Fill in the details below</p>
                 </div>
                 {renderFormFields()}
-              </div>
+                <div className="mt-7 border-t border-rule pt-5">
+                  <button onClick={handleSaveLog} className="btn-primary min-h-[48px] px-7">Save Log Entry</button>
+                </div>
+              </>
+            )}
 
-              <div className="mt-8 flex justify-end">
-                <button onClick={handleSaveLog} className="px-8 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-xl hover:shadow-emerald-500/30 transition-all hover:-translate-y-0.5 active:translate-y-0">
-                  Save Log Entry
-                </button>
+            {logInputType === 'notes' && !uploadedFileUrl && (
+              <div className="border border-dashed border-stone px-5 py-8 sm:px-8">
+                <h3 className="font-display text-[26px] font-medium leading-tight">Upload Farmer Notes</h3>
+                <p className="mb-5 mt-2 max-w-[60ch] leading-relaxed">
+                  Upload PDF or image files of handwritten notes. AI will automatically extract and digitize the content.
+                </p>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                  <label className="btn-primary cursor-pointer focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-ink">
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={handleFileUpload} className="sr-only" />
+                    Select File
+                  </label>
+                  <button type="button" onClick={handleSampleNote} className="text-link min-h-[44px]">Try the sample note</button>
+                </div>
+                <p className="mt-4 text-stone">Supports: PDF, JPG, PNG (Max 10MB)</p>
               </div>
-            </GlowCard>
-          )}
+            )}
 
-          {/* Upload Notes */}
-          {logInputType === 'notes' && (
-            <GlowCard glowColor="blue">
-              <div className="border-2 border-dashed border-slate-300 rounded-2xl p-10 text-center hover:border-emerald-500 transition-colors bg-slate-50/50">
-                {!uploadedFileUrl ? (
-                  <div className="flex flex-col items-center">
-                    <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center mb-6 shadow-xl shadow-emerald-500/30">
-                      <Upload className="w-10 h-10 text-white" />
-                    </div>
-                    <h3 className="text-xl font-bold text-slate-800 mb-2">Upload Farmer Notes</h3>
-                    <p className="text-slate-600 mb-6 max-w-md">
-                      Upload PDF or image files of handwritten notes. AI will automatically extract and digitize the content.
-                    </p>
-                    <label className="px-8 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-emerald-500/20 cursor-pointer transition-all">
-                      <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={handleFileUpload} className="hidden" />
-                      Select File
-                    </label>
-                    <p className="text-xs text-slate-400 mt-4">Supports: PDF, JPG, PNG (Max 10MB)</p>
-                    <button type="button" onClick={handleSampleNote} className="mt-4 text-sm text-emerald-700 underline">
-                      Try the sample note
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-6">
-                    <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                      <div className="flex items-center space-x-4">
-                        <div className="w-12 h-12 rounded-xl bg-emerald-100 flex items-center justify-center">
-                          <FileImage className="w-6 h-6 text-emerald-600" />
-                        </div>
-                        <div className="text-left">
-                          <p className="font-semibold text-slate-900">{uploadedFile?.name}</p>
-                          <p className="text-xs text-slate-500">{uploadedFile ? (uploadedFile.size / 1024 / 1024).toFixed(2) + ' MB' : ''}</p>
-                        </div>
-                      </div>
-                      <button onClick={removeUploadedFile} aria-label="Remove file" className="p-2 text-slate-400 hover:text-red-500 transition-colors"><X className="w-5 h-5" /></button>
-                    </div>
-                    {isProcessing && (
-                      <div className="flex flex-col items-center py-8">
-                        <Loader2 className="w-10 h-10 text-emerald-500 animate-spin mb-4" />
-                        <p className="text-slate-600 font-medium">Extracting data with AI...</p>
+            {logInputType === 'notes' && uploadedFileUrl && (
+              <div>
+                <div className="flex items-center justify-between gap-4 border-b border-rule pb-3">
+                  <p className="min-w-0 break-words"><span className="font-semibold">{uploadedFile?.name}</span> <span className="text-stone">{uploadedFile ? (uploadedFile.size / 1024 / 1024).toFixed(2) + ' MB' : ''}</span></p>
+                  <button onClick={removeUploadedFile} aria-label="Remove file" className="icon-btn -mr-3"><X className="h-5 w-5" /></button>
+                </div>
+                {isProcessing && <Loading className="py-8">Extracting data with AI...</Loading>}
+                {extractedLogs.length > 0 && !isProcessing && (
+                  <div className="pt-5">
+                    {isDemoReading && (
+                      <div className="mb-5">
+                        <DemoBadge>Demo: these are the entries of the sample note, not of your own photo. They are not saved. Add a Gemini key to read your notes.</DemoBadge>
                       </div>
                     )}
-                    {extractedLogs.length > 0 && !isProcessing && (
-                      <div className="text-left">
-                        {uploadedFile?.type.startsWith('image/') && (
-                          <img src={uploadedFileUrl} alt="Uploaded note" className="mb-4 max-h-80 rounded-lg border border-slate-200" />
-                        )}
-                        {isDemoReading && (
-                          <div className="mb-4">
-                            <DemoBadge>Demo: these are the entries of the sample note, not of your own photo. They are not saved. Add a Gemini key to read your notes.</DemoBadge>
-                          </div>
-                        )}
-                        <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 p-4 rounded-xl mb-4 border border-emerald-100">
-                          <CheckCircle2 className="w-5 h-5" />
-                          <span className="font-semibold">Extracted {extractedLogs.length} entries</span>
-                        </div>
-                        <ul className="mb-4 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+                    <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+                      {uploadedFile?.type.startsWith('image/') && <img src={uploadedFileUrl} alt="Uploaded note" className="max-h-[28rem] border border-rule object-contain" />}
+                      <div>
+                        <p className="section-title mb-2">Extracted {extractedLogs.length} entries</p>
+                        <ul className="border-b border-rule">
                           {extractedLogs.map((log, index) => (
-                            <li key={log.id || index} className="px-4 py-3 text-sm text-slate-700">
-                              <strong>{logTypeConfig[log.type as LogFormType]?.label || log.type}:</strong> {log.description}
+                            <li key={log.id || index} className="border-t border-rule py-2.5 leading-snug">
+                              <strong className="font-semibold">{logTypeConfig[log.type as LogFormType]?.label || log.type}:</strong> {log.description}
                             </li>
                           ))}
                         </ul>
-                        <button onClick={handleSaveExtractedLogs} className="w-full px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg transition-all">Done - View Logs</button>
+                        <button onClick={handleSaveExtractedLogs} className="btn-primary mt-5">Done - View Logs</button>
                       </div>
-                    )}
+                    </div>
                   </div>
                 )}
               </div>
-            </GlowCard>
-          )}
+            )}
 
-          {/* Voice Log */}
-          {logInputType === 'voice' && (
-            <GlowCard glowColor="purple">
-              {/* Log Type Selector */}
-              <div className="mb-8">
-                <label className="block text-sm font-semibold text-slate-700 mb-3">Select Log Type</label>
-                <div className="relative">
-                  <select
-                    value={selectedLogType}
-                    onChange={(e) => setSelectedLogType(e.target.value as LogFormType)}
-                    className="w-full md:w-96 px-4 py-3 pr-10 rounded-xl border-2 border-slate-200 bg-white text-slate-800 font-medium focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition-all appearance-none cursor-pointer"
-                  >
-                    {(Object.keys(logTypeConfig) as LogFormType[]).map((type) => (
-                      <option key={type} value={type}>
-                        {logTypeConfig[type].label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
+            {logInputType === 'voice' && (
+              <>
+                <LogTypeSelect value={selectedLogType} onChange={setSelectedLogType} />
+                <div className="mt-7 border-t-[1.5px] border-ink pt-4">
+                  <h3 className="font-display text-[26px] font-medium leading-tight">{logTypeConfig[selectedLogType].label}</h3>
+                  <p className="text-stone">Recording for this log type</p>
                 </div>
-              </div>
 
-              <div className="bg-slate-50/50 rounded-2xl p-6 border border-slate-100 mb-6">
-                <div className="flex items-center gap-3 mb-4">
-                  {(() => { const Icon = logTypeConfig[selectedLogType].icon; return <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-violet-500 flex items-center justify-center shadow-lg shadow-purple-500/20"><Icon className="w-5 h-5 text-white" /></div>; })()}
-                  <div>
-                    <h3 className="font-bold text-slate-800">{logTypeConfig[selectedLogType].label}</h3>
-                    <p className="text-sm text-slate-500">Recording for this log type</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-6">
-                <div className="text-center py-6">
+                <div className="mt-5 flex items-center gap-5">
                   <button
                     onClick={() => setIsRecording(!isRecording)}
-                    className={cn(
-                      'w-24 h-24 rounded-full flex items-center justify-center mb-6 mx-auto transition-all duration-300',
-                      isRecording
-                        ? 'bg-red-500 text-white shadow-2xl shadow-red-500/40 scale-110 animate-pulse'
-                        : 'bg-gradient-to-br from-purple-500 to-violet-500 text-white shadow-xl shadow-purple-500/30 hover:scale-105'
-                    )}
+                    aria-label={isRecording ? 'Stop recording' : 'Start recording'}
+                    className={cn('flex h-20 w-20 flex-none items-center justify-center rounded-full border transition-colors', isRecording ? 'border-ink bg-ink text-white' : 'border-brick bg-brick text-white hover:bg-brick-dark')}
                   >
-                    <Mic className="w-10 h-10" />
+                    <Mic className="h-8 w-8" />
                   </button>
-                  <h3 className="text-xl font-bold text-slate-800 mb-2">
-                    {isRecording ? 'Recording in progress...' : 'Tap to Start Recording'}
-                  </h3>
-                  <p className="text-slate-600 max-w-md mx-auto">
-                    Speak naturally in your preferred language. AI will transcribe and format the log automatically for <strong>{logTypeConfig[selectedLogType].label}</strong>.
-                  </p>
-                </div>
-
-                {!isRecording && (
-                  <div className="text-center">
-                    <button
-                      type="button"
-                      onClick={() => setTranscribedText(SAMPLE_SENTENCES[selectedLogType])}
-                      className="text-sm text-purple-700 underline"
-                    >
-                      Use a sample sentence
-                    </button>
+                  <div>
+                    <p role="status" className="font-display text-xl font-medium">{isRecording ? 'Recording in progress...' : 'Tap to Start Recording'}</p>
+                    <p className="max-w-[60ch] leading-normal">
+                      Speak naturally in your preferred language. AI will transcribe and format the log automatically for <strong className="font-semibold">{logTypeConfig[selectedLogType].label}</strong>.
+                    </p>
                   </div>
+                </div>
+                {!isRecording && (
+                  <button type="button" onClick={() => setTranscribedText(SAMPLE_SENTENCES[selectedLogType])} className="text-link mt-3 min-h-[44px]">Use a sample sentence</button>
                 )}
 
-                {/* Transcribed Text Display */}
                 {(transcribedText || isRecording) && (
-                  <div className="bg-white rounded-xl border border-slate-200 p-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <label className="block text-sm font-semibold text-slate-700">Transcribed Text</label>
+                  <div className="mt-4">
+                    <div className="flex items-end justify-between gap-4">
+                      <label htmlFor="transcribed" className="field-label">Transcribed Text</label>
                       {transcribedText && (
                         <button
                           onClick={() => {
                             setTranscribedText('');
                             accumulatedTextRef.current = '';
                           }}
-                          className="text-xs text-slate-400 hover:text-red-500 transition-colors"
+                          className="text-link min-h-[36px]"
                         >
                           Clear
                         </button>
                       )}
                     </div>
                     <textarea
+                      id="transcribed"
                       value={transcribedText}
                       onChange={(e) => {
                         setTranscribedText(e.target.value);
@@ -1789,685 +1642,416 @@ const Logs = () => {
                         accumulatedTextRef.current = e.target.value;
                       }}
                       placeholder={isRecording ? 'Listening...' : 'Your transcribed text will appear here. You can edit it before saving.'}
-                      rows={6}
-                      className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 outline-none transition-all resize-none"
+                      rows={5}
+                      className="field resize-none leading-normal"
                     />
-                    {isRecording && (
-                      <div className="mt-3 flex items-center gap-2 text-purple-600 text-sm">
-                        <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-                        <span>Recording...</span>
-                      </div>
-                    )}
+                    {isRecording && <p className="mt-2 font-medium text-brick">Recording...</p>}
                   </div>
                 )}
-
-                {/* Save Button */}
                 {transcribedText.trim() && !isRecording && (
-                  <div className="flex justify-end">
-                    <button
-                      onClick={handleSaveVoiceLog}
-                      className="px-8 py-3 bg-gradient-to-r from-purple-500 to-violet-500 text-white rounded-xl font-semibold hover:shadow-xl hover:shadow-purple-500/30 transition-all hover:-translate-y-0.5 active:translate-y-0"
-                    >
-                      Save Voice Log
-                    </button>
-                  </div>
+                  <button onClick={handleSaveVoiceLog} className="btn-primary mt-5 min-h-[48px] px-7">Save Voice Log</button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* View Logs */}
+      {activeTab === 'view' && (
+        <div className="pt-6">
+          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pb-5">
+            <div>
+              <h2 className="font-display text-2xl font-medium leading-tight">Biosecurity Logbook</h2>
+              <p className="text-stone">All activity logs in one place</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 max-sm:w-full">
+              <div className="relative max-sm:w-full">
+                <Search className="absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-stone" aria-hidden />
+                <input
+                  type="text"
+                  placeholder="Search logs..."
+                  aria-label="Search logs"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCurrentPage(1); // Reset to first page when search changes
+                  }}
+                  className="field px-10 sm:w-64"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => {
+                      setSearchQuery('');
+                      setCurrentPage(1);
+                    }}
+                    aria-label="Clear search"
+                    className="absolute right-0 top-0 flex h-11 w-10 items-center justify-center hover:text-brick"
+                  >
+                    <X className="h-[18px] w-[18px]" />
+                  </button>
                 )}
               </div>
-            </GlowCard>
+
+              <div className="relative">
+                <button onClick={() => setIsFilterOpen(!isFilterOpen)} aria-label="Filter logs" aria-expanded={isFilterOpen} className="btn-outline px-3">
+                  <Filter className="h-[18px] w-[18px]" />
+                  {selectedFilterTypes.length > 0 && <span className="font-semibold">{selectedFilterTypes.length}</span>}
+                </button>
+                {isFilterOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setIsFilterOpen(false)} />
+                    <div className="absolute left-0 top-full z-50 mt-1.5 flex max-h-[min(28rem,70dvh)] w-[19rem] flex-col border border-ink bg-white sm:left-auto sm:right-0 sm:w-80">
+                      <div className="flex items-center justify-between border-b border-ink py-1 pl-4 pr-1">
+                        <h3 className="font-semibold">Filter by Activity Type</h3>
+                        <button onClick={() => setIsFilterOpen(false)} aria-label="Close filter" className="icon-btn"><X className="h-5 w-5" /></button>
+                      </div>
+                      <div className="flex-1 overflow-y-auto px-4 py-1">
+                        {selectedFilterTypes.length > 0 && <button onClick={clearFilters} className="text-link min-h-[44px]">Clear all filters</button>}
+                        {getUniqueActivityTypes().length === 0 ? (
+                          <p className="py-4 text-stone">No activity types available</p>
+                        ) : (
+                          getUniqueActivityTypes().map((type) => {
+                            const count = activityLogs.filter(log => log.type === type).length;
+                            return (
+                              <label key={type} className="flex min-h-[44px] cursor-pointer items-center gap-3 border-t border-rule first:border-t-0 hover:text-brick">
+                                <input type="checkbox" checked={selectedFilterTypes.includes(type)} onChange={() => toggleFilterType(type)} className="check" />
+                                <span className="flex-1">{typeLabel(type)}</span>
+                                <span className="text-stone">{count} log{count !== 1 ? 's' : ''}</span>
+                              </label>
+                            );
+                          })
+                        )}
+                      </div>
+                      <div className="border-t border-rule p-3">
+                        <button onClick={() => setIsFilterOpen(false)} className="btn-primary w-full">Apply Filters</button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <button onClick={fetchActivityLogs} disabled={isLoadingLogs} title="Refresh logs" aria-label="Refresh logs" className="btn-outline px-3">
+                <RefreshCw className={cn('h-[18px] w-[18px]', isLoadingLogs && 'animate-spin')} />
+              </button>
+              <button onClick={() => setIsReportExpanded(!isReportExpanded)} aria-expanded={isReportExpanded} className="btn-primary">Generate Report</button>
+            </div>
+          </div>
+
+          {isReportExpanded && (
+            <div className="mb-6 bg-brick-wash px-4 py-5 sm:px-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="section-title">Generate Compliance Report</h3>
+                  <p>Select date range and download PDF report</p>
+                </div>
+                <button onClick={() => setIsReportExpanded(false)} aria-label="Close report options" className="icon-btn -mr-2 -mt-2"><X className="h-5 w-5" /></button>
+              </div>
+              <div className="mt-4 flex flex-wrap items-end gap-4">
+                <label><span className="field-label">Start Date</span><input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="field w-auto" /></label>
+                <label><span className="field-label">End Date</span><input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="field w-auto" /></label>
+                <button onClick={handleGenerateReport} disabled={isDownloading} className="btn-primary">{isDownloading ? 'Generating...' : 'Download PDF'}</button>
+              </div>
+            </div>
+          )}
+
+          {isLoadingLogs ? (
+            <Loading className="border-t border-rule py-8">Loading activity logs...</Loading>
+          ) : filteredLogs.length === 0 ? (
+            <div className="border-y border-rule py-8">
+              <p className="text-lg font-semibold">{hasFilters ? 'No logs match your search or filters' : 'No activity logs found'}</p>
+              <p className="text-stone">{hasFilters ? 'Try adjusting your search or filters' : 'Start creating logs to see them here'}</p>
+              {hasFilters && (
+                <button
+                  onClick={() => {
+                    clearFilters();
+                    setSearchQuery('');
+                  }}
+                  className="btn-outline mt-4"
+                >
+                  Clear all filters
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <table className="w-full border-b border-t-[1.5px] border-b-rule border-t-ink text-left">
+                <thead className="text-[15px] text-stone max-md:sr-only">
+                  <tr>
+                    <th className="w-44 py-2.5 font-medium">Date & Time</th>
+                    <th className="w-52 py-2.5 font-medium">Type</th>
+                    <th className="py-2.5 font-medium">Details</th>
+                    <th className="w-48 py-2.5 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredLogs.slice((currentPage - 1) * logsPerPage, currentPage * logsPerPage).map((log) => {
+                    const date = new Date(log.timestamp);
+                    const status = String(log.metadata?.status || '');
+                    const isDone = ['completed', 'disinfected'].includes(status.toLowerCase());
+                    return (
+                      <tr key={log.id} className="border-t border-rule align-top leading-snug max-md:grid max-md:grid-cols-[5.5rem_minmax(0,1fr)] max-md:py-3 max-md:first:border-t-0">
+                        <td className="max-md:row-span-3 md:py-2.5">
+                          <span className="flex flex-wrap items-baseline gap-x-2">
+                            <span className={cn('font-display text-[28px] leading-none', date.getDay() === 0 && 'text-brick')}>{date.getDate()}</span>
+                            <span>{date.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</span>
+                          </span>
+                          <span className="text-stone">{date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        </td>
+                        <td className="font-semibold md:py-3 md:pr-4">{typeLabel(log.type)}</td>
+                        <td className="min-w-0 break-words md:py-3 md:pr-6">{log.description}</td>
+                        <td className="md:py-3">
+                          {status && (
+                            <span className={cn('flex items-center gap-1.5 capitalize', isDone ? 'font-medium text-leaf' : 'text-stone')}>
+                              {isDone && <CheckCircle2 className="h-[18px] w-[18px]" aria-hidden />}
+                              {status}
+                            </span>
+                          )}
+                          {log.isPendingVerification && log.type === 'inventory_log' && (
+                            <span className="flex items-center gap-1.5 font-semibold text-ochre">
+                              <AlertTriangle className="h-[18px] w-[18px] flex-none" aria-hidden />
+                              Verification Pending
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-stone">
+                  Showing <span className="font-semibold text-ink">{(currentPage - 1) * logsPerPage + 1}-{Math.min(currentPage * logsPerPage, filteredLogs.length)}</span> of <span className="font-semibold text-ink">{filteredLogs.length}</span>
+                  {hasFilters && <span> ({activityLogs.length} total)</span>}
+                </p>
+                <div className="flex gap-2.5">
+                  <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="btn-outline">Prev</button>
+                  <button onClick={() => setCurrentPage(p => Math.min(pageCount, p + 1))} disabled={currentPage === pageCount} className="btn-outline">Next</button>
+                </div>
+              </div>
+            </>
           )}
         </div>
       )}
 
-      {/* View Logs Tab */}
-      {activeTab === 'view' && (
-        <div className="space-y-6">
-          <GlowCard>
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-              <div>
-                <h2 className="text-xl font-bold text-slate-800">Biosecurity Logbook</h2>
-                <p className="text-sm text-slate-500 mt-1">All activity logs in one place</p>
-              </div>
-              <div className="flex gap-3 flex-wrap">
-                <div className="relative">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    placeholder="Search logs..."
-                    value={searchQuery}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value);
-                      setCurrentPage(1); // Reset to first page when search changes
-                    }}
-                    className="pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none w-64"
-                  />
-                  {searchQuery && (
-                    <button
-                      onClick={() => {
-                        setSearchQuery('');
-                        setCurrentPage(1);
-                      }}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-                <div className="relative">
-                  <button
-                    onClick={() => setIsFilterOpen(!isFilterOpen)}
-                    className={cn(
-                      "p-2.5 border rounded-xl transition-colors",
-                      selectedFilterTypes.length > 0
-                        ? "border-emerald-500 bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
-                        : "border-slate-200 hover:bg-slate-50 text-slate-600"
-                    )}
-                  >
-                    <Filter className="w-4 h-4" />
-                    {selectedFilterTypes.length > 0 && (
-                      <span className="absolute -top-1 -right-1 w-5 h-5 bg-emerald-500 text-white text-xs rounded-full flex items-center justify-center">
-                        {selectedFilterTypes.length}
-                      </span>
-                    )}
-                  </button>
-
-                  {/* Filter Popup */}
-                  {isFilterOpen && (
-                    <>
-                      <div
-                        className="fixed inset-0 z-40"
-                        onClick={() => setIsFilterOpen(false)}
-                      />
-                      <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 max-h-96 overflow-hidden flex flex-col">
-                        {/* Header */}
-                        <div className="p-4 border-b border-slate-200 bg-gradient-to-r from-emerald-50 to-teal-50">
-                          <div className="flex items-center justify-between">
-                            <h3 className="font-semibold text-slate-800">Filter by Activity Type</h3>
-                            <button
-                              onClick={() => setIsFilterOpen(false)}
-                              className="p-1 hover:bg-white/50 rounded-lg transition-colors"
-                            >
-                              <X className="w-4 h-4 text-slate-600" />
-                            </button>
-                          </div>
-                          {selectedFilterTypes.length > 0 && (
-                            <button
-                              onClick={clearFilters}
-                              className="mt-2 text-xs text-emerald-600 hover:text-emerald-700 font-medium"
-                            >
-                              Clear all filters
-                            </button>
-                          )}
-                        </div>
-
-                        {/* Filter Options */}
-                        <div className="overflow-y-auto p-4 space-y-2">
-                          {getUniqueActivityTypes().length === 0 ? (
-                            <p className="text-sm text-slate-500 text-center py-4">No activity types available</p>
-                          ) : (
-                            getUniqueActivityTypes().map((type) => {
-                              const isSelected = selectedFilterTypes.includes(type);
-                              const Icon = logTypeConfig[type as LogFormType]?.icon || FileText;
-                              const label = logTypeConfig[type as LogFormType]?.label || type.replace('_', ' ');
-                              const count = activityLogs.filter(log => log.type === type).length;
-
-                              return (
-                                <label
-                                  key={type}
-                                  className={cn(
-                                    "flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all border-2",
-                                    isSelected
-                                      ? "bg-emerald-50 border-emerald-300"
-                                      : "bg-slate-50 border-slate-200 hover:border-emerald-200"
-                                  )}
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={isSelected}
-                                    onChange={() => toggleFilterType(type)}
-                                    className="w-4 h-4 text-emerald-500 rounded focus:ring-emerald-500 focus:ring-2"
-                                  />
-                                  <div className="flex items-center gap-2 flex-1">
-                                    <div className={cn(
-                                      "w-8 h-8 rounded-lg flex items-center justify-center",
-                                      isSelected ? "bg-emerald-100" : "bg-slate-100"
-                                    )}>
-                                      <Icon className={cn(
-                                        "w-4 h-4",
-                                        isSelected ? "text-emerald-600" : "text-slate-500"
-                                      )} />
-                                    </div>
-                                    <div className="flex-1">
-                                      <p className={cn(
-                                        "text-sm font-medium",
-                                        isSelected ? "text-emerald-900" : "text-slate-700"
-                                      )}>
-                                        {label}
-                                      </p>
-                                      <p className="text-xs text-slate-500">{count} log{count !== 1 ? 's' : ''}</p>
-                                    </div>
-                                  </div>
-                                </label>
-                              );
-                            })
-                          )}
-                        </div>
-
-                        {/* Footer */}
-                        <div className="p-4 border-t border-slate-200 bg-slate-50">
-                          <button
-                            onClick={() => setIsFilterOpen(false)}
-                            className="w-full px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg transition-all"
-                          >
-                            Apply Filters
-                          </button>
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-                <button
-                  onClick={fetchActivityLogs}
-                  disabled={isLoadingLogs}
-                  className="p-2.5 border border-slate-200 rounded-xl hover:bg-slate-50 text-slate-600 transition-colors disabled:opacity-50"
-                  title="Refresh logs"
-                >
-                  <RefreshCw className={cn("w-4 h-4", isLoadingLogs && "animate-spin")} />
-                </button>
-                <button onClick={() => setIsReportExpanded(!isReportExpanded)} className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-slate-800 to-slate-900 text-white rounded-xl text-sm font-semibold hover:shadow-lg transition-all">
-                  <Download className="w-4 h-4" />
-                  <span>Generate Report</span>
-                </button>
-              </div>
-            </div>
-
-            {isReportExpanded && (
-              <div className="mb-8 p-6 bg-gradient-to-br from-slate-50 to-slate-100/50 rounded-2xl border border-slate-200">
-                <div className="flex justify-between items-start mb-6">
-                  <div>
-                    <h3 className="font-bold text-slate-800 mb-1">Generate Compliance Report</h3>
-                    <p className="text-sm text-slate-500">Select date range and download PDF report</p>
-                  </div>
-                  <button onClick={() => setIsReportExpanded(false)} className="p-1 text-slate-400 hover:text-slate-600 transition-colors"><X className="w-5 h-5" /></button>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div><label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">Start Date</label><input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:border-emerald-500 outline-none" /></div>
-                  <div><label className="text-xs font-semibold text-slate-500 uppercase mb-2 block">End Date</label><input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800 focus:border-emerald-500 outline-none" /></div>
-                  <div className="flex items-end"><button onClick={handleGenerateReport} disabled={isDownloading} className="w-full px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl text-sm font-semibold hover:shadow-lg transition-all disabled:opacity-50">{isDownloading ? 'Generating...' : 'Download PDF'}</button></div>
-                </div>
-              </div>
-            )}
-
-            {isLoadingLogs ? (
-              <div className="flex flex-col items-center justify-center py-12">
-                <Loader2 className="w-8 h-8 text-emerald-500 animate-spin mb-4" />
-                <p className="text-slate-600 font-medium">Loading activity logs...</p>
-              </div>
-            ) : filteredLogs.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12">
-                <FileText className="w-12 h-12 text-slate-300 mb-4" />
-                <p className="text-slate-600 font-medium">
-                  {selectedFilterTypes.length > 0 || searchQuery.trim() !== ''
-                    ? 'No logs match your search or filters'
-                    : 'No activity logs found'}
-                </p>
-                <p className="text-sm text-slate-400 mt-1">
-                  {selectedFilterTypes.length > 0 || searchQuery.trim() !== ''
-                    ? 'Try adjusting your search or filters'
-                    : 'Start creating logs to see them here'}
-                </p>
-                {(selectedFilterTypes.length > 0 || searchQuery.trim() !== '') && (
-                  <button
-                    onClick={() => {
-                      clearFilters();
-                      setSearchQuery('');
-                    }}
-                    className="mt-4 px-4 py-2 text-sm text-emerald-600 hover:text-emerald-700 font-medium"
-                  >
-                    Clear all filters
-                  </button>
-                )}
-              </div>
-            ) : (
-              <>
-                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                  <table className="w-full">
-                    <thead className="bg-gradient-to-r from-slate-50 to-slate-100 border-b border-slate-200">
-                      <tr>
-                        <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Date & Time</th>
-                        <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Type</th>
-                        <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Details</th>
-                        <th className="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredLogs.slice((currentPage - 1) * logsPerPage, currentPage * logsPerPage).map((log) => (
-                        <tr key={log.id} className="hover:bg-slate-50/50 transition-colors">
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm font-semibold text-slate-800">{new Date(log.timestamp).toLocaleDateString()}</div>
-                            <div className="text-xs text-slate-400">{new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <span className={cn("inline-flex items-center px-3 py-1 rounded-lg text-xs font-semibold capitalize", getTypeColorClasses(log.type))}>
-                              {logTypeConfig[log.type as LogFormType]?.label || log.type.replace('_', ' ')}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 text-sm text-slate-600 max-w-xs truncate">{log.description}</td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="flex flex-col gap-2">
-                              {log.metadata?.status && (
-                                <span className={cn("inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold w-fit",
-                                  log.metadata.status.toLowerCase() === 'completed' || log.metadata.status.toLowerCase() === 'disinfected'
-                                    ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
-                                )}>
-                                  {(log.metadata.status.toLowerCase() === 'completed' || log.metadata.status.toLowerCase() === 'disinfected') && <CheckCircle2 className="w-3 h-3" />}
-                                  {log.metadata.status}
-                                </span>
-                              )}
-                              {(log as any).isPendingVerification && log.type === 'inventory_log' && (
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-700 w-fit">
-                                  <AlertTriangle className="w-3 h-3" />
-                                  Verification Pending
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="flex items-center justify-between mt-6 pt-6 border-t border-slate-100">
-                  <p className="text-sm text-slate-500">
-                    Showing <span className="font-semibold text-slate-700">{(currentPage - 1) * logsPerPage + 1}-{Math.min(currentPage * logsPerPage, filteredLogs.length)}</span> of <span className="font-semibold text-slate-700">{filteredLogs.length}</span>
-                    {(selectedFilterTypes.length > 0 || searchQuery.trim() !== '') && (
-                      <span className="text-emerald-600 ml-2">({activityLogs.length} total)</span>
-                    )}
-                  </p>
-                  <div className="flex gap-2">
-                    <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="flex items-center gap-1 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 transition-colors"><ChevronLeft className="w-4 h-4" />Prev</button>
-                    <button onClick={() => setCurrentPage(p => Math.min(Math.ceil(filteredLogs.length / logsPerPage), p + 1))} disabled={currentPage === Math.ceil(filteredLogs.length / logsPerPage)} className="flex items-center gap-1 px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 transition-colors">Next<ChevronRight className="w-4 h-4" /></button>
-                  </div>
-                </div>
-              </>
-            )}
-          </GlowCard>
-        </div>
-      )}
-
-      {/* Compliance Tab */}
+      {/* Compliance */}
       {activeTab === 'compliance' && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
+        <div className="pt-6">
+          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-5">
             <div>
-              <h2 className="text-xl font-bold text-slate-800">Compliance Analysis</h2>
-              <p className="text-sm text-slate-500 mt-1">AI-powered biosecurity compliance insights</p>
+              <h2 className="font-display text-2xl font-medium leading-tight">Compliance Analysis</h2>
+              <p className="text-stone">AI-powered biosecurity compliance insights</p>
             </div>
             {!analysisComplete && (
-              <button onClick={handleAnalyzeLogs} disabled={isAnalyzing} className="px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-xl hover:shadow-emerald-500/25 transition-all disabled:opacity-70 flex items-center gap-2">
-                {isAnalyzing ? <Loader2 className="w-5 h-5 animate-spin" /> : <BarChart3 className="w-5 h-5" />}
-                {isAnalyzing ? 'Analyzing...' : 'Run Analysis'}
+              <button onClick={handleAnalyzeLogs} disabled={isAnalyzing} className="btn-primary">
+                {isAnalyzing ? <><Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Analyzing...</> : 'Run Analysis'}
               </button>
             )}
           </div>
 
-          {analysisError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {analysisError}
-            </div>
-          )}
+          {analysisError && <Notice>{analysisError}</Notice>}
 
-          {analysisComplete ? (
-            <div className="space-y-6">
-              {/* Score Card */}
-              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 p-8 text-white shadow-2xl shadow-emerald-500/30">
-                <div className="absolute inset-0 bg-grid-pattern opacity-10" />
-                <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8">
-                  <div className="text-center lg:text-left">
-                    <p className="text-emerald-100 font-medium mb-2">Overall Compliance Score</p>
-                    <div className="text-6xl font-bold mb-2">
-                      {typeof complianceData?.overall_score === 'number' ? `${complianceData.overall_score}%` : '—'}
-                    </div>
-                    <p className="text-xl font-semibold text-emerald-50">{complianceData?.grade || 'Grade not available'}</p>
-                    <p className="text-xs text-emerald-100 mt-2">
-                      Updated {complianceData?.calculated_at ? new Date(complianceData.calculated_at).toLocaleString() : '—'}
-                    </p>
-                  </div>
-                  <div className="flex-1 max-w-xl bg-white/10 backdrop-blur-sm p-6 rounded-2xl border border-white/20">
-                    <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
-                        <TrendingUp className="w-6 h-6" />
-                      </div>
-                      <div>
-                        <p className="font-semibold text-lg mb-1">{trendChange === null || trendChange >= 0 ? 'Positive Trend' : 'Negative Trend'}</p>
-                        <p className="text-emerald-100 text-sm">{trendChange === null
-                            ? 'There is no earlier month to compare with yet.'
-                            : `${trendChange >= 0 ? '+' : ''}${trendChange}% ${trendChange >= 0 ? 'improvement' : 'change'} from last month.`}</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* KPI Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <StatCard
-                  title="Compliance Rate"
-                  value={complianceData?.compliance_rate || 0}
-                  suffix="%"
-                  icon={Shield}
-                  color="green"
-                  trend={{ value: 0, label: 'Latest run', positive: true }}
-                />
-                <StatCard
-                  title="Total Activities"
-                  value={complianceData?.total_activities || 0}
-                  icon={List}
-                  color="blue"
-                  trend={{ value: 0, label: 'logged events', positive: true }}
-                />
-                <StatCard
-                  title="Feed Management Logs"
-                  value={complianceData?.achievements?.feed_management?.count || 0}
-                  icon={Utensils}
-                  color="green"
-                  trend={{ value: 0, label: 'recent activity', positive: true }}
-                />
-              </div>
-
-              {/* Details */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <GlowCard glowColor="orange">
-                  <div className="flex items-center gap-3 mb-5">
-                    <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
-                      <AlertTriangle className="w-5 h-5 text-amber-600" />
-                    </div>
-                    <h3 className="font-bold text-slate-800">Areas Requiring Attention</h3>
-                  </div>
-                  {complianceData?.areas_requiring_attention?.length ? (
-                    <div className="space-y-3">
-                      {complianceData.areas_requiring_attention.map((item, i) => (
-                        <div key={i} className="p-4 bg-amber-50 rounded-xl border border-amber-100 text-sm text-amber-900">
-                          <div className="flex items-center gap-2 mb-2">
-                            <span className="font-semibold uppercase text-xs text-amber-700">{item.severity}</span>
-                            <span className="px-2 py-1 rounded-md bg-white/70 text-amber-800 text-[11px] font-semibold">
-                              {item.activity_type}
-                            </span>
-                            <span className="text-amber-600 text-xs">{item.count} instances</span>
-                          </div>
-                          <p className="text-amber-900 mb-2">{item.description}</p>
-                          {item.examples?.length > 0 && (
-                            <ul className="list-disc list-inside text-amber-800 space-y-1">
-                              {item.examples.slice(0, 3).map((ex, idx) => (
-                                <li key={idx} className="text-[13px]">{ex}</li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-amber-800">No attention items reported.</p>
-                  )}
-                </GlowCard>
-
-                <GlowCard glowColor="green">
-                  <div className="flex items-center gap-3 mb-5">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center">
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                    </div>
-                    <h3 className="font-bold text-slate-800">Key Achievements</h3>
-                  </div>
-                  {complianceData?.key_achievements?.length ? (
-                    <div className="space-y-3">
-                      {complianceData.key_achievements.map((achievement, i) => (
-                        <div key={i} className="flex gap-3 p-4 bg-emerald-50 rounded-xl border border-emerald-100 text-sm text-emerald-900">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
-                          <div>
-                            <p className="font-semibold text-emerald-800">{achievement.activity_type}</p>
-                            <p className="text-sm text-emerald-700">{achievement.description}</p>
-                            <p className="text-xs text-emerald-600 mt-1">
-                              Streak: {achievement.streak_days} days • Consistency {achievement.consistency_percentage}%
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-emerald-700">No achievements available.</p>
-                  )}
-                </GlowCard>
-              </div>
-
-              {/* Risk Alerts & Incidents */}
-              <GlowCard glowColor="red">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red-500 to-rose-500 flex items-center justify-center shadow-lg shadow-red-500/20">
-                    <AlertTriangle className="w-6 h-6 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-800 text-lg">Risk Alerts & Incidents</h3>
-                    <p className="text-sm text-slate-500">Recent incidents requiring immediate attention</p>
-                  </div>
-                </div>
-                {complianceData?.risk_incidents?.length ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {complianceData.risk_incidents.map((alert, i) => (
-                      <div key={i} className="p-4 rounded-xl border-l-4 transition-all hover:shadow-md bg-red-50 border-red-500">
-                        <div className="flex items-start gap-3">
-                          <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-red-100">
-                            <AlertTriangle className="w-4 h-4 text-red-600" />
-                          </div>
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-1">
-                              <h4 className="font-semibold text-sm text-red-900 capitalize">{alert.incident_type.replace(/_/g, ' ')}</h4>
-                              <span className="px-2 py-0.5 rounded text-xs font-medium uppercase bg-red-200 text-red-800">
-                                {alert.count} incidents
-                              </span>
-                            </div>
-                            <p className="text-sm text-red-700">{alert.description}</p>
-                            {alert.last_incident && (
-                              <p className="text-xs text-red-600 mt-1">
-                                Last incident: {new Date(alert.last_incident).toLocaleString()}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-red-700">No incidents detected.</p>
-                )}
-              </GlowCard>
-
-              {/* Actionable Improvement Recommendations */}
-              <GlowCard glowColor="blue">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
-                    <TrendingUp className="w-6 h-6 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-slate-800 text-lg">Actionable Improvement Recommendations</h3>
-                    <p className="text-sm text-slate-500">AI-generated suggestions to enhance biosecurity</p>
-                  </div>
-                </div>
-                {complianceData?.recommendations_error && <Notice>{complianceData.recommendations_error}</Notice>}
-                {complianceData?.demo_recommendations && (
-                  <div className="mb-4"><DemoBadge>Demo: standard advice for the problems found. Add a Gemini key for written recommendations.</DemoBadge></div>
-                )}
-                {complianceData?.recommendations?.length ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {complianceData.recommendations.map((item, idx) => (
-                      <div key={`${item.title}-${idx}`} className="p-5 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-100 hover:shadow-md transition-all">
-                        <div className="flex items-start gap-4">
-                          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center flex-shrink-0 shadow-md">
-                            <span className="text-white font-bold text-sm">{item.priority}</span>
-                          </div>
-                          <div className="flex-1">
-                            <h4 className="font-semibold text-blue-900 mb-1">{item.title}</h4>
-                            <p className="text-sm text-blue-700 mb-2">{item.description}</p>
-                            {item.action_items?.length > 0 && (
-                              <ul className="list-disc list-inside text-sm text-blue-800 space-y-1">
-                                {item.action_items.map((action, actionIdx) => (
-                                  <li key={actionIdx}>{action}</li>
-                                ))}
-                              </ul>
-                            )}
-                            {item.estimated_impact && (
-                              <p className="text-xs text-blue-600 mt-2">Impact: {item.estimated_impact}</p>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-blue-700">No recommendations available.</p>
-                )}
-              </GlowCard>
-
-              <button onClick={() => setAnalysisComplete(false)} className="px-6 py-3 bg-slate-800 text-white rounded-xl font-semibold hover:bg-slate-700 transition-colors flex items-center gap-2">
-                <BarChart3 className="w-4 h-4" />
-                Run New Analysis
-              </button>
-            </div>
-          ) : (
-            <GlowCard className="text-center py-20">
-              <div className="w-24 h-24 bg-gradient-to-br from-slate-100 to-slate-200 rounded-3xl flex items-center justify-center mx-auto mb-8">
-                <BarChart3 className="w-12 h-12 text-slate-400" />
-              </div>
-              <h3 className="text-2xl font-bold text-slate-800 mb-3">Ready to Analyze</h3>
-              <p className="text-slate-500 max-w-md mx-auto">
+          {!analysisComplete ? (
+            <div className="border-y border-rule py-8">
+              <h3 className="font-display text-[26px] font-medium leading-tight">Ready to Analyze</h3>
+              <p className="mt-1 max-w-[65ch] leading-relaxed">
                 Click the button above to process recent logs and generate AI-powered insights about your farm's biosecurity compliance.
               </p>
-            </GlowCard>
+            </div>
+          ) : (
+            <div>
+              <div className="grid border-b border-t-[1.5px] border-b-rule border-t-ink md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                <div className="py-6 md:pr-8">
+                  <p className="font-semibold">Overall Compliance Score</p>
+                  <p className="mt-1 flex flex-wrap items-baseline gap-x-4">
+                    <span className="font-display text-[60px] font-medium leading-none">
+                      {typeof complianceData?.overall_score === 'number' ? `${complianceData.overall_score}%` : '–'}
+                    </span>
+                    <span className="font-display text-2xl">{complianceData?.grade || 'Grade not available'}</span>
+                  </p>
+                  <div aria-hidden className="mt-4 h-1.5 bg-rule"><div className="h-full bg-ink" style={{ width: `${complianceData?.overall_score || 0}%` }} /></div>
+                  <p className="mt-2 text-stone">
+                    Updated {complianceData?.calculated_at ? new Date(complianceData.calculated_at).toLocaleString() : '–'}
+                  </p>
+                </div>
+                <div className="border-rule py-6 max-md:border-t md:border-l md:pl-8">
+                  <p className="font-semibold">{trendChange === null || trendChange >= 0 ? 'Positive Trend' : 'Negative Trend'}</p>
+                  <p className="mt-1 leading-normal">
+                    {trendChange === null
+                      ? 'There is no earlier month to compare with yet.'
+                      : `${trendChange >= 0 ? '+' : ''}${trendChange}% ${trendChange >= 0 ? 'improvement' : 'change'} from last month.`}
+                  </p>
+                </div>
+              </div>
+              <Figures
+                items={[
+                  { label: 'Compliance Rate', value: `${complianceData?.compliance_rate || 0}%`, note: 'Latest run' },
+                  { label: 'Total Activities', value: complianceData?.total_activities || 0, note: 'logged events' },
+                  { label: 'Feed Management Logs', value: complianceData?.achievements?.feed_management?.count || 0, note: 'recent activity' },
+                ]}
+              />
+
+              <div className="grid gap-x-12 gap-y-10 pt-8 lg:grid-cols-2">
+                <Block title="Areas Requiring Attention">
+                  {complianceData?.areas_requiring_attention?.length ? (
+                    <ul className="border-b border-rule">
+                      {complianceData.areas_requiring_attention.map((item, i) => (
+                        <li key={i} className="border-t border-rule py-3 leading-normal">
+                          <p className="flex flex-wrap items-baseline gap-x-3">
+                            <span className="font-semibold">{typeLabel(item.activity_type)}</span>
+                            <span className={cn('font-semibold capitalize', /high|critical/i.test(item.severity) ? 'text-brick' : 'text-ochre')}>{item.severity}</span>
+                            <span className="text-stone">{item.count} instances</span>
+                          </p>
+                          <p>{item.description}</p>
+                          {item.examples?.length > 0 && (
+                            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-stone">
+                              {item.examples.slice(0, 3).map((ex, idx) => <li key={idx}>{ex}</li>)}
+                            </ul>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-stone">No attention items reported.</p>
+                  )}
+                </Block>
+
+                <Block title="Key Achievements">
+                  {complianceData?.key_achievements?.length ? (
+                    <ul className="border-b border-rule">
+                      {complianceData.key_achievements.map((achievement, i) => (
+                        <li key={i} className="flex gap-3 border-t border-rule py-3 leading-normal">
+                          <CheckCircle2 className="mt-0.5 h-5 w-5 flex-none text-leaf" aria-hidden />
+                          <div>
+                            <p className="font-semibold">{typeLabel(achievement.activity_type)}</p>
+                            <p>{achievement.description}</p>
+                            <p className="text-stone">Streak: {achievement.streak_days} days, Consistency {achievement.consistency_percentage}%</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-stone">No achievements available.</p>
+                  )}
+                </Block>
+              </div>
+
+              <div className="pt-12">
+                <Block title="Risk Alerts & Incidents" note="Recent incidents requiring immediate attention">
+                  {complianceData?.risk_incidents?.length ? (
+                    <ul className="border-b border-rule">
+                      {complianceData.risk_incidents.map((alert, i) => (
+                        <li key={i} className="grid gap-x-8 border-t border-rule py-3 leading-normal sm:grid-cols-[minmax(0,1fr)_auto]">
+                          <div>
+                            <h4 className="font-semibold capitalize text-brick">{alert.incident_type.replace(/_/g, ' ')}</h4>
+                            <p>{alert.description}</p>
+                          </div>
+                          <p className="sm:text-right">
+                            <span className="font-semibold">{alert.count} incidents</span>
+                            {alert.last_incident && <span className="block text-stone">Last incident: {new Date(alert.last_incident).toLocaleString()}</span>}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-stone">No incidents detected.</p>
+                  )}
+                </Block>
+              </div>
+
+              <div className="pt-12">
+                <Block title="Actionable Improvement Recommendations" note="AI-generated suggestions to enhance biosecurity">
+                  {complianceData?.recommendations_error && <div className="mb-4"><Notice>{complianceData.recommendations_error}</Notice></div>}
+                  {complianceData?.demo_recommendations && (
+                    <div className="mb-4"><DemoBadge>Demo: standard advice for the problems found. Add a Gemini key for written recommendations.</DemoBadge></div>
+                  )}
+                  {complianceData?.recommendations?.length ? (
+                    <ul className="border-b border-rule">
+                      {complianceData.recommendations.map((item, idx) => (
+                        <li key={`${item.title}-${idx}`} className="grid gap-x-10 gap-y-2 border-t border-rule py-4 leading-normal lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+                          <div>
+                            <h4 className="text-lg font-semibold">{item.title}</h4>
+                            <p className="text-stone">Priority: <span className="capitalize">{item.priority}</span></p>
+                            <p className="mt-1">{item.description}</p>
+                          </div>
+                          <div>
+                            {item.action_items?.length > 0 && (
+                              <ul className="list-disc space-y-1 pl-5 marker:text-stone">
+                                {item.action_items.map((action, actionIdx) => <li key={actionIdx}>{action}</li>)}
+                              </ul>
+                            )}
+                            {item.estimated_impact && <p className="mt-2 text-stone">Impact: {item.estimated_impact}</p>}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-stone">No recommendations available.</p>
+                  )}
+                </Block>
+              </div>
+
+              <button onClick={() => setAnalysisComplete(false)} className="btn-outline mt-8">
+                Run New Analysis <ArrowRight className="h-[18px] w-[18px]" aria-hidden />
+              </button>
+            </div>
           )}
         </div>
       )}
 
-      {/* Disposal Method Modal */}
-      {isDisposalModalOpen && mortalityForm.disposal_method && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={() => setIsDisposalModalOpen(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            {/* Modal Header */}
-            <div className="bg-gradient-to-r from-emerald-500 to-teal-500 px-6 py-5 text-white">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-xl font-bold">
-                    {mortalityDisposalMethods[mortalityForm.disposal_method as keyof typeof mortalityDisposalMethods]?.label}
-                  </h3>
-                  <p className="text-emerald-50 text-sm mt-1">Complete all steps in order before saving</p>
-                </div>
-                <button
-                  onClick={() => setIsDisposalModalOpen(false)}
-                  className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+      {/* Disposal steps */}
+      {isDisposalModalOpen && disposalMethod && (
+        <div className="dialog-backdrop" onClick={() => setIsDisposalModalOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="disposal-title" className="dialog max-w-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="dialog-head">
+              <div>
+                <h3 id="disposal-title" className="font-display text-2xl font-medium leading-tight">{disposalMethod.label}</h3>
+                <p className="mt-0.5 text-stone">Complete all steps in order before saving</p>
               </div>
+              <button onClick={() => setIsDisposalModalOpen(false)} aria-label="Close steps" className="icon-btn -mr-3 -mt-1"><X className="h-5 w-5" /></button>
             </div>
 
-            {/* Modal Body */}
-            <div className="p-6 overflow-y-auto max-h-[calc(90vh-200px)]">
-              <div className="space-y-3">
-                {mortalityDisposalMethods[mortalityForm.disposal_method as keyof typeof mortalityDisposalMethods]?.steps.map((step, index) => {
-                  const isCurrentStep = index === 0 || mortalityForm.checklist[index - 1] === true;
+            <div className="flex-1 overflow-y-auto p-5">
+              <div className="space-y-2.5">
+                {disposalMethod.steps.map((step, index) => {
                   const isCompleted = mortalityForm.checklist[index] === true;
-                  const isDisabled = !isCurrentStep && !isCompleted;
-
+                  const isDisabled = !isCompleted && index > 0 && mortalityForm.checklist[index - 1] !== true;
                   return (
-                    <label
-                      key={index}
-                      className={cn(
-                        "flex items-start gap-3 p-4 rounded-xl border-2 transition-all",
-                        isDisabled
-                          ? "bg-slate-50 border-slate-100 opacity-50 cursor-not-allowed"
-                          : isCompleted
-                            ? "bg-emerald-50 border-emerald-500 cursor-pointer"
-                            : "bg-white border-slate-200 hover:border-emerald-300 cursor-pointer group"
-                      )}
-                    >
-                      <div className="flex items-center gap-2 min-w-[24px] mt-0.5">
-                        <input
-                          type="checkbox"
-                          checked={mortalityForm.checklist[index] || false}
-                          disabled={isDisabled}
-                          onChange={(e) => {
-                            if (!isDisabled) {
-                              const newChecklist = [...mortalityForm.checklist];
-                              newChecklist[index] = e.target.checked;
-                              setMortalityForm({ ...mortalityForm, checklist: newChecklist });
-                            }
-                          }}
-                          className={cn(
-                            "w-6 h-6 rounded border-slate-300 focus:ring-2 focus:ring-emerald-500/20",
-                            isDisabled ? "cursor-not-allowed" : "cursor-pointer text-emerald-600"
-                          )}
-                        />
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className={cn(
-                            "text-xs font-bold px-2 py-1 rounded-full",
-                            isCompleted ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600"
-                          )}>
-                            Step {index + 1}
-                          </span>
-                        </div>
-                        <p className={cn(
-                          "text-sm leading-relaxed",
-                          isDisabled ? "text-slate-400" : isCompleted ? "text-slate-700" : "text-slate-700 group-hover:text-slate-900"
-                        )}>
-                          {step}
-                        </p>
-                      </div>
+                    <label key={step} className={cn('flex min-h-[52px] items-start gap-3 border px-4 py-3 leading-snug', isDisabled ? 'cursor-not-allowed border-rule text-stone' : 'cursor-pointer border-stone hover:border-ink', isCompleted && 'border-ink bg-brick-wash')}>
+                      <input
+                        type="checkbox"
+                        checked={isCompleted}
+                        disabled={isDisabled}
+                        onChange={(e) => {
+                          const newChecklist = [...mortalityForm.checklist];
+                          newChecklist[index] = e.target.checked;
+                          setMortalityForm({ ...mortalityForm, checklist: newChecklist });
+                        }}
+                        className="check mt-0.5"
+                      />
+                      <span><span className="font-semibold">Step {index + 1}. </span>{step}</span>
                     </label>
                   );
                 })}
               </div>
-
-              {/* Progress Bar */}
               {mortalityForm.checklist.length > 0 && (
-                <div className="mt-6 p-4 bg-slate-50 rounded-xl">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-slate-700">Progress</span>
-                    <span className="text-sm font-bold text-emerald-600">
-                      {mortalityForm.checklist.filter(Boolean).length}/{mortalityForm.checklist.length} completed
-                    </span>
-                  </div>
-                  <div className="bg-slate-200 rounded-full h-3 overflow-hidden">
-                    <div
-                      className="bg-gradient-to-r from-emerald-500 to-teal-500 h-full transition-all duration-300"
-                      style={{
-                        width: `${(mortalityForm.checklist.filter(Boolean).length / mortalityForm.checklist.length) * 100}%`
-                      }}
-                    />
-                  </div>
+                <div className="mt-5">
+                  <p className="mb-2 flex justify-between gap-4"><span>Progress</span><span className="font-semibold">{doneSteps}/{mortalityForm.checklist.length} completed</span></p>
+                  <div aria-hidden className="h-1.5 bg-rule"><div className="h-full bg-ink transition-[width] duration-200" style={{ width: `${(doneSteps / mortalityForm.checklist.length) * 100}%` }} /></div>
                 </div>
               )}
             </div>
 
-            {/* Modal Footer */}
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-              <button
-                onClick={() => setIsDisposalModalOpen(false)}
-                className="px-4 py-2 text-slate-600 hover:bg-slate-200 rounded-lg transition-colors font-medium"
-              >
-                Cancel
-              </button>
+            <div className="flex flex-none justify-between gap-3 border-t border-rule px-5 py-4">
+              <button onClick={() => setIsDisposalModalOpen(false)} className="btn-outline">Cancel</button>
               <button
                 onClick={() => {
-                  const allCompleted = mortalityForm.checklist.every(step => step === true);
-                  if (allCompleted) {
-                    setIsDisposalModalOpen(false);
-                    toast.success('All disposal steps completed!');
-                  } else {
-                    toast.error('Please complete all steps before closing');
-                  }
+                  setIsDisposalModalOpen(false);
+                  toast.success('All disposal steps completed!');
                 }}
-                disabled={!mortalityForm.checklist.every(step => step === true)}
-                className="px-6 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-lg font-semibold hover:shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={doneSteps < mortalityForm.checklist.length}
+                className="btn-primary"
               >
                 Done
               </button>
