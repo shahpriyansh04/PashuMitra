@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { Mic, MicOff, MessageCircle, Star, Sparkles, MapPin, Phone, Video, Send, Heart, MessageSquare, X, Calendar, Clock, Stethoscope, Users, AlertTriangle, Loader2 } from 'lucide-react';
+import { Loader2, MapPin, MessageSquare, Mic, MicOff, Phone, Send, Star, Video, X } from 'lucide-react';
 import StreamingAvatar, {
   AvatarQuality,
   StreamingEvents,
@@ -11,10 +11,10 @@ import { distanceKm } from '../lib/geo';
 import { HMS_ROOM_CODE } from '../lib/config';
 import { useAuth } from '../context/AuthContext';
 import { DemoConsultation } from '../components/shared/DemoConsultation';
+import { Figures } from '../components/shared/Figures';
+import { Loading } from '../components/shared/Loading';
+import { PageHead } from '../components/shared/PageHead';
 import { Notice } from '../components/shared/Notice';
-import { GlowCard } from '../components/ui/glow-card';
-import { StatCard } from '../components/ui/stat-card';
-import { GradientText } from '../components/ui/sparkles-text';
 import { cn } from '../lib/utils';
 
 type Vet = {
@@ -576,51 +576,19 @@ const AIVet = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="max-w-lg mx-auto text-center p-8">
-          <div className="relative mb-8">
-            <div className="w-32 h-32 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-3xl flex items-center justify-center mx-auto shadow-2xl shadow-emerald-500/30 animate-pulse">
-              <Stethoscope className="w-16 h-16 text-white" />
-            </div>
-            <div className="absolute -top-2 -right-2 w-10 h-10 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-xl flex items-center justify-center animate-bounce shadow-lg">
-              <Heart className="w-5 h-5 text-white" />
-            </div>
-          </div>
-
-          <h2 className="text-3xl font-bold text-slate-800 mb-3">
-            <GradientText>Initializing AI Veterinarian</GradientText>
-          </h2>
-          <p className="text-slate-600 mb-8">Connecting you to your personal livestock health expert...</p>
-
-          <div className="w-full bg-slate-100 rounded-full h-3 mb-6 overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-1000 ease-out"
-              style={{ width: `${loadingProgress}%` }}
-            ></div>
-          </div>
-
-          <div className="flex justify-center gap-6 text-sm">
-            {[
-              { label: 'Loading Avatar', threshold: 33.33 },
-              { label: 'Connecting AI', threshold: 66.66 },
-              { label: 'Ready to Chat', threshold: 100 },
-            ].map((step) => (
-              <div
-                key={step.label}
-                className={cn(
-                  'flex items-center gap-2 transition-colors',
-                  loadingProgress >= step.threshold ? 'text-emerald-600' : 'text-slate-400'
-                )}
-              >
-                <div className={cn(
-                  'w-2.5 h-2.5 rounded-full transition-colors',
-                  loadingProgress >= step.threshold ? 'bg-emerald-500' : 'bg-slate-300'
-                )} />
-                <span className="font-medium">{step.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+      <div className="mx-auto max-w-xl py-16">
+        <h2 className="font-display text-[34px] font-medium leading-tight">Initializing AI Veterinarian</h2>
+        <p className="mt-2 text-lg">Connecting you to your personal livestock health expert...</p>
+        <div aria-hidden className="mb-4 mt-8 h-1.5 bg-rule"><div className="h-full bg-ink transition-[width] duration-500" style={{ width: `${loadingProgress}%` }} /></div>
+        <ol role="status" className="flex flex-wrap justify-between gap-x-6 gap-y-1">
+          {[
+            { label: 'Loading Avatar', threshold: 33.33 },
+            { label: 'Connecting AI', threshold: 66.66 },
+            { label: 'Ready to Chat', threshold: 100 },
+          ].map((step) => (
+            <li key={step.label} className={loadingProgress >= step.threshold ? 'font-semibold' : 'text-stone'}>{step.label}</li>
+          ))}
+        </ol>
       </div>
     );
   }
@@ -629,460 +597,195 @@ const AIVet = () => {
     <>
       {isDemoConsultation && <DemoConsultation onEnd={() => setIsDemoConsultation(false)} />}
       {isAvatarVisible ? (
-        <div className="fixed inset-0 z-[10000] bg-slate-900 flex flex-col">
-          {/* Controls Bar - Fixed at top */}
-          <div className="flex justify-between items-center px-6 py-4 bg-white/95 backdrop-blur-md border-b border-slate-200 z-10">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/30">
-                <Stethoscope className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h3 className="text-xl font-bold text-slate-800">AI Veterinarian Consultation</h3>
-                <div className="flex items-center gap-2 mt-0.5">
-                  <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-                  <p className="text-sm text-slate-500">Session Active</p>
-                </div>
-              </div>
+        <div className="fixed inset-0 z-[10000] flex flex-col bg-white text-ink">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b-[1.5px] border-ink px-4 py-3 sm:px-6 lg:px-9">
+            <div>
+              <h3 className="font-display text-2xl font-medium leading-tight">AI Veterinarian Consultation</h3>
+              <p className="text-leaf">Session Active</p>
             </div>
             <div className="flex items-center gap-3">
-              <button
-                onClick={toggleMic}
-                aria-label={isMicEnabled ? 'Mute microphone' : 'Unmute microphone'}
-                className={cn(
-                  'w-12 h-12 rounded-xl flex items-center justify-center transition-all shadow-lg',
-                  isMicEnabled
-                    ? 'bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-emerald-500/30 hover:shadow-emerald-500/50'
-                    : 'bg-gradient-to-br from-red-500 to-rose-500 text-white shadow-red-500/30 hover:shadow-red-500/50'
-                )}
-              >
-                {isMicEnabled ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
+              <button onClick={toggleMic} aria-label={isMicEnabled ? 'Mute microphone' : 'Unmute microphone'} className={cn(isMicEnabled ? 'btn-outline' : 'btn-primary', 'px-3.5')}>
+                {isMicEnabled ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
               </button>
-              <button
-                onClick={endConsultation}
-                className="px-6 py-3 bg-gradient-to-r from-red-500 to-rose-500 text-white rounded-xl font-semibold hover:shadow-xl hover:shadow-red-500/30 transition-all flex items-center gap-2"
-              >
-                <X className="w-4 h-4" />
-                End Consultation
-              </button>
+              <button onClick={endConsultation} className="btn-primary">End Consultation</button>
             </div>
-          </div>
-
-          {/* Video Container - Takes up remaining space */}
-          <div className="flex-1 w-full bg-gradient-to-b from-slate-900 to-slate-800 relative overflow-hidden">
-            <div
-              ref={videoContainerRef}
-              className="w-full h-full flex items-center justify-center relative"
-            />
           </div>
 
           {error && (
-            <div className="absolute top-24 left-6 right-6 bg-red-50 border border-red-200 rounded-2xl p-5 z-20 shadow-xl">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0">
-                  <AlertTriangle className="w-5 h-5 text-red-600" />
-                </div>
-                <div>
-                  <p className="font-semibold text-red-800">Connection Error</p>
-                  <p className="text-sm text-red-700 mt-1">{error}</p>
-                </div>
-              </div>
+            <div className="px-4 pt-4 sm:px-6 lg:px-9">
+              <Notice><p className="font-semibold">Connection Error</p><p>{error}</p></Notice>
             </div>
           )}
 
-          {/* Info Overlay - Bottom right */}
-          <div className="absolute bottom-6 right-6 bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200 p-5 max-w-sm shadow-2xl z-10">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center">
-                <Sparkles className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <p className="font-semibold text-slate-800">AI Veterinarian Ready</p>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-                  <span className="text-xs text-emerald-600">Listening</span>
-                </div>
-              </div>
-            </div>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Speak naturally to describe your livestock's symptoms or health concerns. I'm here to help!
-            </p>
+          <div className="relative w-full flex-1 overflow-hidden bg-ink">
+            <div ref={videoContainerRef} className="relative flex h-full w-full items-center justify-center" />
+          </div>
+
+          <div className="flex flex-wrap items-baseline gap-x-4 border-t border-rule px-4 py-3 sm:px-6 lg:px-9">
+            <p className="font-semibold">AI Veterinarian Ready</p>
+            <p className="text-leaf">Listening</p>
+            <p className="leading-normal">Speak naturally to describe your livestock's symptoms or health concerns. I'm here to help!</p>
           </div>
         </div>
       ) : (
-        <div className="min-h-screen pt-5">
-          <div className="space-y-8 pb-8">
-            {/* Header */}
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/30">
-                    <Stethoscope className="w-6 h-6 text-white" />
-                  </div>
-                  <div>
-                    <h1 className="text-3xl font-bold text-slate-800 tracking-tight">
-                      <GradientText>Veterinary Consultation</GradientText>
-                    </h1>
-                    <p className="text-slate-500 mt-1">
-                      Connect with experienced veterinarians for expert advice
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 shadow-sm">
-                  <MapPin className="w-4 h-4 text-emerald-500" />
-                  <span className="text-sm font-medium text-slate-600">{pincode}</span>
-                </div>
-              </div>
-            </div>
+        <div>
+          <PageHead title="Veterinary Consultation" note="Connect with experienced veterinarians for expert advice">
+            <span className="flex items-center gap-1.5 text-stone"><MapPin className="h-4 w-4" aria-hidden />{pincode}</span>
+          </PageHead>
 
-            {error && <Notice>{error}</Notice>}
+          {error && <div className="pt-4"><Notice>{error}</Notice></div>}
 
-            {/* Stats Row */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <StatCard
-                title="Available Vets"
-                value={nearbyVets.filter((vet) => vet.available).length}
-                icon={Users}
-                color="green"
-                trend={{ value: nearbyVets.length, label: 'total registered', positive: true }}
-              />
-              <StatCard
-                title="AI Consultations"
-                value={24}
-                suffix="/7"
-                icon={Sparkles}
-                color="green"
-                trend={{ value: 2, label: 'Always available', positive: true }}
-              />
-              <StatCard
-                title="Avg Response Time"
-                value={5}
-                suffix=" min"
-                icon={Clock}
-                color="purple"
-              />
-            </div>
+          <Figures
+            items={[
+              { label: 'Available Vets', value: nearbyVets.filter((vet) => vet.available).length, note: `${nearbyVets.length} total registered` },
+              { label: 'AI Consultations', value: '24/7', note: 'Always available' },
+              { label: 'Avg Response Time', value: '5 min' },
+            ]}
+          />
 
-            {/* Next Appointment Card */}
-            <GlowCard glowColor="green">
-              <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-                <div className="flex items-start gap-5">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20 flex-shrink-0">
-                    <Calendar className="w-7 h-7 text-white" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-emerald-600 mb-1">Next Appointment</p>
-                    <h3 className="text-xl font-bold text-slate-800 mb-3">{nextAppointment.vet}</h3>
-                    <div className="flex flex-wrap gap-3">
-                      <div className="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-lg">
-                        <Calendar className="w-4 h-4 text-slate-500" />
-                        <span className="text-sm text-slate-700">{nextAppointment.date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+          <div className="grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <section className="min-w-0 border-rule py-6 lg:border-r lg:pr-8">
+              <h3 className="font-display text-2xl font-medium leading-tight">Nearby Veterinarians</h3>
+              <p className="mb-3 text-stone">{nearbyVets.length} registered in your area</p>
+              {isLoadingVets ? (
+                <Loading className="border-t border-rule py-4">Loading veterinarians...</Loading>
+              ) : nearbyVets.length === 0 ? (
+                <p className="border-y border-rule py-4 text-stone">No veterinarians found</p>
+              ) : (
+                <ul className="border-b border-rule">
+                  {nearbyVets.map((vet) => (
+                    <li key={vet.id} className="grid items-center gap-x-6 gap-y-2.5 border-t border-rule py-3.5 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <div className="leading-snug">
+                        <h4 className="text-lg font-semibold">{vet.name}</h4>
+                        <p>{vet.specialty}</p>
+                        <p className="flex flex-wrap items-center gap-x-4 text-stone">
+                          {vet.available && <span className="font-semibold text-leaf">Available</span>}
+                          <span>{vet.distance}</span>
+                          {vet.rating !== null && <span className="flex items-center gap-1"><Star className="h-4 w-4 fill-ochre text-ochre" aria-label="Rating" />{vet.rating}</span>}
+                        </p>
                       </div>
-                      <div className="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-lg">
-                        <Clock className="w-4 h-4 text-slate-500" />
-                        <span className="text-sm text-slate-700">{nextAppointment.time}</span>
+                      <div className="flex gap-2">
+                        <a href={`tel:${vet.phone}`} aria-label={`Phone ${vet.name}`} className="btn-outline px-3.5"><Phone className="h-5 w-5" /></a>
+                        <a href={`/video-conference?code=${HMS_ROOM_CODE || 'demo'}`} aria-label={`Video call ${vet.name}`} target="_blank" className="btn-outline px-3.5"><Video className="h-5 w-5" /></a>
+                        <button onClick={() => openChat(vet)} aria-label={`Message ${vet.name}`} className="btn-outline px-3.5"><MessageSquare className="h-5 w-5" /></button>
                       </div>
-                      <span className="px-3 py-1.5 bg-emerald-100 text-emerald-700 rounded-lg text-sm font-medium">{nextAppointment.specialty}</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-4">
-                  <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-xl">
-                    <div className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse" />
-                    <span className="font-semibold text-emerald-700 text-sm">Confirmed</span>
-                  </div>
-                  <button className="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl text-sm font-semibold hover:shadow-lg hover:shadow-emerald-500/25 transition-all">
-                    View Details →
-                  </button>
-                </div>
-              </div>
-            </GlowCard>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
-            {/* Main Content Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-              {/* Map Section */}
-              <div className="lg:col-span-3">
-                <GlowCard glowColor="green">
-                  <div className="flex items-center justify-between mb-6">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                        <MapPin className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <h2 className="text-lg font-semibold text-slate-800">Find Nearby Veterinarians</h2>
-                        <p className="text-sm text-slate-500">Click on map markers or contact directly</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="rounded-2xl overflow-hidden border border-slate-200" style={{ height: '500px' }}>
-                    <iframe
-                      key={pincode}
-                      src={googleMapsUrl}
-                      width="100%"
-                      height="100%"
-                      style={{ border: 0 }}
-                      allowFullScreen
-                      referrerPolicy="no-referrer-when-downgrade"
-                      title="Veterinarians Near Me"
-                      sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"
-                    />
-                  </div>
-                </GlowCard>
-              </div>
+            <div className="min-w-0">
+              <section className="bg-brick-wash px-5 py-6 lg:px-8">
+                <h3 className="font-display text-2xl font-medium leading-tight">AI Veterinarian</h3>
+                <p>24/7 Instant consultation</p>
+                <p className="mb-4 mt-2 leading-relaxed">
+                  Get instant AI-powered veterinary advice anytime, anywhere. Our AI is trained on extensive livestock health data.
+                </p>
+                <button onClick={startConsultation} className="btn-primary">Start Consultation</button>
+              </section>
 
-              {/* Right Sidebar */}
-              <div className="space-y-6">
-                {/* AI Veterinarian Card */}
-                <div className="rounded-2xl p-6 bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-200 hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-500/10 transition-all">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/25">
-                      <Sparkles className="w-6 h-6 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-lg text-slate-800">AI Veterinarian</h3>
-                      <p className="text-sm text-emerald-600">24/7 Instant consultation</p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-slate-600 mb-5 leading-relaxed">
-                    Get instant AI-powered veterinary advice anytime, anywhere. Our AI is trained on extensive livestock health data.
+              <section className="border-b border-rule py-6 lg:pl-8">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                  <h2 className="section-title">Next Appointment</h2>
+                  <span className="font-semibold text-leaf">Confirmed</span>
+                </div>
+                <p className="mt-2 text-lg font-semibold leading-snug">{nextAppointment.vet}</p>
+                <p className="text-stone">{nextAppointment.specialty}</p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                  <p className="font-display text-xl">
+                    {nextAppointment.date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}, {nextAppointment.time}
                   </p>
-                  <button
-                    onClick={startConsultation}
-                    className="w-full px-4 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold transition-all flex items-center justify-center gap-2 hover:shadow-lg hover:shadow-emerald-500/30 hover:-translate-y-0.5"
-                  >
-                    <MessageCircle className="w-5 h-5" />
-                    <span>Start Consultation</span>
-                  </button>
+                  <button className="btn-outline">View Details</button>
                 </div>
+              </section>
 
-                {/* Veterinarians List */}
-                <GlowCard glowColor="green">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                      <Users className="w-5 h-5 text-white" />
+              <section className="py-6 lg:pl-8">
+                <h3 className="section-title">Emergency Veterinary Services</h3>
+                <p className="mb-3 text-stone">24/7 support for urgent situations</p>
+                <dl className="border-b border-rule">
+                  {[
+                    ['24/7 Emergency Hotline', '1800-XXX-XXXX', 'Toll Free'],
+                    ['Disease Outbreak Reporting', '+91-9876543210', 'WhatsApp Available'],
+                  ].map(([label, number, note]) => (
+                    <div key={label} className="border-t border-rule py-3 leading-snug">
+                      <dt>{label}</dt>
+                      <dd className="font-display text-[22px] font-medium">{number}</dd>
+                      <dd className="text-stone">{note}</dd>
                     </div>
-                    <div>
-                      <h3 className="font-semibold text-slate-800">Nearby Veterinarians</h3>
-                      <p className="text-xs text-slate-500">{nearbyVets.length} registered in your area</p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1">
-                    {isLoadingVets ? (
-                      <div className="flex flex-col items-center justify-center py-8">
-                        <Loader2 className="w-8 h-8 text-emerald-500 animate-spin mb-3" />
-                        <p className="text-sm text-slate-500">Loading veterinarians...</p>
-                      </div>
-                    ) : nearbyVets.length === 0 ? (
-                      <div className="text-center py-8">
-                        <Users className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                        <p className="text-sm text-slate-500">No veterinarians found</p>
-                      </div>
-                    ) : (
-                      nearbyVets.map((vet) => (
-                        <div
-                          key={vet.id}
-                          className="p-4 rounded-xl bg-gradient-to-br from-slate-50 to-slate-100/50 border border-slate-200 hover:border-emerald-300 hover:shadow-md transition-all"
-                        >
-                          <div className="flex items-start gap-3">
-                            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white font-bold flex items-center justify-center text-sm shadow-lg shadow-emerald-500/20 flex-shrink-0">
-                              {vet.name.split(' ').slice(1).map(n => n[0]).join('')}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center justify-between gap-2">
-                                <h4 className="font-semibold text-slate-800 text-sm truncate">{vet.name}</h4>
-                                {vet.available && (
-                                  <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-medium rounded-full flex-shrink-0">
-                                    Available
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-xs text-slate-500 mt-0.5">{vet.specialty}</p>
-                              <div className="flex items-center justify-between mt-2">
-                                <span className="text-xs text-slate-400 flex items-center">
-                                  <MapPin className="w-3 h-3 mr-1" /> {vet.distance}
-                                </span>
-                                {vet.rating !== null && (
-                                  <span className="text-xs text-amber-500 flex items-center font-medium">
-                                    <Star className="w-3 h-3 mr-1 fill-amber-400" /> {vet.rating}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="mt-3 grid grid-cols-3 gap-2">
-                            <a href={`tel:${vet.phone}`} aria-label={`Phone ${vet.name}`} className="p-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl hover:shadow-lg hover:shadow-emerald-500/20 flex items-center justify-center transition-all">
-                              <Phone className="w-4 h-4" />
-                            </a>
-                            <a
-                              href={`/video-conference?code=${HMS_ROOM_CODE || 'demo'}`}
-                              aria-label={`Video call ${vet.name}`}
-                              target="_blank"
-                              className="p-2.5 bg-gradient-to-r from-teal-500 to-cyan-500 text-white rounded-xl hover:shadow-lg hover:shadow-teal-500/20 flex items-center justify-center transition-all"
-                            >
-                              <Video className="w-4 h-4" />
-                            </a>
-                            <button
-                              onClick={() => openChat(vet)}
-                              aria-label={`Message ${vet.name}`}
-                              className="p-2.5 bg-gradient-to-r from-slate-600 to-slate-700 text-white rounded-xl hover:shadow-lg hover:shadow-slate-500/20 flex items-center justify-center transition-all"
-                            >
-                              <MessageSquare className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </GlowCard>
-              </div>
+                  ))}
+                </dl>
+              </section>
             </div>
-
-            {/* Emergency Services */}
-            <GlowCard glowColor="orange">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/20">
-                  <AlertTriangle className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-800">Emergency Veterinary Services</h3>
-                  <p className="text-sm text-slate-500">24/7 support for urgent situations</p>
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-5 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200">
-                  <div className="flex items-start gap-4">
-                    <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
-                      <Phone className="w-5 h-5 text-amber-600" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-amber-900">24/7 Emergency Hotline</p>
-                      <p className="text-lg font-bold text-amber-700 mt-1">1800-XXX-XXXX</p>
-                      <p className="text-xs text-amber-600 mt-1">Toll Free</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="p-5 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200">
-                  <div className="flex items-start gap-4">
-                    <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
-                      <MessageSquare className="w-5 h-5 text-amber-600" />
-                    </div>
-                    <div>
-                      <p className="font-semibold text-amber-900">Disease Outbreak Reporting</p>
-                      <p className="text-lg font-bold text-amber-700 mt-1">+91-9876543210</p>
-                      <p className="text-xs text-amber-600 mt-1">WhatsApp Available</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </GlowCard>
           </div>
+
+          <section className="border-t border-rule pt-6">
+            <h2 className="font-display text-2xl font-medium leading-tight">Find Nearby Veterinarians</h2>
+            <p className="mb-4 text-stone">Click on map markers or contact directly</p>
+            <iframe
+              key={pincode}
+              src={googleMapsUrl}
+              className="block h-[420px] w-full border border-rule bg-[#F2F3F4] lg:h-[500px]"
+              allowFullScreen
+              referrerPolicy="no-referrer-when-downgrade"
+              title="Veterinarians Near Me"
+              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"
+            />
+          </section>
         </div>
       )}
 
-      {/* Chat Interface */}
+      {/* Chat with a vet */}
       {isChatOpen && selectedVet && (
-        <div className="fixed bottom-4 right-4 w-[400px] h-[650px] bg-white rounded-2xl shadow-2xl shadow-emerald-500/10 border border-slate-200 flex flex-col z-50 overflow-hidden">
-          {/* Chat Header */}
-          <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white p-5 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center font-bold text-lg shadow-lg">
-                {selectedVet.name.split(' ').slice(1).map(n => n[0]).join('')}
-              </div>
-              <div>
-                <h3 className="font-bold">{selectedVet.name}</h3>
-                <div className="flex items-center gap-2 mt-0.5">
-                  <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
-                  <p className="text-sm text-emerald-100">{selectedVet.specialty}</p>
-                </div>
-              </div>
+        <div role="dialog" aria-labelledby="vet-chat-title" className="dialog fixed bottom-0 right-0 z-[6000] h-[min(650px,calc(100dvh-70px))] w-full sm:bottom-4 sm:right-4 sm:w-[400px]">
+          <div className="dialog-head">
+            <div>
+              <h3 id="vet-chat-title" className="font-display text-xl font-medium leading-tight">{selectedVet.name}</h3>
+              <p className="text-stone">{selectedVet.specialty}</p>
             </div>
-            <button
-              onClick={closeChat}
-              aria-label="Close chat"
-              className="w-8 h-8 flex items-center justify-center hover:bg-white/20 rounded-lg transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <button onClick={closeChat} aria-label="Close chat" className="icon-btn -mr-3 -mt-1"><X className="h-5 w-5" /></button>
           </div>
 
-          {/* Chat Messages */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-gradient-to-b from-slate-50 to-white">
-            {chatMessages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-center">
-                <div className="w-16 h-16 rounded-2xl bg-emerald-100 flex items-center justify-center mb-4">
-                  <MessageSquare className="w-8 h-8 text-emerald-500" />
-                </div>
-                <p className="text-slate-600 font-medium">Start a conversation</p>
-                <p className="text-sm text-slate-400 mt-1">Send a message to {selectedVet.name}</p>
+          <div aria-live="polite" className="flex-1 space-y-4 overflow-y-auto p-5">
+            {chatMessages.length === 0 && (
+              <div className="py-10 text-center">
+                <p className="font-semibold">Start a conversation</p>
+                <p className="text-stone">Send a message to {selectedVet.name}</p>
               </div>
-            ) : (
-              chatMessages.map((message) => (
-                <div
-                  key={message.id}
-                  className={cn('flex', message.sender === 'user' ? 'justify-end' : 'justify-start')}
-                >
-                  <div
-                    className={cn(
-                      'max-w-[80%] rounded-2xl p-4 shadow-sm',
-                      message.sender === 'user'
-                        ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-br-md'
-                        : 'bg-white text-slate-800 border border-slate-200 rounded-bl-md'
-                    )}
-                  >
-                    <p className="text-sm leading-relaxed">{message.text}</p>
-                    <p className={cn(
-                      'text-xs mt-2',
-                      message.sender === 'user' ? 'text-emerald-200' : 'text-slate-400'
-                    )}>
-                      {message.timestamp.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                    </p>
-                  </div>
-                </div>
-              ))
             )}
+            {chatMessages.map((message) => (
+              <div key={message.id} className={message.sender === 'user' ? 'text-right' : ''}>
+                <p className="mb-1 text-sm text-stone">
+                  {message.sender === 'user' ? 'You' : selectedVet.name}, {message.timestamp.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                </p>
+                <p className={cn('inline-block max-w-[85%] break-words px-3 py-2 text-left leading-snug', message.sender === 'user' ? 'bg-ink text-white' : 'border border-rule')}>{message.text}</p>
+              </div>
+            ))}
             <div ref={chatEndRef} />
           </div>
 
-          {/* Chat Input */}
-          <div className="border-t border-slate-100 p-4 bg-white">
-            <div className="flex items-center gap-3">
-              <input
-                type="text"
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                onKeyPress={(e) => {
-                  if (e.key === 'Enter') {
-                    sendMessage();
-                  }
-                }}
-                placeholder="Type your message..."
-                className="flex-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400 transition-all"
-              />
-              <button
-                onClick={sendMessage}
-                aria-label="Send message"
-                disabled={!chatInput.trim() || isSendingMessage}
-                className={cn(
-                  'w-12 h-12 rounded-xl flex items-center justify-center transition-all',
-                  chatInput.trim() && !isSendingMessage
-                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-500/30 hover:shadow-xl hover:shadow-emerald-500/40'
-                    : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                )}
-              >
-                {isSendingMessage ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : (
-                  <Send className="w-5 h-5" />
-                )}
-              </button>
-            </div>
+          <div className="flex flex-none gap-2.5 border-t border-rule p-3">
+            <input
+              type="text"
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              onKeyPress={(e) => {
+                if (e.key === 'Enter') sendMessage();
+              }}
+              placeholder="Type your message..."
+              aria-label="Message"
+              className="field min-w-0 flex-1"
+            />
+            <button onClick={sendMessage} aria-label="Send message" disabled={!chatInput.trim() || isSendingMessage} className="btn-primary px-3.5">
+              {isSendingMessage ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
+            </button>
           </div>
         </div>
       )}
     </>
   );
 };
+
+
 
 export default AIVet;
