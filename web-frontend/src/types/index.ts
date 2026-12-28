@@ -154,6 +154,7 @@ export interface DiseaseRisk {
   id: string;
   status: 'safe' | 'at_risk';
   diseaseName?: string;
+  score?: number;
   issues: string[];
   biosecurityBreaches: string[];
   lastUpdated: string;

@@ -1,4 +1,4 @@
-import { X, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { X, CheckCircle2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Task, MortalityFormData, MorbidityFormData, FootbathDisinfectionFormData, FeedIntakeFormData, EggProductionFormData } from '../../types';
 import { useState, useEffect } from 'react';
@@ -88,49 +88,29 @@ export function TaskModal({ task, isOpen, onClose, onSubmit }: TaskModalProps) {
   if (!isVisible) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div 
-        className={cn(
-          'absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity duration-300',
-          isAnimating ? 'opacity-100' : 'opacity-0'
-        )}
+    <div className="fixed inset-0 z-[7000] flex items-center justify-center p-3 sm:p-6">
+      <div
+        className={cn('absolute inset-0 bg-ink/60 transition-opacity duration-200', isAnimating ? 'opacity-100' : 'opacity-0')}
         onClick={onClose}
       />
-      
-      {/* Modal */}
-      <div className={cn(
-        'relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-2xl',
-        'transition-all duration-300 ease-out',
-        isAnimating 
-          ? 'opacity-100 scale-100 translate-y-0' 
-          : 'opacity-0 scale-95 translate-y-4'
-      )}>
-        {/* Header */}
-        <div className={cn(
-          'sticky top-0 bg-gradient-to-r from-emerald-500 to-teal-500 text-white p-6 rounded-t-2xl',
-          'transition-all duration-300 delay-75',
-          isAnimating ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'
-        )}>
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-2xl font-bold">{task.title}</h2>
-              <p className="text-emerald-50 text-sm mt-1">{task.description}</p>
-            </div>
-            <button
-              onClick={onClose}
-              className="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-all hover:scale-110 active:scale-95"
-            >
-              <X className="w-5 h-5" />
-            </button>
+
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="task-title"
+        className={cn('dialog relative max-w-2xl transition-opacity duration-200', isAnimating ? 'opacity-100' : 'opacity-0')}
+      >
+        <div className="dialog-head">
+          <div>
+            <h2 id="task-title" className="font-display text-2xl font-medium">{task.title}</h2>
+            <p className="mt-0.5 text-stone">{task.description}</p>
           </div>
+          <button onClick={onClose} aria-label="Close task" className="icon-btn -mr-3">
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
-        {/* Form Content */}
-        <div className={cn(
-          'p-6 transition-all duration-300 delay-150',
-          isAnimating ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
-        )}>
+        <div className="overflow-y-auto p-5">
           {task.taskType === 'mortality' && <MortalityForm onSubmit={onSubmit} onClose={onClose} />}
           {task.taskType === 'morbidity' && <MorbidityForm onSubmit={onSubmit} onClose={onClose} />}
           {task.taskType === 'footbath_disinfection' && <FootbathDisinfectionForm onSubmit={onSubmit} onClose={onClose} />}
@@ -177,31 +157,31 @@ function MortalityForm({ onSubmit, onClose }: { onSubmit: (data: MortalityFormDa
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-2">Date</label>
+        <label className="field-label">Date</label>
         <input
           type="date"
           value={formData.date}
           onChange={(e) => setFormData({ ...formData, date: e.target.value })}
           required
-          className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+          className="field"
         />
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-2">Mortality Count</label>
+          <label className="field-label">Mortality Count</label>
           <input
             type="number"
             min="0"
             value={formData.count}
             onChange={(e) => setFormData({ ...formData, count: parseInt(e.target.value) || 0 })}
             required
-            className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+            className="field"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-2">Mortality Rate (%)</label>
+          <label className="field-label">Mortality Rate (%)</label>
           <input
             type="number"
             min="0"
@@ -210,13 +190,13 @@ function MortalityForm({ onSubmit, onClose }: { onSubmit: (data: MortalityFormDa
             value={formData.mortality_rate}
             onChange={(e) => setFormData({ ...formData, mortality_rate: parseFloat(e.target.value) || 0 })}
             required
-            className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+            className="field"
           />
         </div>
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-2">Disposal Method *</label>
+        <label className="field-label">Disposal Method *</label>
         <select
           value={formData.disposal_method}
           onChange={(e) => {
@@ -237,7 +217,7 @@ function MortalityForm({ onSubmit, onClose }: { onSubmit: (data: MortalityFormDa
             }
           }}
           required
-          className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent cursor-pointer appearance-none"
+          className="field cursor-pointer"
         >
           <option value="">Select a disposal method</option>
           {Object.entries(mortalityDisposalMethods).map(([key, method]) => (
@@ -248,10 +228,10 @@ function MortalityForm({ onSubmit, onClose }: { onSubmit: (data: MortalityFormDa
 
       {/* Inline Compact Checklist */}
       {formData.disposal_method && methodSteps.length > 0 && (
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+        <div className="border border-rule p-4">
           <div className="flex items-center gap-2 mb-3">
-            <CheckCircle2 className="w-4 h-4 text-slate-600" />
-            <h4 className="text-sm font-semibold text-slate-900">Complete Steps in Order</h4>
+            <CheckCircle2 className="h-[18px] w-[18px]" />
+            <h4 className="font-semibold">Complete Steps in Order</h4>
           </div>
           <div className="space-y-2">
             {methodSteps.map((step, index) => {
@@ -263,10 +243,10 @@ function MortalityForm({ onSubmit, onClose }: { onSubmit: (data: MortalityFormDa
                 <label 
                   key={index} 
                   className={cn(
-                    "flex items-start gap-2 p-2 rounded-lg border text-xs transition-colors",
+                    "flex min-h-[44px] items-start gap-3 border px-3 py-2.5 transition-colors",
                     isDisabled 
-                      ? "bg-slate-50 border-slate-100 opacity-50 cursor-not-allowed" 
-                      : "bg-white border-slate-200 hover:border-emerald-300 cursor-pointer"
+                      ? "cursor-not-allowed border-rule" 
+                      : "cursor-pointer border-stone hover:border-ink"
                   )}
                 >
                   <input
@@ -281,13 +261,13 @@ function MortalityForm({ onSubmit, onClose }: { onSubmit: (data: MortalityFormDa
                       }
                     }}
                     className={cn(
-                      "mt-0.5 w-4 h-4 rounded border-slate-300 focus:ring-1 focus:ring-emerald-500/20",
-                      isDisabled ? "cursor-not-allowed" : "cursor-pointer text-emerald-600"
+                      "check mt-0.5",
+                      isDisabled ? "cursor-not-allowed" : "cursor-pointer"
                     )}
                   />
                   <span className={cn(
-                    "flex-1 leading-tight",
-                    isDisabled ? "text-slate-400" : "text-slate-700"
+                    "flex-1 leading-snug",
+                    isDisabled && "text-stone"
                   )}>
                     <span className="font-semibold">{index + 1}.</span> {step}
                   </span>
@@ -297,15 +277,15 @@ function MortalityForm({ onSubmit, onClose }: { onSubmit: (data: MortalityFormDa
           </div>
           {formData.checklist.length > 0 && (
             <div className="mt-3 flex items-center gap-2">
-              <div className="flex-1 bg-slate-200 rounded-full h-1.5 overflow-hidden">
+              <div className="h-1.5 flex-1 bg-rule">
                 <div 
-                  className="bg-emerald-600 h-full transition-all duration-300"
+                  className="h-full bg-ink"
                   style={{ 
                     width: `${(formData.checklist.filter(Boolean).length / formData.checklist.length) * 100}%` 
                   }}
                 />
               </div>
-              <span className="text-xs text-slate-600 font-medium min-w-[50px] text-right">
+              <span className="text-sm font-medium min-w-[50px] text-right">
                 {formData.checklist.filter(Boolean).length}/{formData.checklist.length}
               </span>
             </div>
@@ -316,14 +296,14 @@ function MortalityForm({ onSubmit, onClose }: { onSubmit: (data: MortalityFormDa
         <div className="flex gap-3 pt-4">
           <button
             type="submit"
-            className="flex-1 px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-emerald-500/30 transition-all"
+            className="btn-primary flex-1"
           >
             Submit
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="px-6 py-3 bg-slate-200 text-slate-700 rounded-xl font-semibold hover:bg-slate-300 transition-colors"
+            className="btn-outline"
           >
             Cancel
           </button>
@@ -365,7 +345,7 @@ function MorbidityForm({ onSubmit, onClose }: { onSubmit: (data: MorbidityFormDa
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-2">Morbidity Cases Reported</label>
+        <label className="field-label">Morbidity Cases Reported</label>
         <div className="space-y-3">
           {morbidityItems.map((item, index) => (
             <div key={index} className="flex gap-2">
@@ -374,13 +354,13 @@ function MorbidityForm({ onSubmit, onClose }: { onSubmit: (data: MorbidityFormDa
                 value={item}
                 onChange={(e) => updateMorbidityItem(index, e.target.value)}
                 placeholder="Enter morbidity case..."
-                className="flex-1 px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                className="field flex-1"
               />
               {morbidityItems.length > 1 && (
                 <button
                   type="button"
                   onClick={() => removeMorbidityItem(index)}
-                  className="px-4 py-2.5 bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-colors"
+                  className="btn-outline"
                 >
                   Remove
                 </button>
@@ -390,7 +370,7 @@ function MorbidityForm({ onSubmit, onClose }: { onSubmit: (data: MorbidityFormDa
           <button
             type="button"
             onClick={addMorbidityItem}
-            className="w-full px-4 py-2.5 border-2 border-dashed border-slate-300 rounded-xl text-slate-600 hover:border-emerald-400 hover:text-emerald-600 transition-colors"
+            className="btn-outline"
           >
             + Add Another Case
           </button>
@@ -400,14 +380,14 @@ function MorbidityForm({ onSubmit, onClose }: { onSubmit: (data: MorbidityFormDa
       <div className="flex gap-3 pt-4">
         <button
           type="submit"
-          className="flex-1 px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-emerald-500/30 transition-all"
+          className="btn-primary flex-1"
         >
           Submit
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="px-6 py-3 bg-slate-200 text-slate-700 rounded-xl font-semibold hover:bg-slate-300 transition-colors"
+          className="btn-outline"
         >
           Cancel
         </button>
@@ -434,65 +414,65 @@ function FootbathDisinfectionForm({ onSubmit, onClose }: { onSubmit: (data: Foot
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-2">Location</label>
+        <label className="field-label">Location</label>
         <input
           type="text"
           value={formData.location}
           onChange={(e) => setFormData({ ...formData, location: e.target.value })}
           required
           placeholder="Enter location..."
-          className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+          className="field"
         />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-2">Status</label>
+        <label className="field-label">Status</label>
         <div className="flex gap-4">
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="choice flex-1">
             <input
               type="radio"
               name="status"
               value="yes"
               checked={formData.status === 'yes'}
               onChange={(e) => setFormData({ ...formData, status: e.target.value as 'yes' | 'no' })}
-              className="w-4 h-4 text-emerald-500"
+              className="check"
             />
-            <span className="text-slate-700">Yes</span>
+            <span className="text-ink">Yes</span>
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="choice flex-1">
             <input
               type="radio"
               name="status"
               value="no"
               checked={formData.status === 'no'}
               onChange={(e) => setFormData({ ...formData, status: e.target.value as 'yes' | 'no' })}
-              className="w-4 h-4 text-emerald-500"
+              className="check"
             />
-            <span className="text-slate-700">No</span>
+            <span className="text-ink">No</span>
           </label>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-2">Date</label>
+          <label className="field-label">Date</label>
           <input
             type="date"
             value={formData.date}
             onChange={(e) => setFormData({ ...formData, date: e.target.value })}
             required
-            className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+            className="field"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-2">Time</label>
+          <label className="field-label">Time</label>
           <input
             type="time"
             value={formData.time}
             onChange={(e) => setFormData({ ...formData, time: e.target.value })}
             required
-            className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+            className="field"
           />
         </div>
       </div>
@@ -500,14 +480,14 @@ function FootbathDisinfectionForm({ onSubmit, onClose }: { onSubmit: (data: Foot
       <div className="flex gap-3 pt-4">
         <button
           type="submit"
-          className="flex-1 px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-emerald-500/30 transition-all"
+          className="btn-primary flex-1"
         >
           Submit
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="px-6 py-3 bg-slate-200 text-slate-700 rounded-xl font-semibold hover:bg-slate-300 transition-colors"
+          className="btn-outline"
         >
           Cancel
         </button>
@@ -534,30 +514,30 @@ function FeedIntakeForm({ onSubmit, onClose }: { onSubmit: (data: FeedIntakeForm
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-2">Date</label>
+          <label className="field-label">Date</label>
           <input
             type="date"
             value={formData.date}
             onChange={(e) => setFormData({ ...formData, date: e.target.value })}
             required
-            className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+            className="field"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-2">Time</label>
+          <label className="field-label">Time</label>
           <input
             type="time"
             value={formData.time}
             onChange={(e) => setFormData({ ...formData, time: e.target.value })}
             required
-            className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+            className="field"
           />
         </div>
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-2">Percentage of Feed Given</label>
+        <label className="field-label">Percentage of Feed Given</label>
         <div className="relative">
           <input
             type="number"
@@ -567,15 +547,15 @@ function FeedIntakeForm({ onSubmit, onClose }: { onSubmit: (data: FeedIntakeForm
             value={formData.percentage}
             onChange={(e) => setFormData({ ...formData, percentage: parseFloat(e.target.value) || 0 })}
             required
-            className="w-full px-4 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+            className="field"
           />
-          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500">%</span>
+          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-stone">%</span>
         </div>
         <div className="mt-2">
-          <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div className="h-1.5 bg-rule">
             <div
               style={{ width: `${Math.min(100, Math.max(0, formData.percentage))}%` }}
-              className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-300"
+              className="h-full bg-ink"
             />
           </div>
         </div>
@@ -584,14 +564,14 @@ function FeedIntakeForm({ onSubmit, onClose }: { onSubmit: (data: FeedIntakeForm
       <div className="flex gap-3 pt-4">
         <button
           type="submit"
-          className="flex-1 px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-emerald-500/30 transition-all"
+          className="btn-primary flex-1"
         >
           Submit
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="px-6 py-3 bg-slate-200 text-slate-700 rounded-xl font-semibold hover:bg-slate-300 transition-colors"
+          className="btn-outline"
         >
           Cancel
         </button>
@@ -616,17 +596,12 @@ function EggProductionForm({ onSubmit, onClose }: { onSubmit: (data: EggProducti
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-2">Count Status</label>
-        <div className="grid grid-cols-3 gap-3">
+        <label className="field-label">Count Status</label>
+        <div className="grid gap-3 sm:grid-cols-3">
           {(['low', 'medium', 'high'] as const).map((status) => (
             <label
               key={status}
-              className={cn(
-                'flex items-center justify-center gap-2 p-4 rounded-xl border-2 cursor-pointer transition-all',
-                formData.count_status === status
-                  ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-                  : 'border-slate-200 hover:border-emerald-300 text-slate-700'
-              )}
+              className="choice"
             >
               <input
                 type="radio"
@@ -634,7 +609,7 @@ function EggProductionForm({ onSubmit, onClose }: { onSubmit: (data: EggProducti
                 value={status}
                 checked={formData.count_status === status}
                 onChange={(e) => setFormData({ ...formData, count_status: e.target.value as 'low' | 'medium' | 'high' })}
-                className="w-4 h-4 text-emerald-500"
+                className="check"
               />
               <span className="font-medium capitalize">{status}</span>
             </label>
@@ -643,29 +618,29 @@ function EggProductionForm({ onSubmit, onClose }: { onSubmit: (data: EggProducti
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-slate-700 mb-2">Defect Noticed</label>
+        <label className="field-label">Defect Noticed</label>
         <div className="flex gap-4">
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="choice flex-1">
             <input
               type="radio"
               name="defect_noticed"
               value="yes"
               checked={formData.defect_noticed === 'yes'}
               onChange={(e) => setFormData({ ...formData, defect_noticed: e.target.value as 'yes' | 'no' })}
-              className="w-4 h-4 text-emerald-500"
+              className="check"
             />
-            <span className="text-slate-700">Yes</span>
+            <span className="text-ink">Yes</span>
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="choice flex-1">
             <input
               type="radio"
               name="defect_noticed"
               value="no"
               checked={formData.defect_noticed === 'no'}
               onChange={(e) => setFormData({ ...formData, defect_noticed: e.target.value as 'yes' | 'no' })}
-              className="w-4 h-4 text-emerald-500"
+              className="check"
             />
-            <span className="text-slate-700">No</span>
+            <span className="text-ink">No</span>
           </label>
         </div>
       </div>
@@ -673,14 +648,14 @@ function EggProductionForm({ onSubmit, onClose }: { onSubmit: (data: EggProducti
       <div className="flex gap-3 pt-4">
         <button
           type="submit"
-          className="flex-1 px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg hover:shadow-emerald-500/30 transition-all"
+          className="btn-primary flex-1"
         >
           Submit
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="px-6 py-3 bg-slate-200 text-slate-700 rounded-xl font-semibold hover:bg-slate-300 transition-colors"
+          className="btn-outline"
         >
           Cancel
         </button>

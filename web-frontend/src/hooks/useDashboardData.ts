@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { mockSheds } from '../data/mockData';
 import api, { errorMessage } from '../services/api';
 import { FarmLog, findBreaches, getFarmLogs, getShedReadings } from '../services/farmApi';
+import { DaySigns, isoDay, lastDays } from '../lib/farmDays';
 import { DiseaseRisk, Shed } from '../types';
 
 export interface Weather {
@@ -27,12 +28,6 @@ export interface WeatherReport {
   demo?: boolean;
 }
 
-const isoDay = (daysAgo: number) => {
-  const date = new Date();
-  date.setDate(date.getDate() - daysAgo);
-  return date.toLocaleDateString('en-CA');
-};
-
 function toShed(reading: { shed: string; temperature: number; humidity: number; water_level: number; measured_at: string }, index: number): Shed {
   const critical = reading.temperature > 35 || reading.humidity > 80 || reading.water_level < 40;
   const warning = reading.temperature > 32 || reading.humidity > 75 || reading.water_level < 60;
@@ -54,13 +49,24 @@ export function useDashboardData() {
   const [sheds, setSheds] = useState<Shed[]>(mockSheds);
   const [hasSensors, setHasSensors] = useState(false);
   const [logs, setLogs] = useState<FarmLog[]>([]);
+  const [logsState, setLogsState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [signsByDay, setSignsByDay] = useState<Record<string, DaySigns>>({});
+  const [signsError, setSignsError] = useState('');
+  const countedLogs = useRef<Record<string, number>>({});
   const [risk, setRisk] = useState<DiseaseRisk | null>(null);
   const [riskError, setRiskError] = useState('');
 
   const reloadLogs = useCallback(async () => {
-    const latest = await getFarmLogs().catch(() => [] as FarmLog[]);
-    setLogs(latest);
-    return latest;
+    try {
+      const latest = await getFarmLogs();
+      setLogs(latest);
+      setLogsState('ready');
+      return latest;
+    } catch {
+      setLogs([]);
+      setLogsState('error');
+      return [] as FarmLog[];
+    }
   }, []);
 
   useEffect(() => {
@@ -86,7 +92,8 @@ export function useDashboardData() {
         setRisk({
           id: 'current',
           status: top ? 'at_risk' : 'safe',
-          diseaseName: top && `${top.disease_name}, score ${Math.round(top.score)}%`,
+          diseaseName: top?.disease_name,
+          score: top && Math.round(top.score),
           issues: analysis.detailed_reasons,
           biosecurityBreaches: findBreaches(latest),
           lastUpdated: new Date().toISOString(),
@@ -95,5 +102,25 @@ export function useDashboardData() {
       .catch((error) => setRiskError(errorMessage(error, 'The disease risk could not be calculated.')));
   }, [reloadLogs]);
 
-  return { weather, weatherError, sheds, hasSensors, logs, reloadLogs, risk, riskError };
+  // Ask the expert system about each logged day on its own. Days are asked again only when they get a new entry.
+  useEffect(() => {
+    const changed = lastDays(logs).filter(({ iso, logs: entries }) => entries.length && countedLogs.current[iso] !== entries.length);
+    changed.forEach(({ iso, logs: entries }) => {
+      countedLogs.current[iso] = entries.length;
+      api.post('/activity/expert-system', { start_date: iso, end_date: iso, scores_only: true })
+        .then(({ data }) => {
+          const diseases: Array<{ disease_name: string; signs: string[] }> = data.data.disease_risk_analysis.diseases_at_risk;
+          setSignsByDay((days) => ({
+            ...days,
+            [iso]: { disease: diseases[0]?.disease_name || '', signs: diseases[0]?.signs || [], all: diseases.flatMap(({ signs }) => signs) },
+          }));
+        })
+        .catch((error) => {
+          delete countedLogs.current[iso];
+          setSignsError(errorMessage(error, 'The signs of some days could not be counted.'));
+        });
+    });
+  }, [logs]);
+
+  return { weather, weatherError, sheds, hasSensors, logs, logsState, reloadLogs, signsByDay, signsError, risk, riskError };
 }
