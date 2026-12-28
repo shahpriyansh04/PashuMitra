@@ -40,8 +40,8 @@ const SchemeDetail = () => {
     
     // Replace HTML entities
     const decoded = text
-      .replace(/&quot;/g, '"')
       .replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"')
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>')
       .replace(/<br>/g, '\n')

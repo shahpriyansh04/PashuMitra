@@ -1701,7 +1701,7 @@ const Logs = () => {
                 {isFilterOpen && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setIsFilterOpen(false)} />
-                    <div className="absolute left-0 top-full z-50 mt-1.5 flex max-h-[min(28rem,70dvh)] w-[19rem] flex-col border border-ink bg-white sm:left-auto sm:right-0 sm:w-80">
+                    <div className="absolute left-0 top-full z-50 mt-1.5 flex max-h-[min(28rem,52dvh)] w-[19rem] flex-col border border-ink bg-white sm:left-auto sm:right-0 sm:w-80">
                       <div className="flex items-center justify-between border-b border-ink py-1 pl-4 pr-1">
                         <h3 className="font-semibold">Filter by Activity Type</h3>
                         <button onClick={() => setIsFilterOpen(false)} aria-label="Close filter" className="icon-btn"><X className="h-5 w-5" /></button>
@@ -1900,7 +1900,7 @@ const Logs = () => {
                         <li key={i} className="border-t border-rule py-3 leading-normal">
                           <p className="flex flex-wrap items-baseline gap-x-3">
                             <span className="font-semibold">{typeLabel(item.activity_type)}</span>
-                            <span className={cn('font-semibold capitalize', /high|critical/i.test(item.severity) ? 'text-brick' : 'text-ochre')}>{item.severity}</span>
+                            <span className={cn('font-semibold capitalize', /high|critical/i.test(item.severity) ? 'text-brick' : 'text-ochre')}>{item.severity.toLowerCase()}</span>
                             <span className="text-stone">{item.count} instances</span>
                           </p>
                           <p>{item.description}</p>
@@ -1972,7 +1972,7 @@ const Logs = () => {
                         <li key={`${item.title}-${idx}`} className="grid gap-x-10 gap-y-2 border-t border-rule py-4 leading-normal lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
                           <div>
                             <h4 className="text-lg font-semibold">{item.title}</h4>
-                            <p className="text-stone">Priority: <span className="capitalize">{item.priority}</span></p>
+                            <p className="text-stone">Priority: <span className="capitalize">{String(item.priority).toLowerCase()}</span></p>
                             <p className="mt-1">{item.description}</p>
                           </div>
                           <div>

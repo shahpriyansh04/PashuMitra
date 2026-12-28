@@ -520,9 +520,9 @@ const AIAssistant = () => {
               </div>
             </div>
 
-            <p className="line-clamp-2 flex-none border-t border-rule px-5 py-2.5 leading-snug">
+            <div className="flex-none border-t border-rule px-5 py-2.5 leading-snug">
               Highlighting: "{pdfReferences[currentPdfIndex]?.keyword}" on page {pdfReferences[currentPdfIndex]?.page_number}
-            </p>
+            </div>
           </div>
         </div>
       )}

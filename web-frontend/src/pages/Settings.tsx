@@ -64,7 +64,7 @@ const KeyField = ({ provider, onServer }: { provider: Provider; onServer: boolea
           value={value}
           onChange={(event) => setValue(event.target.value)}
           placeholder={saved ? `Saved key ending in ${saved.slice(-4)}` : 'Paste your key'}
-          className="field w-auto min-w-[12rem] flex-1"
+          className="field w-auto min-w-[9.5rem] flex-1"
         />
         <button type="submit" disabled={!value.trim()} className="btn-primary">Save</button>
         <button type="button" onClick={clear} disabled={!saved} className="btn-outline">Clear</button>
