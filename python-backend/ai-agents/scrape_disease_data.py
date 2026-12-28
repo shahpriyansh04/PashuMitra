@@ -70,7 +70,7 @@ def get_state_id(state_name):
     
     # Try partial matching
     for state in STATE_MAPPING:
-        if state_name_upper in state["state_name"] or state["state_name"] in state_name_upper:
+        if state_name_upper and state_name_upper in state["state_name"] or state["state_name"] in state_name_upper:
             return state["state_id"]
     
     return None

@@ -1,0 +1,3 @@
+# To rebuild data/guide_chunks.json.gz after changing a PDF: python guide_index.py
+-r requirements.txt
+pypdf>=5

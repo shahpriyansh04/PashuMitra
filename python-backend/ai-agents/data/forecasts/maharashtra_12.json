@@ -1,0 +1,247 @@
+[
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Ahmadnagar",
+        "disease_name": "Foot and mouth disease",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Kolhapur",
+        "disease_name": "Foot and mouth disease",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Ahmadnagar",
+        "disease_name": "Black quarter",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Ahmadnagar",
+        "disease_name": "Peste des petits ruminants",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Ahmadnagar",
+        "disease_name": "Sheep & Goat pox",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Akola",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Amravati",
+        "disease_name": "African Swine Fever",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Bid",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Dhule",
+        "disease_name": "Haemorrhagic septicaemia",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Jalgaon",
+        "disease_name": "Peste des petits ruminants",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Nashik",
+        "disease_name": "Peste des petits ruminants",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Pune",
+        "disease_name": "Peste des petits ruminants",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Solapur",
+        "disease_name": "African Swine Fever",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Ahmadnagar",
+        "disease_name": "Enterotoxaemia",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Ahmadnagar",
+        "disease_name": "Fascioliasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Ahmadnagar",
+        "disease_name": "Classical Swine fever",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Akola",
+        "disease_name": "Trypanosomiasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Akola",
+        "disease_name": "Avian Influenza",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Jalgaon",
+        "disease_name": "Sheep & Goat pox",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Jalgaon",
+        "disease_name": "Classical Swine fever",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Nashik",
+        "disease_name": "Sheep & Goat pox",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Nashik",
+        "disease_name": "Classical Swine fever",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Pune",
+        "disease_name": "Sheep & Goat pox",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Pune",
+        "disease_name": "Classical Swine fever",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Pune",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Pune",
+        "disease_name": "Trypanosomiasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Pune",
+        "disease_name": "Avian Influenza",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Nashik",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Nashik",
+        "disease_name": "Trypanosomiasis",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Nashik",
+        "disease_name": "Avian Influenza",
+        "month": "December",
+        "outcome": "Very High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Jalgaon",
+        "disease_name": "Theileriosis",
+        "month": "December",
+        "outcome": "High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Jalgaon",
+        "disease_name": "Trypanosomiasis",
+        "month": "December",
+        "outcome": "High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Jalgaon",
+        "disease_name": "Avian Influenza",
+        "month": "December",
+        "outcome": "High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Mumbai",
+        "disease_name": "Anthrax",
+        "month": "December",
+        "outcome": "High Risk"
+    },
+    {
+        "state_name": "MAHARASHTRA",
+        "district_name": "Amravati",
+        "disease_name": "Lumpy Skin Diseases",
+        "month": "December",
+        "outcome": "High Risk"
+    }
+]
