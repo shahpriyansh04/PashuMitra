@@ -48,9 +48,9 @@ function standardGuidance(top, animals) {
   };
 }
 
-async function analyze(input) {
+async function analyze(input, useGemini) {
   const headers = {};
-  const geminiKey = getKey('gemini');
+  const geminiKey = useGemini && getKey('gemini');
   if (geminiKey) headers['x-gemini-key'] = geminiKey;
   try {
     const { data } = await axios.post(`${BASE_URL}/analyze`, { ...input, include_recovery_plan: false }, { headers, timeout: 40000 });
@@ -62,9 +62,9 @@ async function analyze(input) {
 }
 
 /** Score the farm report with the rule engine and shape the result for the web app. */
-async function analyzeWithExpertSystem(report) {
+async function analyzeWithExpertSystem(report, { useGemini = true } = {}) {
   const animalTypes = report.animal_type === 'both' ? ['poultry', 'pig'] : [report.animal_type];
-  const results = await Promise.all(animalTypes.map((animal_type) => analyze({ ...report, animal_type })));
+  const results = await Promise.all(animalTypes.map((animal_type) => analyze({ ...report, animal_type }, useGemini)));
 
   const diseases = results
     .flatMap((result) => result.differential_diagnosis)
@@ -84,7 +84,7 @@ async function analyzeWithExpertSystem(report) {
   const { explainExpertResult } = require('./geminiHelper');
   const warnings = [...new Set(results.flatMap((r) => r.warnings || []))];
   let wording = null;
-  if (models.isAvailable()) {
+  if (useGemini && models.isAvailable()) {
     try {
       wording = await explainExpertResult(report, atRisk);
     } catch (error) {

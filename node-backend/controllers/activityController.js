@@ -252,7 +252,7 @@ exports.createFromNote = async function (req, res) {
     }
 
     // Extract text from image
-    const extractedText = await extractTextFromImage(req.file.path);
+    const extractedText = await extractTextFromImage(req.file.path, req.file.mimetype);
 
     // Try to detect if this is tabular data (contains multiple rows with dates/times)
     // Heuristic: if text contains multiple date/time patterns or line breaks with structure
@@ -469,7 +469,8 @@ exports.getComplianceReport = async function (req, res) {
       return new JsonResponse(req, res).jsonError();
     }
 
-    const { start_date, end_date } = req.body || {};
+    // scores_only: rule scores without any Gemini call (dashboard summary)
+    const { start_date, end_date, scores_only } = req.body || {};
 
     // Validate dates
     if (!start_date || !end_date) {
@@ -585,7 +586,7 @@ exports.getComplianceReport = async function (req, res) {
     };
 
     // Fixed rules score the diseases; Gemini only words the result when a key is present
-    const diseaseAnalysis = await analyzeWithExpertSystem(report);
+    const diseaseAnalysis = await analyzeWithExpertSystem(report, { useGemini: !scores_only });
 
     // Build final response with both data and analysis
     const finalResponse = {

@@ -33,7 +33,11 @@ import {
   Package,
 } from 'lucide-react';
 import pdfGenerationService from '../services/pdfGenerationService';
-import api from '../services/api';
+import api, { errorMessage } from '../services/api';
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
+import { DemoBadge } from '../components/shared/DemoBadge';
+import { Notice } from '../components/shared/Notice';
+import { SAMPLE_NOTE_URL, SAMPLE_SENTENCES } from '../data/demoSamples';
 import toast, { Toaster } from 'react-hot-toast';
 import { GlowCard } from '../components/ui/glow-card';
 import { StatCard } from '../components/ui/stat-card';
@@ -123,10 +127,21 @@ const Logs = () => {
   const [activeTab, setActiveTab] = useState<TabType>('make');
   const [logInputType, setLogInputType] = useState<LogInputType>('form');
   const [selectedLogType, setSelectedLogType] = useState<LogFormType>('visitor_entry');
-  const [isRecording, setIsRecording] = useState(false);
   const [transcribedText, setTranscribedText] = useState('');
-  const [recognition, setRecognition] = useState<any>(null);
   const accumulatedTextRef = useRef('');
+  const speech = useSpeechRecognition(
+    'en-IN',
+    (text) => setTranscribedText(`${accumulatedTextRef.current} ${text}`.trim()),
+    (message) => toast.error(message)
+  );
+  const isRecording = speech.isRecording;
+  const setIsRecording = (record: boolean) => {
+    if (!record) return speech.stop();
+    // Keep what is already written and add the new recording to it
+    accumulatedTextRef.current = transcribedText;
+    speech.start();
+  };
+  const [isDemoReading, setIsDemoReading] = useState(false);
   const [isReportExpanded, setIsReportExpanded] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -143,11 +158,10 @@ const Logs = () => {
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
     date.setMonth(date.getMonth() - 1);
-    return date.toISOString().slice(0, 10);
+    return date.toLocaleDateString('en-CA');
   });
-  console.log(user);
   const [endDate, setEndDate] = useState(() => {
-    return new Date().toISOString().slice(0, 10);
+    return new Date().toLocaleDateString('en-CA');
   });
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [selectedFilterTypes, setSelectedFilterTypes] = useState<string[]>([]);
@@ -157,42 +171,42 @@ const Logs = () => {
   // Form states for different log types
   const [visitorForm, setVisitorForm] = useState({
     visitor_name: '', purpose: '', ppe_used: 'yes', footbath_used: 'yes',
-    entry_date: new Date().toISOString().slice(0, 10), entry_time: '',
+    entry_date: new Date().toLocaleDateString('en-CA'), entry_time: '',
     exit_date: '', exit_time: ''
   });
   const [vehicleForm, setVehicleForm] = useState({
     vehicle_number: '', purpose: '', vehicle_disinfected: 'yes',
-    entry_date: new Date().toISOString().slice(0, 10), entry_time: '',
+    entry_date: new Date().toLocaleDateString('en-CA'), entry_time: '',
     exit_date: '', exit_time: ''
   });
   const [vaccinationForm, setVaccinationForm] = useState({
     vaccination_name: '', location: 'poultry_shed_1',
-    date: new Date().toISOString().slice(0, 10), time: ''
+    date: new Date().toLocaleDateString('en-CA'), time: ''
   });
   const [mortalityForm, setMortalityForm] = useState({
-    date: new Date().toISOString().slice(0, 10), count: 0,
+    date: new Date().toLocaleDateString('en-CA'), count: 0,
     disposal_method: '', mortality_percent: 0,
     checklist: [] as boolean[]
   });
   const [footbathForm, setFootbathForm] = useState({
     location: 'poultry_shed_1', status: 'yes',
-    date: new Date().toISOString().slice(0, 10), time: ''
+    date: new Date().toLocaleDateString('en-CA'), time: ''
   });
   const [shedDisinfectionForm, setShedDisinfectionForm] = useState({
     location: 'poultry_shed_1', status: 'yes',
-    date: new Date().toISOString().slice(0, 10), time: ''
+    date: new Date().toLocaleDateString('en-CA'), time: ''
   });
   const [waterDisinfectionForm, setWaterDisinfectionForm] = useState({
-    date: new Date().toISOString().slice(0, 10), time: '', chlorine_added: 'yes'
+    date: new Date().toLocaleDateString('en-CA'), time: '', chlorine_added: 'yes'
   });
   const [wasteDisposalForm, setWasteDisposalForm] = useState({
     waste_type: 'litter', location: 'poultry_shed_1',
     disposal_method: 'compost_pit',
-    date: new Date().toISOString().slice(0, 10), time: ''
+    date: new Date().toLocaleDateString('en-CA'), time: ''
   });
   const [diseaseReportForm, setDiseaseReportForm] = useState({
     location: 'poultry_shed_1', disease_name: '',
-    date: new Date().toISOString().slice(0, 10), time: ''
+    date: new Date().toLocaleDateString('en-CA'), time: ''
   });
   const [morbidityForm, setMorbidityForm] = useState({
     morbidity_reported: ['']
@@ -201,16 +215,16 @@ const Logs = () => {
     count_status: 'medium', defect_noticed: 'no'
   });
   const [feedCheckForm, setFeedCheckForm] = useState({
-    date: new Date().toISOString().slice(0, 10), time: '', percentage: 0
+    date: new Date().toLocaleDateString('en-CA'), time: '', percentage: 0
   });
   const [generalNoteForm, setGeneralNoteForm] = useState({
     location: 'poultry_shed_1', note: '',
-    date: new Date().toISOString().slice(0, 10), time: ''
+    date: new Date().toLocaleDateString('en-CA'), time: ''
   });
   const [inventoryForm, setInventoryForm] = useState({
     type: 'food', // 'food' or 'tool'
     source_of_purchase: '',
-    date_of_purchase: new Date().toISOString().slice(0, 10),
+    date_of_purchase: new Date().toLocaleDateString('en-CA'),
     name_of_product: '',
     quantity_of_purchase: ''
   });
@@ -271,10 +285,14 @@ const Logs = () => {
     recommendations: ComplianceRecommendation[];
     total_activities: number;
     compliance_rate: number;
+    recommendations_error?: string | null;
+    demo_recommendations?: boolean;
   };
 
   const [complianceData, setComplianceData] = useState<ComplianceAnalysis | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  // Score of this month minus last month, null when there is only one month
+  const [trendChange, setTrendChange] = useState<number | null>(null);
 
   const buildActivityJson = (): any => {
     switch (selectedLogType) {
@@ -351,11 +369,13 @@ const Logs = () => {
       case 'morbidity':
         return {
           morbidity_reported: morbidityForm.morbidity_reported.filter(item => item.trim() !== ''),
+          date: new Date().toLocaleDateString('en-CA'),
         };
       case 'egg_production':
         return {
           count_status: eggProductionForm.count_status,
-          defect_noticed: eggProductionForm.defect_noticed,
+          defect_noticed: eggProductionForm.defect_noticed === 'yes',
+          date: new Date().toLocaleDateString('en-CA'),
         };
       case 'feed_check':
         return {
@@ -464,7 +484,6 @@ const Logs = () => {
         } catch (error: any) {
           // Handle 409 as success case (pending verification)
           if (error.response?.status === 409) {
-            console.log('409 Response received (voice):', error.response?.data);
 
             // Store pending verification ID in localStorage
             // Backend returns: { status: 'conflict', data: { activity: created, isNewSource: true }, message: '...' }
@@ -480,8 +499,6 @@ const Logs = () => {
               responseData?.message?.match(/id[:\s]+([a-f0-9]{24})/i)?.[1] ||
               responseData?.data?.message?.match(/id[:\s]+([a-f0-9]{24})/i)?.[1];
 
-            console.log('409 Response data (voice):', responseData);
-            console.log('Extracted pending ID (voice):', pendingId);
 
             if (pendingId) {
               const pendingItems = JSON.parse(localStorage.getItem('pendingInventoryVerifications') || '[]');
@@ -490,24 +507,19 @@ const Logs = () => {
               if (!pendingItems.some((item: any) => item.id === pendingId)) {
                 const newPendingItem = {
                   id: pendingId,
+                  ...responseData.data.activity.activity_json,
                   transcribed_text: transcribedText.trim(),
-                  date_of_purchase: new Date().toISOString().slice(0, 10),
+                  date_of_purchase: new Date().toLocaleDateString('en-CA'),
                   timestamp: new Date().toISOString(),
                 };
 
                 pendingItems.push(newPendingItem);
                 localStorage.setItem('pendingInventoryVerifications', JSON.stringify(pendingItems));
 
-                console.log('Saved to localStorage (voice):', newPendingItem);
-                console.log('All pending items:', pendingItems);
 
                 // Trigger custom event to update navbar
                 window.dispatchEvent(new CustomEvent('inventoryVerificationPending'));
-              } else {
-                console.log('ID already exists in pending verifications');
               }
-            } else {
-              console.warn('Could not extract ID from 409 response');
             }
 
             toast.success('Voice log submitted. Pending to be added to Verified Purchases.', { id: 'save-voice-log', duration: 5000 });
@@ -528,12 +540,15 @@ const Logs = () => {
         }
       } else {
         // Call API with value field (AI will parse it)
-        await api.post('/activity/create', {
+        const { data } = await api.post('/activity/create', {
           activity_type: selectedLogType,
           value: transcribedText.trim(),
         });
 
-        toast.success('Voice log saved successfully!', { id: 'save-voice-log' });
+        toast.success(
+          data.data.demo ? 'Voice log saved. Details were filled in with keyword rules (demo mode).' : 'Voice log saved successfully!',
+          { id: 'save-voice-log' }
+        );
       }
 
       // Clear transcribed text and reset accumulated text ref
@@ -546,8 +561,7 @@ const Logs = () => {
       }
     } catch (error: any) {
       console.error('Error saving voice log:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to save voice log';
-      toast.error(errorMessage, { id: 'save-voice-log' });
+      toast.error(errorMessage(error, 'Failed to save voice log'), { id: 'save-voice-log' });
     }
   };
 
@@ -635,7 +649,7 @@ const Logs = () => {
           setInventoryForm({
             type: 'food',
             source_of_purchase: '',
-            date_of_purchase: new Date().toISOString().slice(0, 10),
+            date_of_purchase: new Date().toLocaleDateString('en-CA'),
             name_of_product: '',
             quantity_of_purchase: ''
           });
@@ -643,7 +657,6 @@ const Logs = () => {
         } catch (error: any) {
           // Handle 409 as success case (pending verification)
           if (error.response?.status === 409) {
-            console.log('409 Response received:', error.response?.data);
 
             // Store pending verification ID in localStorage
             // Backend returns: { status: 'conflict', data: { activity: created, isNewSource: true }, message: '...' }
@@ -659,8 +672,6 @@ const Logs = () => {
               responseData?.message?.match(/id[:\s]+([a-f0-9]{24})/i)?.[1] ||
               responseData?.data?.message?.match(/id[:\s]+([a-f0-9]{24})/i)?.[1];
 
-            console.log('409 Response data:', responseData);
-            console.log('Extracted pending ID:', pendingId);
 
             if (pendingId) {
               const pendingItems = JSON.parse(localStorage.getItem('pendingInventoryVerifications') || '[]');
@@ -680,16 +691,10 @@ const Logs = () => {
                 pendingItems.push(newPendingItem);
                 localStorage.setItem('pendingInventoryVerifications', JSON.stringify(pendingItems));
 
-                console.log('Saved to localStorage:', newPendingItem);
-                console.log('All pending items:', pendingItems);
 
                 // Trigger custom event to update navbar
                 window.dispatchEvent(new CustomEvent('inventoryVerificationPending'));
-              } else {
-                console.log('ID already exists in pending verifications');
               }
-            } else {
-              console.warn('Could not extract ID from 409 response');
             }
 
             toast.success('Inventory log submitted. Pending to be added to Verified Purchases.', { id: 'save-log', duration: 5000 });
@@ -703,7 +708,7 @@ const Logs = () => {
             setInventoryForm({
               type: 'food',
               source_of_purchase: '',
-              date_of_purchase: new Date().toISOString().slice(0, 10),
+              date_of_purchase: new Date().toLocaleDateString('en-CA'),
               name_of_product: '',
               quantity_of_purchase: ''
             });
@@ -737,26 +742,26 @@ const Logs = () => {
         case 'visitor_entry':
           setVisitorForm({
             visitor_name: '', purpose: '', ppe_used: 'yes', footbath_used: 'yes',
-            entry_date: new Date().toISOString().slice(0, 10), entry_time: '',
+            entry_date: new Date().toLocaleDateString('en-CA'), entry_time: '',
             exit_date: '', exit_time: ''
           });
           break;
         case 'vehicle_entry':
           setVehicleForm({
             vehicle_number: '', purpose: '', vehicle_disinfected: 'yes',
-            entry_date: new Date().toISOString().slice(0, 10), entry_time: '',
+            entry_date: new Date().toLocaleDateString('en-CA'), entry_time: '',
             exit_date: '', exit_time: ''
           });
           break;
         case 'vaccination':
           setVaccinationForm({
             vaccination_name: '', location: 'poultry_shed_1',
-            date: new Date().toISOString().slice(0, 10), time: ''
+            date: new Date().toLocaleDateString('en-CA'), time: ''
           });
           break;
         case 'mortality':
           setMortalityForm({
-            date: new Date().toISOString().slice(0, 10), count: 0,
+            date: new Date().toLocaleDateString('en-CA'), count: 0,
             disposal_method: '', mortality_percent: 0,
             checklist: []
           });
@@ -764,31 +769,31 @@ const Logs = () => {
         case 'footbath_disinfection':
           setFootbathForm({
             location: 'poultry_shed_1', status: 'yes',
-            date: new Date().toISOString().slice(0, 10), time: ''
+            date: new Date().toLocaleDateString('en-CA'), time: ''
           });
           break;
         case 'shed_disinfection':
           setShedDisinfectionForm({
             location: 'poultry_shed_1', status: 'yes',
-            date: new Date().toISOString().slice(0, 10), time: ''
+            date: new Date().toLocaleDateString('en-CA'), time: ''
           });
           break;
         case 'water_disinfection':
           setWaterDisinfectionForm({
-            date: new Date().toISOString().slice(0, 10), time: '', chlorine_added: 'yes'
+            date: new Date().toLocaleDateString('en-CA'), time: '', chlorine_added: 'yes'
           });
           break;
         case 'waste_disposal':
           setWasteDisposalForm({
             waste_type: 'litter', location: 'poultry_shed_1',
             disposal_method: 'compost_pit',
-            date: new Date().toISOString().slice(0, 10), time: ''
+            date: new Date().toLocaleDateString('en-CA'), time: ''
           });
           break;
         case 'disease_report':
           setDiseaseReportForm({
             location: 'poultry_shed_1', disease_name: '',
-            date: new Date().toISOString().slice(0, 10), time: ''
+            date: new Date().toLocaleDateString('en-CA'), time: ''
           });
           break;
         case 'morbidity':
@@ -799,20 +804,20 @@ const Logs = () => {
           break;
         case 'feed_check':
           setFeedCheckForm({
-            date: new Date().toISOString().slice(0, 10), time: '', percentage: 0
+            date: new Date().toLocaleDateString('en-CA'), time: '', percentage: 0
           });
           break;
         case 'general_note':
           setGeneralNoteForm({
             location: 'poultry_shed_1', note: '',
-            date: new Date().toISOString().slice(0, 10), time: ''
+            date: new Date().toLocaleDateString('en-CA'), time: ''
           });
           break;
         case 'inventory_log' as LogFormType:
           setInventoryForm({
             type: 'food',
             source_of_purchase: '',
-            date_of_purchase: new Date().toISOString().slice(0, 10),
+            date_of_purchase: new Date().toLocaleDateString('en-CA'),
             name_of_product: '',
             quantity_of_purchase: ''
           });
@@ -823,8 +828,7 @@ const Logs = () => {
       }
     } catch (error: any) {
       console.error('Error saving log:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to save log entry';
-      toast.error(errorMessage, { id: 'save-log' });
+      toast.error(errorMessage(error, 'Failed to save log entry'), { id: 'save-log' });
     }
   };
 
@@ -836,6 +840,14 @@ const Logs = () => {
       setUploadedFileUrl(url);
       processFileWithOCR(file);
     }
+  };
+
+  const handleSampleNote = async () => {
+    const response = await fetch(SAMPLE_NOTE_URL);
+    const file = new File([await response.blob()], 'handwritten-note.jpg', { type: 'image/jpeg' });
+    setUploadedFile(file);
+    setUploadedFileUrl(URL.createObjectURL(file));
+    processFileWithOCR(file);
   };
 
   const processFileWithOCR = async (file: File) => {
@@ -860,11 +872,11 @@ const Logs = () => {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
-        timeout: 60000, // 60 seconds timeout for OCR and AI processing
       });
 
       // Handle response - can be single activity or multiple activities (tabular)
       const responseData = response.data?.data || response.data;
+      setIsDemoReading(Boolean(responseData?.demo));
 
       if (responseData?.activities && Array.isArray(responseData.activities)) {
         // Tabular data - multiple activities created
@@ -882,7 +894,7 @@ const Logs = () => {
         }));
 
         setExtractedLogs(transformedLogs);
-        toast.success(`Successfully extracted ${activities.length} log entries!`, { id: 'ocr-loading' });
+        toast.success(responseData.demo ? 'Demo: showing the entries of the sample note' : `Successfully extracted ${activities.length} log entries!`, { id: 'ocr-loading', duration: 4000 });
       } else if (responseData) {
         // Single activity created
         const activity = responseData;
@@ -906,18 +918,7 @@ const Logs = () => {
       }
     } catch (error: any) {
       console.error('Error processing file:', error);
-      let errorMessage = 'Failed to extract data from file';
-
-      // Check for timeout error
-      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
-        errorMessage = 'Request timed out. The file processing is taking longer than expected. Please try again with a smaller file or contact support.';
-      } else if (error.response?.data?.message) {
-        errorMessage = error.response.data.message;
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-
-      toast.error(errorMessage, { id: 'ocr-loading', duration: 5000 });
+      toast.error(errorMessage(error, 'Failed to extract data from file'), { id: 'ocr-loading', duration: 5000 });
       setExtractedLogs([]);
     } finally {
       setIsProcessing(false);
@@ -933,7 +934,8 @@ const Logs = () => {
 
   const handleSaveExtractedLogs = () => {
     // Logs are already created on the backend, just clear UI and refresh
-    toast.success(`${extractedLogs.length} log(s) have been saved successfully!`);
+    if (isDemoReading) toast('Demo entries are not saved to your logs.');
+    else toast.success(`${extractedLogs.length} log(s) have been saved successfully!`);
 
     // Clear uploaded file and extracted logs
     removeUploadedFile();
@@ -968,7 +970,6 @@ const Logs = () => {
 
       const response = await api.get('/activity/compliance-analysis/', {
         params: { farmer_id: farmerId },
-        timeout: 30000,
       });
 
       const payload =
@@ -977,15 +978,17 @@ const Logs = () => {
         response.data;
 
       if (!payload || typeof payload.overall_score === 'undefined') {
-        throw new Error('Unexpected response from compliance analysis');
+        throw new Error('Unexpected response');
       }
 
       setComplianceData(payload);
+      const months = (await api.get('/activity/compliance-analysis/trend')).data?.method_name?.trends || [];
+      setTrendChange(months.length > 1 ? months[months.length - 1].compliance_score - months[months.length - 2].compliance_score : null);
       setAnalysisComplete(true);
       toast.success('Compliance analysis completed!', { id: 'analysis-loading', duration: 3000 });
     } catch (error: any) {
       console.error('Compliance analysis failed:', error);
-      const message = error?.response?.data?.message || error?.message || 'Analysis failed.';
+      const message = errorMessage(error, 'Analysis failed.');
       setAnalysisError(message);
       toast.error(message, { id: 'analysis-loading', duration: 4000 });
     } finally {
@@ -1020,9 +1023,6 @@ const Logs = () => {
       const response = await api.get(`/activity/get-by-farmer/${farmerId}`);
 
       // Console log the fetched data
-      console.log('Fetched Activity Data:', response.data);
-      console.log('Number of activities:', response.data?.activities?.length || 0);
-      console.log('Farmer ID:', farmerId);
 
       toast.loading('Generating PDF report...', { id: 'report-loading', duration: Infinity });
 
@@ -1161,7 +1161,7 @@ const Logs = () => {
       setCurrentPage(1); // Reset to first page when logs are fetched
     } catch (error: any) {
       console.error('Error fetching activity logs:', error);
-      toast.error(error.response?.data?.message || 'Failed to fetch activity logs');
+      toast.error(errorMessage(error, 'Failed to fetch activity logs'));
       setActivityLogs([]);
     } finally {
       setIsLoadingLogs(false);
@@ -1259,80 +1259,6 @@ const Logs = () => {
     setSelectedFilterTypes([]);
     setCurrentPage(1);
   };
-
-  // Initialize Speech Recognition
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      if (SpeechRecognition) {
-        const recognitionInstance = new SpeechRecognition();
-        recognitionInstance.continuous = true;
-        recognitionInstance.interimResults = true;
-        recognitionInstance.lang = 'en-US';
-
-        recognitionInstance.onresult = (event: any) => {
-          let interimTranscript = '';
-          let finalTranscript = '';
-
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            const transcript = event.results[i][0].transcript;
-            if (event.results[i].isFinal) {
-              finalTranscript += transcript + ' ';
-            } else {
-              interimTranscript += transcript;
-            }
-          }
-
-          // Update accumulated text using ref
-          accumulatedTextRef.current += finalTranscript;
-          setTranscribedText(accumulatedTextRef.current + interimTranscript);
-        };
-
-        recognitionInstance.onerror = (event: any) => {
-          console.error('Speech recognition error:', event.error);
-          if (event.error === 'no-speech') {
-            toast.error('No speech detected. Please try again.');
-          } else if (event.error === 'not-allowed') {
-            toast.error('Microphone permission denied. Please enable microphone access.');
-          } else if (event.error !== 'aborted') {
-            toast.error('Speech recognition error. Please try again.');
-          }
-          setIsRecording(false);
-        };
-
-        recognitionInstance.onend = () => {
-          setIsRecording(false);
-        };
-
-        setRecognition(recognitionInstance);
-      } else {
-        console.warn('Speech recognition is not supported in your browser');
-      }
-    }
-  }, []);
-
-  // Handle recording start/stop
-  useEffect(() => {
-    if (recognition) {
-      if (isRecording) {
-        // Reset accumulated text when starting a new recording
-        // This ensures each recording session starts fresh
-        accumulatedTextRef.current = transcribedText || '';
-        try {
-          recognition.start();
-        } catch (error) {
-          console.error('Error starting recognition:', error);
-          setIsRecording(false);
-        }
-      } else {
-        try {
-          recognition.stop();
-        } catch (error) {
-          console.error('Error stopping recognition:', error);
-        }
-      }
-    }
-  }, [isRecording, recognition]);
 
   // Reset transcribed text when log type changes
   useEffect(() => {
@@ -1719,6 +1645,9 @@ const Logs = () => {
                       Select File
                     </label>
                     <p className="text-xs text-slate-400 mt-4">Supports: PDF, JPG, PNG (Max 10MB)</p>
+                    <button type="button" onClick={handleSampleNote} className="mt-4 text-sm text-emerald-700 underline">
+                      Try the sample note
+                    </button>
                   </div>
                 ) : (
                   <div className="space-y-6">
@@ -1732,7 +1661,7 @@ const Logs = () => {
                           <p className="text-xs text-slate-500">{uploadedFile ? (uploadedFile.size / 1024 / 1024).toFixed(2) + ' MB' : ''}</p>
                         </div>
                       </div>
-                      <button onClick={removeUploadedFile} className="p-2 text-slate-400 hover:text-red-500 transition-colors"><X className="w-5 h-5" /></button>
+                      <button onClick={removeUploadedFile} aria-label="Remove file" className="p-2 text-slate-400 hover:text-red-500 transition-colors"><X className="w-5 h-5" /></button>
                     </div>
                     {isProcessing && (
                       <div className="flex flex-col items-center py-8">
@@ -1742,10 +1671,25 @@ const Logs = () => {
                     )}
                     {extractedLogs.length > 0 && !isProcessing && (
                       <div className="text-left">
+                        {uploadedFile?.type.startsWith('image/') && (
+                          <img src={uploadedFileUrl} alt="Uploaded note" className="mb-4 max-h-80 rounded-lg border border-slate-200" />
+                        )}
+                        {isDemoReading && (
+                          <div className="mb-4">
+                            <DemoBadge>Demo: these are the entries of the sample note, not of your own photo. They are not saved. Add a Gemini key to read your notes.</DemoBadge>
+                          </div>
+                        )}
                         <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 p-4 rounded-xl mb-4 border border-emerald-100">
                           <CheckCircle2 className="w-5 h-5" />
                           <span className="font-semibold">Extracted {extractedLogs.length} entries</span>
                         </div>
+                        <ul className="mb-4 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+                          {extractedLogs.map((log, index) => (
+                            <li key={log.id || index} className="px-4 py-3 text-sm text-slate-700">
+                              <strong>{logTypeConfig[log.type as LogFormType]?.label || log.type}:</strong> {log.description}
+                            </li>
+                          ))}
+                        </ul>
                         <button onClick={handleSaveExtractedLogs} className="w-full px-6 py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-semibold hover:shadow-lg transition-all">Done - View Logs</button>
                       </div>
                     )}
@@ -1807,6 +1751,18 @@ const Logs = () => {
                     Speak naturally in your preferred language. AI will transcribe and format the log automatically for <strong>{logTypeConfig[selectedLogType].label}</strong>.
                   </p>
                 </div>
+
+                {!isRecording && (
+                  <div className="text-center">
+                    <button
+                      type="button"
+                      onClick={() => setTranscribedText(SAMPLE_SENTENCES[selectedLogType])}
+                      className="text-sm text-purple-700 underline"
+                    >
+                      Use a sample sentence
+                    </button>
+                  </div>
+                )}
 
                 {/* Transcribed Text Display */}
                 {(transcribedText || isRecording) && (
@@ -2183,8 +2139,10 @@ const Logs = () => {
                         <TrendingUp className="w-6 h-6" />
                       </div>
                       <div>
-                        <p className="font-semibold text-lg mb-1">Positive Trend</p>
-                        <p className="text-emerald-100 text-sm">+4% improvement from last month. Sanitation protocols are effectively preventing cross-contamination.</p>
+                        <p className="font-semibold text-lg mb-1">{trendChange === null || trendChange >= 0 ? 'Positive Trend' : 'Negative Trend'}</p>
+                        <p className="text-emerald-100 text-sm">{trendChange === null
+                            ? 'There is no earlier month to compare with yet.'
+                            : `${trendChange >= 0 ? '+' : ''}${trendChange}% ${trendChange >= 0 ? 'improvement' : 'change'} from last month.`}</p>
                       </div>
                     </div>
                   </div>
@@ -2302,7 +2260,7 @@ const Logs = () => {
                           </div>
                           <div className="flex-1">
                             <div className="flex items-center gap-2 mb-1">
-                              <h4 className="font-semibold text-sm text-red-900 capitalize">{alert.incident_type.replace('_', ' ')}</h4>
+                              <h4 className="font-semibold text-sm text-red-900 capitalize">{alert.incident_type.replace(/_/g, ' ')}</h4>
                               <span className="px-2 py-0.5 rounded text-xs font-medium uppercase bg-red-200 text-red-800">
                                 {alert.count} incidents
                               </span>
@@ -2334,6 +2292,10 @@ const Logs = () => {
                     <p className="text-sm text-slate-500">AI-generated suggestions to enhance biosecurity</p>
                   </div>
                 </div>
+                {complianceData?.recommendations_error && <Notice>{complianceData.recommendations_error}</Notice>}
+                {complianceData?.demo_recommendations && (
+                  <div className="mb-4"><DemoBadge>Demo: standard advice for the problems found. Add a Gemini key for written recommendations.</DemoBadge></div>
+                )}
                 {complianceData?.recommendations?.length ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {complianceData.recommendations.map((item, idx) => (

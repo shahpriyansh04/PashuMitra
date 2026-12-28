@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { HMSPrebuilt } from '@100mslive/roomkit-react';
+import { lazy, Suspense } from 'react';
+import { DemoVideoCall } from '../components/shared/DemoVideoCall';
+
+// The call kit is large, so it is loaded only for a real call
+const VetCall = lazy(() => import('../components/VetCall'));
 
 const VideoConference = () => {
   const [searchParams] = useSearchParams();
@@ -19,17 +23,12 @@ const VideoConference = () => {
     // Use whichever one is available
     const code = codeFromUrl || codeFromRouter;
 
-    console.log('VideoConference - Full URL:', window.location.href);
-    console.log('VideoConference - Code from URL:', codeFromUrl);
-    console.log('VideoConference - Code from Router:', codeFromRouter);
-    console.log('VideoConference - Final code:', code);
 
     if (code) {
       setRoomCode(code);
       setIsLoading(false);
     } else {
       // No code found - redirect after a delay
-      console.log('VideoConference - No room code found');
       setIsLoading(false);
       const timer = setTimeout(() => {
         navigate('/dashboard', { replace: true });
@@ -61,15 +60,13 @@ const VideoConference = () => {
     );
   }
 
+  if (roomCode === 'demo') return <DemoVideoCall onLeave={() => navigate('/dashboard')} />;
+
   return (
     <div className="h-screen w-screen flex flex-col items-center justify-center">
-      <HMSPrebuilt
-        roomCode={roomCode}
-        onLeave={() => {
-          console.log('Leaving room');
-          navigate('/dashboard');
-        }}
-      />
+      <Suspense fallback={<p className="text-slate-600">Loading video conference...</p>}>
+        <VetCall roomCode={roomCode} onLeave={() => navigate('/dashboard')} />
+      </Suspense>
     </div>
   );
 };

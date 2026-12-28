@@ -64,7 +64,7 @@ exports.apiRegister = async function (req, res) {
     const filePath = aadharFile.path;
     const { extractAadharFields } = require('../helper/geminiHelper');
     // extract fields from aadhar using external helper
-    const extracted = await extractAadharFields(filePath);
+    const extracted = await extractAadharFields(filePath, aadharFile.mimetype);
 
     if (extracted.demo) {
       // The card was not read. Use what the farmer typed in the form, and keep no card data.
@@ -282,7 +282,7 @@ exports.uploadAadhar = async function (req, res) {
 
     const filePath = req.file.path;
     const { extractAadharFields } = require('../helper/geminiHelper');
-    const extracted = await extractAadharFields(filePath);
+    const extracted = await extractAadharFields(filePath, req.file.mimetype);
 
     // optionally persist aadhar fields and extracted data if phone present in body
     if (req.body.phone) {

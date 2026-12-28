@@ -35,10 +35,10 @@ const FARMER = {
 };
 
 const VETS = [
-  ['Meena', 'Kulkarni', 'Poultry Specialist', 'Kharadi, Pune', '411014'],
-  ['Arjun', 'Deshmukh', 'Livestock Veterinarian', 'Hadapsar, Pune', '411028'],
-  ['Farida', 'Shaikh', 'Farm Animal Health', 'Yerwada, Pune', '411006'],
-  ['Prakash', 'Nair', 'Veterinary Surgeon', 'Chakan, Pune', '410501']
+  ['Meena', 'Kulkarni', 'Poultry Specialist', 'Kharadi, Pune', '411014', true, 4.8],
+  ['Arjun', 'Deshmukh', 'Livestock Veterinarian', 'Hadapsar, Pune', '411028', true, 4.6],
+  ['Farida', 'Shaikh', 'Farm Animal Health', 'Yerwada, Pune', '411006', false, 4.7],
+  ['Prakash', 'Nair', 'Veterinary Surgeon', 'Chakan, Pune', '410501', true, 4.5]
 ];
 
 /** [days ago, time, type, fields]. The last three days show a respiratory illness spreading in shed 1. */
@@ -138,10 +138,10 @@ async function main() {
 
   const vets = db.collection('vet');
   const vetPassword = await bcrypt.hash(PASSWORD, 10);
-  for (const [name, lName, specialty, address, pincode] of VETS) {
+  for (const [name, lName, specialty, address, pincode, available, rating] of VETS) {
     const email = `${name.toLowerCase()}.vet@example.com`;
     await vets.updateOne({ email }, {
-      $set: { name, lName, specialty, address, city: address, pincode, contactNumber: '9000000200', role: 'vet' },
+      $set: { name, lName, specialty, address, city: address, pincode, available, rating, contactNumber: '9000000200', role: 'vet' },
       $setOnInsert: { password: vetPassword, createdAt: new Date() }
     }, { upsert: true });
   }

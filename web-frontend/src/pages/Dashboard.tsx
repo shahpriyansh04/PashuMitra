@@ -22,20 +22,15 @@ import {
   Smartphone,
   Activity
 } from 'lucide-react';
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { FormEvent, useState, useEffect, useMemo } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
-import analysisResults from '../../analysis_results.json';
-import analysisResults2 from '../../analysis_results_2.json';
 import { useAuth } from '../context/AuthContext';
-import {
-  mockAlerts,
-  mockDiseaseRisk,
-  mockSheds,
-  mockTasks,
-  mockVisitors,
-  mockWeatherData,
-} from '../data/mockData';
-import api from '../services/api';
+import { mockTasks } from '../data/mockData';
+import api, { errorMessage } from '../services/api';
+import { useFarmAlerts } from '../hooks/useFarmAlerts';
+import { useDashboardData } from '../hooks/useDashboardData';
+import { DemoBadge } from '../components/shared/DemoBadge';
+import { Notice } from '../components/shared/Notice';
 import { Task } from '../types';
 
 // UI Components
@@ -47,9 +42,47 @@ import { TaskModal } from '../components/ui/task-modal';
 import { cn } from '../lib/utils';
 import { MobileStreamViewer } from '../components/MobileStreamViewer';
 
+const CAMERA_TITLES: Record<string, [string, string]> = {
+  main: ['Main Feeding Area', 'Livestock activity & feed area'],
+  main_2: ['Main Feeding Area 2', 'Livestock activity & feed area'],
+  vehicle: ['Vehicle Intrusion', 'Gate and perimeter monitoring'],
+  entry: ['Individual Entry', 'Staff/visitor access control'],
+  mobile: ['Mobile Camera Stream', 'Real-time feed from mobile device'],
+};
+
+// Map taskType to activity_type for API
+const getActivityType = (taskType: string): string => {
+  const mapping: Record<string, string> = {
+    'mortality': 'mortality',
+    'morbidity': 'morbidity',
+    'footbath_disinfection': 'footbath_disinfection',
+    'feed_intake': 'feed_check',
+    'egg_production': 'egg_production',
+  };
+  return mapping[taskType] || taskType;
+};
+
+/** What the gate cameras report in the demo. There is no recording to analyse, so nothing is saved. */
+const SAMPLE_DETECTIONS: Record<string, { after: number; title: string; text: string }> = {
+  vehicle: { after: 6000, title: 'Vehicle Entry', text: 'Vehicle not disinfected properly at entry/exit. Vehicle Number: MH12AB1234' },
+  entry: { after: 8000, title: 'Visitor Entry', text: 'PPE kit not worn during exit.' },
+};
+
+const MissingClip = () => (
+  <div className="flex h-full min-h-[12rem] w-full items-center justify-center bg-slate-700 p-4 text-center text-sm text-slate-200">
+    This recording is not included
+  </div>
+);
+
 const Dashboard = () => {
   const { farmer } = useAuth();
-  const [selectedShed, setSelectedShed] = useState(mockSheds[0]);
+  const { alerts } = useFarmAlerts();
+  const { weather: apiWeatherData, weatherError, sheds, hasSensors, logs, reloadLogs, risk, riskError } = useDashboardData();
+  const [selectedShedId, setSelectedShedId] = useState<string | null>(null);
+  const selectedShed = sheds.find((shed) => shed.id === selectedShedId) || sheds[0];
+  const waterUnit = hasSensors ? '%' : 'L';
+  const [detection, setDetection] = useState<{ title: string; text: string } | null>(null);
+  const [visitorEntry, setVisitorEntry] = useState({ name: '', purpose: '', vehicle: '' });
   const [showVisitorForm, setShowVisitorForm] = useState(false);
   const [tasks, setTasks] = useState(mockTasks);
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -58,36 +91,9 @@ const Dashboard = () => {
   const [isLoadingChecklist, setIsLoadingChecklist] = useState(false);
   const [movementData, setMovementData] = useState<any>(null);
   const [currentVideoTime, setCurrentVideoTime] = useState(0);
-  const [cctvVideoRef] = useState(useRef<HTMLVideoElement>(null));
   const [selectedCamera, setSelectedCamera] = useState<string | null>(null);
   const [showCameraModal, setShowCameraModal] = useState(false);
   const [movementSummary, setMovementSummary] = useState<any>(null);
-  const [apiWeatherData, setApiWeatherData] = useState<{
-    farmer_profile?: {
-      pincode?: string;
-      district?: string;
-      state?: string;
-      village?: string;
-    };
-    weather?: {
-      location: string;
-      region: string;
-      country: string;
-      temperature_c: number;
-      temperature_f: number;
-      condition: string;
-      humidity: number;
-      wind_kph: number;
-      wind_mph: number;
-      pressure_mb: number;
-      precip_mm: number;
-      uv_index: number;
-      visibility_km: number;
-      icon: string;
-      is_day: number;
-    };
-    last_updated?: string;
-  } | null>(null);
   // Fetch daily checklist from API
   const fetchDailyChecklist = async () => {
     try {
@@ -102,7 +108,7 @@ const Dashboard = () => {
         setTasks(prevTasks =>
           prevTasks.map(task => ({
             ...task,
-            completed: task.taskType ? completedActivities.includes(task.taskType) : false
+            completed: task.taskType ? completedActivities.includes(getActivityType(task.taskType)) : false
           }))
         );
       }
@@ -124,23 +130,14 @@ const Dashboard = () => {
     fetchDailyChecklist();
   }, []);
 
-  // Use API weather data if available, otherwise fallback to mock data
-  const currentWeather = apiWeatherData?.weather
-    ? {
-      temperature: apiWeatherData.weather.temperature_c,
-      humidity: apiWeatherData.weather.humidity,
-      rainfall: apiWeatherData.weather.precip_mm || 0,
-      condition: apiWeatherData.weather.condition,
-      wind_kph: apiWeatherData.weather.wind_kph,
-      pressure_mb: apiWeatherData.weather.pressure_mb,
-      uv_index: apiWeatherData.weather.uv_index,
-      visibility_km: apiWeatherData.weather.visibility_km,
-      icon: apiWeatherData.weather.icon,
-      location: apiWeatherData.weather.location,
-    }
-    : mockWeatherData[mockWeatherData.length - 1];
-  const healthySheds = mockSheds.filter((s) => s.status === 'healthy').length;
-  const totalSheds = mockSheds.length;
+  const currentWeather = {
+    temperature: apiWeatherData?.weather.temperature_c ?? 0,
+    humidity: apiWeatherData?.weather.humidity ?? 0,
+    rainfall: apiWeatherData?.weather.precip_mm ?? 0,
+  };
+  const visits = logs.filter((log) => log.activity_type === 'visitor_entry' || log.activity_type === 'vehicle_entry').slice(0, 3);
+  const healthySheds = sheds.filter((s) => s.status === 'healthy').length;
+  const totalSheds = sheds.length;
 
   const handleTaskClick = (task: Task) => {
     // Only allow clicking on incomplete tasks
@@ -152,20 +149,9 @@ const Dashboard = () => {
     setIsModalOpen(true);
   };
 
-  // Map taskType to activity_type for API
-  const getActivityType = (taskType: string): string => {
-    const mapping: Record<string, string> = {
-      'mortality': 'mortality',
-      'morbidity': 'morbidity',
-      'footbath_disinfection': 'footbath_disinfection',
-      'feed_intake': 'feed_check',
-      'egg_production': 'egg_production',
-    };
-    return mapping[taskType] || taskType;
-  };
-
   // Build activity_json from form data
   const buildActivityJson = (taskType: string, formData: any): any => {
+    const today = new Date().toLocaleDateString('en-CA');
     switch (taskType) {
       case 'mortality':
         return {
@@ -177,6 +163,7 @@ const Dashboard = () => {
       case 'morbidity':
         return {
           morbidity_reported: formData.morbidity_reported || [],
+          date: today,
         };
       case 'footbath_disinfection':
         return {
@@ -195,7 +182,8 @@ const Dashboard = () => {
       case 'egg_production':
         return {
           count_status: formData.count_status,
-          defect_noticed: formData.defect_noticed,
+          defect_noticed: formData.defect_noticed === 'yes',
+          date: today,
         };
       default:
         return formData;
@@ -221,15 +209,14 @@ const Dashboard = () => {
       toast.success('Task completed successfully!', { id: 'task-submit' });
 
       // Refresh checklist to update UI
-      await fetchDailyChecklist();
+      await Promise.all([fetchDailyChecklist(), reloadLogs()]);
 
       // Close modal
       setIsModalOpen(false);
       setSelectedTask(null);
     } catch (error: any) {
       console.error('Error submitting task:', error);
-      const errorMessage = error.response?.data?.message || 'Failed to submit task';
-      toast.error(errorMessage, { id: 'task-submit' });
+      toast.error(errorMessage(error, 'Failed to submit task'), { id: 'task-submit' });
     }
   };
 
@@ -271,56 +258,40 @@ const Dashboard = () => {
     return 'healthy';
   };
 
-  // Load movement tracking data based on selected camera
+  // Results of the detection scripts for the recorded clips
   useEffect(() => {
-    try {
-      let data = null;
-      if (selectedCamera === 'main') {
-        data = { status: 'success', ...analysisResults };
-      } else if (selectedCamera === 'main_2') {
-        data = { status: 'success', ...analysisResults2 };
-      }
-
-      if (data) {
+    if (selectedCamera !== 'main' && selectedCamera !== 'main_2') return;
+    setMovementData(null);
+    const load = selectedCamera === 'main' ? import('../../analysis_results.json') : import('../../analysis_results_2.json');
+    load
+      .then(({ default: data }) => {
         setMovementData(data);
-      }
-    } catch (error: any) {
-      console.error('Error loading movement data:', error);
-      toast.error('Failed to load movement tracking data');
-    }
+        // The second clip is missing, so show the state at its end
+        setCurrentVideoTime(selectedCamera === 'main' ? 0 : data.video_info.duration_seconds);
+      })
+      .catch(() => toast.error('Failed to load movement tracking data'));
   }, [selectedCamera]);
 
-  useEffect(() => {
-    const video = cctvVideoRef.current;
-    if (!video) return;
-
-    const handleTimeUpdate = () => {
-      setCurrentVideoTime(video.currentTime);
-    };
-
-    video.addEventListener('timeupdate', handleTimeUpdate);
-    return () => video.removeEventListener('timeupdate', handleTimeUpdate);
-  }, []);
-
-
-  // Fetch weather data from API
-  const fetchWeatherData = async () => {
+  const handleVisitorSave = async (event: FormEvent) => {
+    event.preventDefault();
+    const now = new Date();
+    const visit = { purpose: visitorEntry.purpose, entry_date: now.toLocaleDateString('en-CA'), entry_time: now.toTimeString().slice(0, 5) };
     try {
-      const response = await api.get('/activity/weather/');
-      if (response.data?.success && response.data?.data?.weather) {
-        setApiWeatherData(response.data.data);
-      }
-    } catch (error: any) {
-      console.error('Error fetching weather data:', error);
-      // Don't show error toast - fallback to mock data
+      await api.post('/activity/create', {
+        activity_type: visitorEntry.vehicle ? 'vehicle_entry' : 'visitor_entry',
+        activity_json: visitorEntry.vehicle
+          ? { ...visit, vehicle_number: visitorEntry.vehicle, driver_name: visitorEntry.name }
+          : { ...visit, visitor_name: visitorEntry.name },
+        entryTime: visit.entry_time,
+      });
+      toast.success('Entry saved');
+      setVisitorEntry({ name: '', purpose: '', vehicle: '' });
+      setShowVisitorForm(false);
+      await reloadLogs();
+    } catch (error) {
+      toast.error(errorMessage(error, 'The entry could not be saved.'));
     }
   };
-
-  useEffect(() => {
-    // Initial load for main camera (default) if needed, or just wait for selection
-    // fetchMovementData(); // Removed, handled by selectedCamera effect
-    fetchWeatherData();
-  }, []);
 
   // Calculate movement summary when data is loaded
   useEffect(() => {
@@ -356,8 +327,8 @@ const Dashboard = () => {
     const totalAnimals = allTrackIds.length;
 
     Object.entries(movementData.movement_tracking).forEach(([trackId, movements]: [string, any]) => {
-      // Find the closest frame to current video time (assuming 8 FPS)
-      const currentFrame = Math.floor(currentVideoTime * 8);
+      // Find the closest frame to current video time
+      const currentFrame = Math.floor(currentVideoTime * movementData.video_info.fps);
 
       // Find movement data for current frame or closest frame
       if (movements && movements.length > 0) {
@@ -424,71 +395,13 @@ const Dashboard = () => {
     };
   }, [movementData, currentVideoTime]);
 
-  // Trigger activity logs for specific video feeds
   useEffect(() => {
-    let timeoutId: NodeJS.Timeout;
-
-    if (showCameraModal && selectedCamera) {
-      if (selectedCamera === 'vehicle') {
-        // Trigger after 6 seconds for vehicle
-        console.log('Starting timer for vehicle alert...');
-        timeoutId = setTimeout(async () => {
-          console.log('Timer fired for vehicle alert');
-          try {
-            console.log('Sending activity log...');
-            await api.post('/activity/create', {
-              activity_type: 'vehicle_entry',
-              value: 'Vehicle not disinfected properly at entry/exit. Vehicle Number: MH12AB1234'
-            });
-            console.log('Activity log sent');
-          } catch (error) {
-            console.error('Error logging vehicle entry:', error);
-          }
-
-          try {
-            console.log('Sending CCTV alert...');
-            await api.post('/cctvalert/create', {
-              alertType: 'Vehicle Entry',
-              alertDesc: 'Vehicle not disinfected properly at entry/exit. Vehicle Number: MH12AB1234',
-              riskImpactScore: 8
-            });
-            console.log('CCTV alert sent');
-            toast.success('Vehicle intrusion logged', { id: 'vehicle-log' });
-          } catch (error) {
-            console.error('Error creating vehicle alert:', error);
-          }
-        }, 6000);
-      } else if (selectedCamera === 'entry') {
-        // Trigger after 8 seconds for PPE (entry)
-        timeoutId = setTimeout(async () => {
-          try {
-            await api.post('/activity/create', {
-              activity_type: 'visitor_entry',
-              value: 'PPE kit not worn during exit.'
-            });
-          } catch (error) {
-            console.error('Error logging visitor entry:', error);
-          }
-
-          try {
-            await api.post('/cctvalert/create', {
-              alertType: 'Visitor Entry',
-              alertDesc: 'PPE kit not worn during exit.',
-              riskImpactScore: 8
-            });
-            toast.success('PPE violation logged', { id: 'ppe-log' });
-          } catch (error) {
-            console.error('Error creating visitor alert:', error);
-          }
-        }, 8000);
-      }
-    }
-
-    return () => {
-      if (timeoutId) clearTimeout(timeoutId);
-    };
+    setDetection(null);
+    const sample = showCameraModal && selectedCamera ? SAMPLE_DETECTIONS[selectedCamera] : undefined;
+    if (!sample) return;
+    const timer = setTimeout(() => setDetection(sample), sample.after);
+    return () => clearTimeout(timer);
   }, [showCameraModal, selectedCamera]);
-
 
   return (
     <div className="min-h-screen pt-5">
@@ -519,7 +432,7 @@ const Dashboard = () => {
             <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 shadow-sm">
               <MapPin className="w-4 h-4 text-emerald-500" />
               <span className="text-sm font-medium text-slate-600">
-                {apiWeatherData?.farmer_profile?.pincode || farmer?.pincode || '682001'}
+                {apiWeatherData?.farmer_profile?.pincode || farmer?.pincode || '-'}
               </span>
             </div>
             <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 shadow-sm">
@@ -562,6 +475,9 @@ const Dashboard = () => {
             color="purple"
           />
         </div>
+
+        {weatherError && <Notice>{weatherError}</Notice>}
+        {apiWeatherData?.demo && <DemoBadge>Demo: sample weather for the season. Add a WeatherAPI key in Settings for real data.</DemoBadge>}
 
         {/* Weather Details Card */}
         {apiWeatherData?.weather && (
@@ -631,7 +547,8 @@ const Dashboard = () => {
         )}
 
         {/* Disease Risk Section */}
-        <DiseaseRiskCard diseaseRisk={mockDiseaseRisk} />
+        {riskError && <Notice>{riskError}</Notice>}
+        {risk && <DiseaseRiskCard diseaseRisk={risk} />}
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -655,12 +572,14 @@ const Dashboard = () => {
                 </div>
               </div>
 
+              {!hasSensors && <div className="mb-4"><DemoBadge>Sample readings: no sensors are connected to this farm</DemoBadge></div>}
+
               {/* Shed Selection */}
               <div className="grid grid-cols-3 gap-3 mb-6">
-                {mockSheds.map((shed) => (
+                {sheds.map((shed) => (
                   <button
                     key={shed.id}
-                    onClick={() => setSelectedShed(shed)}
+                    onClick={() => setSelectedShedId(shed.id)}
                     className={cn(
                       'relative p-4 rounded-xl text-left transition-all duration-200',
                       'border-2 overflow-hidden group',
@@ -746,9 +665,9 @@ const Dashboard = () => {
                       getWaterIntakeStatus(selectedShed.sensorData.waterIntake) === 'warning' && 'text-amber-500',
                       getWaterIntakeStatus(selectedShed.sensorData.waterIntake) === 'healthy' && 'text-emerald-500'
                     )}>
-                      {selectedShed.sensorData.waterIntake} <span className="text-sm font-normal">L</span>
+                      {selectedShed.sensorData.waterIntake} <span className="text-sm font-normal">{waterUnit}</span>
                     </p>
-                    <p className="text-xs text-slate-500 mt-1">Daily: 80-150L normal</p>
+                    <p className="text-xs text-slate-500 mt-1">{hasSensors ? 'Tank level' : 'Daily: 80-150L normal'}</p>
                   </div>
                 </div>
 
@@ -791,6 +710,8 @@ const Dashboard = () => {
                 </div>
               </div>
 
+              <div className="mb-4"><DemoBadge>Recorded clips, not a live feed. Movement results come from our detector's run on them.</DemoBadge></div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-2">
                 {[
                   {
@@ -798,8 +719,7 @@ const Dashboard = () => {
                     title: 'Main Feeding Area',
                     subtitle: currentTime.toLocaleTimeString(),
                     badge: 'HD 1080p',
-                    src: '/output_simple.webm',
-                    ref: cctvVideoRef,
+                    src: '/videos/main-feeding-area.mp4',
                   },
                   {
                     id: 'vehicle',
@@ -807,7 +727,6 @@ const Dashboard = () => {
                     subtitle: 'Gate & perimeter watch',
                     badge: 'Motion Alert',
                     badgeColor: 'bg-red-500',
-                    src: '/vehicle.mp4',
                   },
                   {
                     id: 'entry',
@@ -815,7 +734,6 @@ const Dashboard = () => {
                     subtitle: 'Staff & visitor tracking',
                     badge: 'Access Control',
                     badgeColor: 'bg-emerald-500',
-                    src: '/ppe.mp4',
                   },
                   {
                     id: 'mobile',
@@ -830,7 +748,6 @@ const Dashboard = () => {
                     title: 'Main Feeding Area 2',
                     subtitle: currentTime.toLocaleTimeString(),
                     badge: 'HD 1080p',
-                    src: '/output_simple_2.mp4',
                     className: 'md:col-span-2',
                   },
                 ].map((feed) => (
@@ -852,9 +769,10 @@ const Dashboard = () => {
                         </div>
                         <p className="text-slate-500 font-medium">Connect Mobile Camera</p>
                       </div>
+                    ) : !feed.src ? (
+                      <MissingClip />
                     ) : (
                       <video
-                        ref={feed.ref as any}
                         className="w-full h-full object-cover"
                         autoPlay
                         muted
@@ -917,18 +835,19 @@ const Dashboard = () => {
               </div>
 
               <div className="space-y-3">
-                {mockVisitors.slice(0, 3).map((visitor) => (
+                {visits.length === 0 && <p className="text-sm text-slate-500">No visits logged yet</p>}
+                {visits.map(({ _id, entryDate, activity_type, activity_json }) => (
                   <div
-                    key={visitor.id}
+                    key={_id}
                     className="flex items-center gap-4 p-4 rounded-xl bg-slate-50/50 hover:bg-slate-100/50 transition-colors group"
                   >
                     <div className={cn(
                       'w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0',
-                      visitor.vehicleNumber
+                      activity_type === 'vehicle_entry'
                         ? 'bg-gradient-to-br from-blue-100 to-cyan-100'
                         : 'bg-gradient-to-br from-purple-100 to-violet-100'
                     )}>
-                      {visitor.vehicleNumber ? (
+                      {activity_type === 'vehicle_entry' ? (
                         <Car className="w-5 h-5 text-blue-600" />
                       ) : (
                         <Users className="w-5 h-5 text-purple-600" />
@@ -936,21 +855,21 @@ const Dashboard = () => {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
-                        <p className="font-medium text-slate-800 truncate">{visitor.name}</p>
+                        <p className="font-medium text-slate-800 truncate">{activity_json.visitor_name || activity_json.driver_name || activity_json.vehicle_number}</p>
                         <span className="text-xs text-slate-500">
-                          {new Date(visitor.entryTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                          {new Date(entryDate).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
-                      <p className="text-sm text-slate-500 truncate">{visitor.purpose}</p>
+                      <p className="text-sm text-slate-500 truncate">{activity_json.purpose}</p>
                       <div className="flex items-center gap-2 mt-1">
-                        {visitor.vehicleNumber && (
+                        {activity_json.vehicle_number && (
                           <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
-                            {visitor.vehicleNumber}
+                            {activity_json.vehicle_number}
                           </span>
                         )}
-                        {visitor.qrScanned && (
+                        {activity_json.footbath_used === 'yes' && (
                           <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
-                            ✓ QR Verified
+                            ✓ Footbath used
                           </span>
                         )}
                       </div>
@@ -964,34 +883,42 @@ const Dashboard = () => {
                 <div className="mt-4 p-4 rounded-xl bg-gradient-to-br from-blue-50 to-cyan-50 border border-blue-200"
                 >
                   <h3 className="font-semibold text-blue-800 mb-3">Log New Visitor</h3>
-                  <div className="space-y-3">
+                  <form onSubmit={handleVisitorSave} className="space-y-3">
                     <input
                       type="text"
+                      required
+                      value={visitorEntry.name}
+                      onChange={(e) => setVisitorEntry({ ...visitorEntry, name: e.target.value })}
                       placeholder="Visitor Name"
                       className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                     <input
                       type="text"
+                      value={visitorEntry.purpose}
+                      onChange={(e) => setVisitorEntry({ ...visitorEntry, purpose: e.target.value })}
                       placeholder="Purpose of Visit"
                       className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                     <input
                       type="text"
+                      value={visitorEntry.vehicle}
+                      onChange={(e) => setVisitorEntry({ ...visitorEntry, vehicle: e.target.value })}
                       placeholder="Vehicle Number (Optional)"
                       className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                     <div className="flex gap-2">
-                      <button className="flex-1 px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-medium hover:shadow-lg hover:shadow-emerald-500/30 transition-all">
+                      <button type="submit" className="flex-1 px-4 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl font-medium hover:shadow-lg hover:shadow-emerald-500/30 transition-all">
                         Save Entry
                       </button>
                       <button
+                        type="button"
                         onClick={() => setShowVisitorForm(false)}
                         className="px-4 py-2.5 bg-slate-200 text-slate-700 rounded-xl font-medium hover:bg-slate-300 transition-colors"
                       >
                         Cancel
                       </button>
                     </div>
-                  </div>
+                  </form>
                 </div>
               )}
 
@@ -1018,32 +945,33 @@ const Dashboard = () => {
                   <h2 className="text-lg font-semibold text-slate-800">Critical Alerts</h2>
                 </div>
                 <span className="px-2 py-1 rounded-full bg-red-100 text-red-600 text-xs font-medium">
-                  {mockAlerts.filter(a => a.severity === 'critical').length} critical
+                  {alerts.filter((alert) => alert.severity === 'Critical' || alert.severity === 'High').length} critical
                 </span>
               </div>
 
               <div className="space-y-3 max-h-[300px] overflow-y-auto">
-                {mockAlerts.slice(0, 4).map((alert) => (
+                {alerts.length === 0 && <p className="text-sm text-slate-500">No alerts</p>}
+                {alerts.slice(0, 4).map((alert) => (
                   <div
                     key={alert.id}
                     className={cn(
                       'p-3 rounded-xl border transition-colors cursor-pointer hover:shadow-md',
-                      alert.severity === 'critical' && 'bg-red-50/50 border-red-200 hover:bg-red-50',
-                      alert.severity === 'warning' && 'bg-amber-50/50 border-amber-200 hover:bg-amber-50',
-                      alert.severity === 'info' && 'bg-blue-50/50 border-blue-200 hover:bg-blue-50'
+                      ['Critical', 'High'].includes(alert.severity) && 'bg-red-50/50 border-red-200 hover:bg-red-50',
+                      alert.severity === 'Medium' && 'bg-amber-50/50 border-amber-200 hover:bg-amber-50',
+                      alert.severity === 'Low' && 'bg-blue-50/50 border-blue-200 hover:bg-blue-50'
                     )}
                   >
                     <div className="flex items-start gap-3">
                       <div className={cn(
                         'w-2 h-2 rounded-full mt-2 flex-shrink-0',
-                        alert.severity === 'critical' && 'bg-red-500',
-                        alert.severity === 'warning' && 'bg-amber-500',
-                        alert.severity === 'info' && 'bg-blue-500'
+                        ['Critical', 'High'].includes(alert.severity) && 'bg-red-500',
+                        alert.severity === 'Medium' && 'bg-amber-500',
+                        alert.severity === 'Low' && 'bg-blue-500'
                       )} />
                       <div>
-                        <p className="text-sm text-slate-700">{alert.message}</p>
+                        <p className="text-sm text-slate-700">{alert.title}: {alert.desc}</p>
                         <p className="text-xs text-slate-500 mt-1">
-                          {new Date(alert.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                          {new Date(alert.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
                         </p>
                       </div>
                     </div>
@@ -1146,7 +1074,13 @@ const Dashboard = () => {
                 <p className="text-sm text-white/90 leading-relaxed">
                   Two birds show reduced motion. Recommend checking feed area for crowding and ensuring adequate water supply.
                 </p>
-                <button className="mt-4 px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg text-sm font-medium transition-colors backdrop-blur-sm">
+                <DemoBadge>Example from the recorded clip</DemoBadge>
+                <button
+                  onClick={() => {
+                    setSelectedCamera('main');
+                    setShowCameraModal(true);
+                  }}
+                  className="mt-4 px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg text-sm font-medium transition-colors backdrop-blur-sm">
                   View Details →
                 </button>
               </div>
@@ -1166,16 +1100,10 @@ const Dashboard = () => {
                 </div>
                 <div>
                   <h3 className="text-lg font-semibold text-slate-800">
-                    {selectedCamera === 'main' && 'Main Feeding Area'}
-                    {selectedCamera === 'vehicle' && 'Vehicle Intrusion'}
-                    {selectedCamera === 'entry' && 'Individual Entry'}
-                    {selectedCamera === 'mobile' && 'Mobile Camera Stream'}
+                    {CAMERA_TITLES[selectedCamera][0]}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    {selectedCamera === 'main' && 'Livestock activity & feed area'}
-                    {selectedCamera === 'vehicle' && 'Gate and perimeter monitoring'}
-                    {selectedCamera === 'entry' && 'Staff/visitor access control'}
-                    {selectedCamera === 'mobile' && 'Real-time feed from mobile device'}
+                    {CAMERA_TITLES[selectedCamera][1]}
                   </p>
                 </div>
               </div>
@@ -1184,6 +1112,7 @@ const Dashboard = () => {
                   setShowCameraModal(false);
                   setSelectedCamera(null);
                 }}
+                aria-label="Close camera"
                 className="p-2 rounded-lg hover:bg-slate-100 transition-colors"
               >
                 <X className="w-5 h-5 text-slate-500" />
@@ -1197,14 +1126,18 @@ const Dashboard = () => {
                   {/* Left Column: Video Feed */}
                   <div className="space-y-4">
                     <div className="relative rounded-xl overflow-hidden border border-slate-200">
-                      <video
-                        ref={cctvVideoRef}
-                        className="w-full max-h-[60vh] object-cover bg-slate-900"
-                        autoPlay
-                        muted
-                        loop
-                        src={selectedCamera === 'main_2' ? '/output_simple_2.mp4' : '/output_simple.webm'}
-                      />
+                      {selectedCamera === 'main' ? (
+                        <video
+                          className="w-full max-h-[60vh] object-cover bg-slate-900"
+                          autoPlay
+                          muted
+                          loop
+                          onTimeUpdate={(e) => setCurrentVideoTime(e.currentTarget.currentTime)}
+                          src="/videos/main-feeding-area.mp4"
+                        />
+                      ) : (
+                        <MissingClip />
+                      )}
                       <div className="absolute bottom-4 left-4 text-white">
                         <p className="text-sm font-semibold">{selectedCamera === 'main_2' ? 'Main Feeding Area 2' : 'Main Feeding Area'}</p>
                         <p className="text-xs text-white/80">{currentTime.toLocaleTimeString()}</p>
@@ -1425,18 +1358,14 @@ const Dashboard = () => {
                     </div>
                   ) : (
                     <div className="relative rounded-xl overflow-hidden border border-slate-200">
-                      <video
-                        ref={undefined}
-                        className="w-full max-h-[60vh] object-cover bg-slate-900"
-                        autoPlay
-                        muted
-                        loop
-                        src={
-                          selectedCamera === 'vehicle'
-                            ? '/vehicle.mp4'
-                            : '/ppe.mp4'
-                        }
-                      />
+                      <MissingClip />
+                      {detection && (
+                        <div role="status" className="space-y-1 bg-amber-50 p-4 text-sm text-amber-900">
+                          <DemoBadge>Sample detection, not saved to your logs</DemoBadge>
+                          <p className="font-semibold">{detection.title}</p>
+                          <p>{detection.text}</p>
+                        </div>
+                      )}
                       <div className="absolute bottom-4 left-4 text-white">
                         <p className="text-sm font-semibold">
                           {selectedCamera === 'vehicle' && 'Vehicle Intrusion'}

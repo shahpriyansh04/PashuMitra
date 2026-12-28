@@ -176,10 +176,10 @@ const ExpertSystem = () => {
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
     date.setDate(date.getDate() - 2); // the engine compares three days
-    return date.toISOString().slice(0, 10);
+    return date.toLocaleDateString('en-CA');
   });
   const [endDate, setEndDate] = useState(() => {
-    return new Date().toISOString().slice(0, 10);
+    return new Date().toLocaleDateString('en-CA');
   });
   const [isLoading, setIsLoading] = useState(false);
   const [data, setData] = useState<ExpertSystemResponse | null>(null);

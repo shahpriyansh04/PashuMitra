@@ -2,7 +2,7 @@ const fs = require("fs");
 const models = require("../config/gemini");
 const demo = require("./demoAi");
 
-async function extractAadharFields(filePath) {
+async function extractAadharFields(filePath, mimeType = "image/jpeg") {
   if (!models.isAvailable()) return demo.demoAadhaar();
   try {
     const imageBuffer = fs.readFileSync(filePath);
@@ -20,7 +20,7 @@ Format:
             { text: prompt },
             {
               inlineData: {
-                mimeType: "image/jpeg",
+                mimeType,
                 data: imageBase64,
               },
             },
@@ -169,7 +169,7 @@ value: ${value}`;
  * Extract plain text from an image using the generative model's multimodal input.
  * Returns a string with the extracted text.
  */
-async function extractTextFromImage(filePath) {
+async function extractTextFromImage(filePath, mimeType = 'image/jpeg') {
   try {
     const imageBuffer = fs.readFileSync(filePath);
     const imageBase64 = imageBuffer.toString('base64');
@@ -177,7 +177,7 @@ async function extractTextFromImage(filePath) {
     const prompt = `Extract the handwritten or printed text from the provided image. Return ONLY the raw extracted text, no JSON, no explanations.`;
 
     const result = await models.generateContent({
-      contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: 'image/jpeg', data: imageBase64 } }] }]
+      contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType, data: imageBase64 } }] }]
     });
 
     const text = result.text || result.output_text || '';

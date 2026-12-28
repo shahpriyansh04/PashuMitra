@@ -5,7 +5,13 @@ import StreamingAvatar, {
   StreamingEvents,
   STTProvider,
 } from '@heygen/streaming-avatar';
-import api from '../services/api';
+import api, { errorMessage } from '../services/api';
+import { getPlace, Place } from '../services/pincodeApi';
+import { distanceKm } from '../lib/geo';
+import { HMS_ROOM_CODE } from '../lib/config';
+import { useAuth } from '../context/AuthContext';
+import { DemoConsultation } from '../components/shared/DemoConsultation';
+import { Notice } from '../components/shared/Notice';
 import { GlowCard } from '../components/ui/glow-card';
 import { StatCard } from '../components/ui/stat-card';
 import { GradientText } from '../components/ui/sparkles-text';
@@ -17,8 +23,9 @@ type Vet = {
   specialty: string;
   location: string;
   distance: string;
+  phone: string;
   available: boolean;
-  rating: number;
+  rating: number | null;
 };
 
 type ApiVet = {
@@ -29,6 +36,10 @@ type ApiVet = {
   contactNumber: string;
   address?: string | null;
   city?: string;
+  pincode?: string;
+  specialty?: string;
+  available?: boolean;
+  rating?: number;
   role: string;
   createdAt: string;
 };
@@ -56,50 +67,39 @@ const AIVet = () => {
   const [nearbyVets, setNearbyVets] = useState<Vet[]>([]);
   const [isLoadingVets, setIsLoadingVets] = useState(true);
 
-  // HeyGen Configuration
-  // TODO: Set your HeyGen access token here or via environment variable
-  // You can get a token by calling: curl -X POST https://api.heygen.com/v1/streaming.create_token -H "x-api-key: <api-key>"
-  const HEYGEN_TOKEN = "";
+  const { farmer } = useAuth();
+  const [isDemoConsultation, setIsDemoConsultation] = useState(false);
+
   const AVATAR_NAME = 'Thaddeus_ProfessionalLook_public'; // From the original embed URL
   const KNOWLEDGE_BASE_ID = '342288c56d7d491495fa9936abcefac6'; // From the original embed URL
 
-  // TODO: Get pincode from database
-  const pincode = '462022'; // Random pincode for now, will come from database
+  const pincode = farmer?.pincode || '';
 
-  // Transform API vet data to UI Vet format
-  const transformVetData = (apiVet: ApiVet): Vet => {
-    const fullName = apiVet.lName ? `${apiVet.name} ${apiVet.lName}` : apiVet.name;
-    const specialties = ['Poultry Specialist', 'Livestock Veterinarian', 'Farm Animal Health', 'Veterinary Surgeon', 'Animal Health Expert'];
-    const randomSpecialty = specialties[Math.floor(Math.random() * specialties.length)];
-
-    // Generate random distance (5-25 km) and rating (4.5-5.0)
-    const distance = `${Math.floor(Math.random() * 20) + 5} km`;
-    const rating = parseFloat((Math.random() * 0.5 + 4.5).toFixed(1));
-
+  const toVet = async (apiVet: ApiVet, farm: Place | null): Promise<Vet> => {
+    const place = apiVet.pincode ? await getPlace(apiVet.pincode).catch(() => null) : null;
     return {
       id: apiVet._id,
-      name: `Dr. ${fullName}`,
-      specialty: randomSpecialty,
+      name: `Dr. ${[apiVet.name, apiVet.lName].filter(Boolean).join(' ')}`,
+      specialty: apiVet.specialty || 'Veterinarian',
       location: apiVet.city || apiVet.address || 'Location not specified',
-      distance,
-      available: Math.random() > 0.3, // 70% chance of being available
-      rating,
+      distance: farm && place ? `${distanceKm([farm.lat, farm.lng], [place.lat, place.lng]).toFixed(1)} km` : '',
+      phone: apiVet.contactNumber || '',
+      available: Boolean(apiVet.available),
+      rating: apiVet.rating ?? null,
     };
   };
 
-  // Fetch vets from API
+  // Fetch vets from API, nearest first
   const fetchVets = async () => {
     try {
       setIsLoadingVets(true);
+      const farm = pincode ? await getPlace(pincode).catch(() => null) : null;
       const response = await api.get('/vet/get-all');
       const apiVets: ApiVet[] = response.data?.data || [];
-
-      // Transform API vets to UI format
-      const transformedVets = apiVets.map(transformVetData);
-      setNearbyVets(transformedVets);
-    } catch (error) {
-      console.error('Error fetching vets:', error);
-      // Keep empty array on error, UI will show no vets
+      const vets = await Promise.all(apiVets.map((vet) => toVet(vet, farm)));
+      setNearbyVets(vets.sort((a, b) => (parseFloat(a.distance) || Infinity) - (parseFloat(b.distance) || Infinity)));
+    } catch (reason) {
+      setError(errorMessage(reason, 'Vets could not be loaded.'));
       setNearbyVets([]);
     } finally {
       setIsLoadingVets(false);
@@ -108,15 +108,13 @@ const AIVet = () => {
 
   // Mock next appointment data
   const nextAppointment = {
-    date: new Date('2024-12-20'),
+    date: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
     vet: 'Dr. Rajesh Kumar',
     time: '10:30 AM',
     specialty: 'Poultry Specialist',
   };
 
-  // Google Maps embed URL for veterinarians near the pincode
-  // Using Google Maps embed format that works without API key
-  // This dynamically updates when pincode changes
+  // Google Maps embed URL for veterinarians near the pincode, works without API key
   const googleMapsUrl = `https://www.google.com/maps?q=veterinarians+near+${pincode}+India&output=embed&zoom=13`;
 
   // Fetch vets on component mount
@@ -187,36 +185,30 @@ const AIVet = () => {
   }, [chatMessages]);
 
   const startConsultation = async () => {
-    if (!HEYGEN_TOKEN) {
-      setError('HeyGen token is not configured. Please set VITE_HEYGEN_TOKEN environment variable.');
-      return;
-    }
-
     setIsLoading(true);
     setLoadingProgress(0);
     setError(null);
 
     try {
-      // Create StreamingAvatar instance
-      const streamingAvatar = new StreamingAvatar({ token: HEYGEN_TOKEN });
+      // Our backend exchanges the HeyGen key for a session token
+      const { data } = await api.post('/ai-vet/token');
+      if (data.data.demo) {
+        setIsLoading(false);
+        setIsDemoConsultation(true);
+        return;
+      }
+
+      const streamingAvatar = new StreamingAvatar({ token: data.data.token });
       streamingAvatarRef.current = streamingAvatar;
 
       // Set up event listeners
-      streamingAvatar.on(StreamingEvents.STREAM_READY, (event) => {
-        console.log('Stream ready:', event);
+      streamingAvatar.on(StreamingEvents.STREAM_READY, () => {
         setLoadingProgress(66.66);
       });
 
-      streamingAvatar.on(StreamingEvents.AVATAR_START_TALKING, () => {
-        console.log('Avatar started talking');
-      });
 
-      streamingAvatar.on(StreamingEvents.AVATAR_STOP_TALKING, (event) => {
-        console.log('Avatar stopped talking:', event);
-      });
 
       streamingAvatar.on(StreamingEvents.STREAM_DISCONNECTED, () => {
-        console.log('Stream disconnected');
         setIsAvatarVisible(false);
         setIsLoading(false);
       });
@@ -225,7 +217,7 @@ const AIVet = () => {
       setLoadingProgress(33.33);
 
       // Create and start avatar session
-      const sessionInfo = await streamingAvatar.createStartAvatar({
+      await streamingAvatar.createStartAvatar({
         quality: AvatarQuality.High,
         avatarName: AVATAR_NAME,
         knowledgeId: KNOWLEDGE_BASE_ID,
@@ -238,7 +230,6 @@ const AIVet = () => {
         activityIdleTimeout: 300, // 5 minutes
       });
 
-      console.log('Session info:', sessionInfo);
       setLoadingProgress(66.66);
 
       // Send an intrusion alert when an unexpected device/participant joins
@@ -251,7 +242,6 @@ const AIVet = () => {
               : 'New device joined the call. Please verify the participant identity.',
             riskImpactScore: 8,
           });
-          console.log('Intrusion alert sent for participant:', participantIdentity);
         } catch (error) {
           console.error('Error creating intrusion alert:', error);
         }
@@ -260,12 +250,9 @@ const AIVet = () => {
       // Function to attach video and audio tracks
       const attachTracks = () => {
         if (!streamingAvatar.room || !videoContainerRef.current) {
-          console.log('Room or container not available');
           return;
         }
 
-        console.log('Attempting to attach tracks, room state:', streamingAvatar.room.state);
-        console.log('Remote participants:', streamingAvatar.room.remoteParticipants.size);
 
         // Get video element or create one
         let videoElement = videoContainerRef.current.querySelector('video') as HTMLVideoElement;
@@ -281,7 +268,6 @@ const AIVet = () => {
           videoElement.className = 'w-full h-full';
           videoContainerRef.current.innerHTML = '';
           videoContainerRef.current.appendChild(videoElement);
-          console.log('Created new video element');
         } else {
           // Update existing video element styling
           videoElement.style.objectFit = 'contain';
@@ -292,7 +278,6 @@ const AIVet = () => {
         const remoteParticipants = Array.from(streamingAvatar.room.remoteParticipants.values());
 
         if (remoteParticipants.length === 0) {
-          console.log('No remote participants yet');
           return;
         }
 
@@ -300,95 +285,70 @@ const AIVet = () => {
         let audioAttached = false;
 
         for (const participant of remoteParticipants) {
-          console.log('Processing participant:', participant.identity);
-          console.log('Video publications:', participant.videoTrackPublications.size);
-          console.log('Audio publications:', participant.audioTrackPublications.size);
 
           // Attach video tracks
           participant.videoTrackPublications.forEach((publication) => {
-            console.log('Video publication:', {
-              trackSid: publication.trackSid,
-              isSubscribed: publication.isSubscribed,
-              track: !!publication.track
-            });
 
             if (publication.track && publication.isSubscribed) {
               const track = publication.track;
               if (track.kind === 'video') {
                 track.attach(videoElement);
                 videoAttached = true;
-                console.log('✅ Video track attached:', track.sid);
               }
             } else if (publication.track) {
               // Track exists but not subscribed, try to subscribe
-              console.log('Track exists but not subscribed, attempting to subscribe');
               publication.setSubscribed(true);
             }
           });
 
           // Attach audio tracks
           participant.audioTrackPublications.forEach((publication) => {
-            console.log('Audio publication:', {
-              trackSid: publication.trackSid,
-              isSubscribed: publication.isSubscribed,
-              track: !!publication.track
-            });
 
             if (publication.track && publication.isSubscribed) {
               const track = publication.track;
               if (track.kind === 'audio') {
                 track.attach(videoElement);
                 audioAttached = true;
-                console.log('✅ Audio track attached:', track.sid);
               }
             } else if (publication.track) {
               // Track exists but not subscribed, try to subscribe
-              console.log('Audio track exists but not subscribed, attempting to subscribe');
               publication.setSubscribed(true);
             }
           });
         }
 
         if (videoAttached || audioAttached) {
-          console.log('Tracks attached - Video:', videoAttached, 'Audio:', audioAttached);
           // Try to play the video
           videoElement.play().catch(err => {
             console.error('Error playing video:', err);
           });
         } else {
-          console.log('No tracks attached yet');
         }
       };
 
       // Set up room event listeners for participants and tracks
       if (streamingAvatar.room) {
-        console.log('Setting up room event listeners, room state:', streamingAvatar.room.state);
 
         // Wait for room to be connected
         if (streamingAvatar.room.state === 'connected') {
-          console.log('Room already connected');
         } else {
           streamingAvatar.room.on('connected', () => {
-            console.log('Room connected');
             attachTracks();
           });
         }
 
         // Listen for remote participants joining
         streamingAvatar.room.on('participantConnected', (participant) => {
-          console.log('Participant connected:', participant.identity);
           // Trigger intrusion detection alert for any new device joining the call
           void sendDeviceJoinAlert(participant.identity);
 
           // Listen for track subscriptions
-          participant.on('trackSubscribed', (track, publication) => {
-            console.log('Participant track subscribed:', track.kind, publication.trackSid);
+          participant.on('trackSubscribed', () => {
             attachTracks();
           });
 
           // Listen for track publications
           participant.on('trackPublished', (publication) => {
-            console.log('Participant track published:', publication.kind, publication.trackSid);
             // Try to subscribe to the track
             if (!publication.isSubscribed) {
               publication.setSubscribed(true);
@@ -402,15 +362,12 @@ const AIVet = () => {
 
         // Listen for existing participants
         streamingAvatar.room.remoteParticipants.forEach((participant) => {
-          console.log('Setting up listener for existing participant:', participant.identity);
 
-          participant.on('trackSubscribed', (track) => {
-            console.log('Existing participant track subscribed:', track.kind);
+          participant.on('trackSubscribed', () => {
             attachTracks();
           });
 
           participant.on('trackPublished', (publication) => {
-            console.log('Existing participant track published:', publication.kind);
             if (!publication.isSubscribed) {
               publication.setSubscribed(true);
             }
@@ -421,14 +378,12 @@ const AIVet = () => {
         });
 
         // Listen for track subscriptions on the room level
-        streamingAvatar.room.on('trackSubscribed', (track, _publication, participant) => {
-          console.log('Room-level track subscribed:', track.kind, 'from', participant.identity);
+        streamingAvatar.room.on('trackSubscribed', () => {
           attachTracks();
         });
 
         // Listen for track published on the room level
-        streamingAvatar.room.on('trackPublished', (publication, participant) => {
-          console.log('Room-level track published:', publication.kind, 'from', participant.identity);
+        streamingAvatar.room.on('trackPublished', (publication) => {
           if (!publication.isSubscribed) {
             publication.setSubscribed(true);
           }
@@ -438,7 +393,6 @@ const AIVet = () => {
 
       // Set up video attachment when stream is ready
       streamingAvatar.on(StreamingEvents.STREAM_READY, () => {
-        console.log('Stream ready event fired, attempting to attach tracks');
         setTimeout(attachTracks, 500);
         setTimeout(attachTracks, 1500);
         setTimeout(attachTracks, 3000);
@@ -449,7 +403,6 @@ const AIVet = () => {
         isInputAudioMuted: !isMicEnabled,
       });
 
-      console.log('Voice chat started, room state:', streamingAvatar.room?.state);
 
       // Try attaching tracks multiple times with delays
       setTimeout(attachTracks, 1000);
@@ -461,7 +414,7 @@ const AIVet = () => {
       setIsAvatarVisible(true);
     } catch (err) {
       console.error('Error starting consultation:', err);
-      setError(err instanceof Error ? err.message : 'Failed to start consultation');
+      setError(errorMessage(err, err instanceof Error ? err.message : 'Failed to start consultation'));
       setIsLoading(false);
       if (streamingAvatarRef.current) {
         try {
@@ -608,8 +561,7 @@ const AIVet = () => {
       // Fetch updated messages
       await fetchChatMessages(farmerId, selectedVet.id);
     } catch (error) {
-      console.error('Error sending message:', error);
-      // Optionally show error toast
+      setError(errorMessage(error, 'The message could not be sent.'));
     } finally {
       setIsSendingMessage(false);
     }
@@ -675,6 +627,7 @@ const AIVet = () => {
 
   return (
     <>
+      {isDemoConsultation && <DemoConsultation onEnd={() => setIsDemoConsultation(false)} />}
       {isAvatarVisible ? (
         <div className="fixed inset-0 z-[10000] bg-slate-900 flex flex-col">
           {/* Controls Bar - Fixed at top */}
@@ -694,6 +647,7 @@ const AIVet = () => {
             <div className="flex items-center gap-3">
               <button
                 onClick={toggleMic}
+                aria-label={isMicEnabled ? 'Mute microphone' : 'Unmute microphone'}
                 className={cn(
                   'w-12 h-12 rounded-xl flex items-center justify-center transition-all shadow-lg',
                   isMicEnabled
@@ -782,11 +736,13 @@ const AIVet = () => {
               </div>
             </div>
 
+            {error && <Notice>{error}</Notice>}
+
             {/* Stats Row */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <StatCard
                 title="Available Vets"
-                value={2}
+                value={nearbyVets.filter((vet) => vet.available).length}
                 icon={Users}
                 color="green"
                 trend={{ value: nearbyVets.length, label: 'total registered', positive: true }}
@@ -947,18 +903,21 @@ const AIVet = () => {
                                 <span className="text-xs text-slate-400 flex items-center">
                                   <MapPin className="w-3 h-3 mr-1" /> {vet.distance}
                                 </span>
-                                <span className="text-xs text-amber-500 flex items-center font-medium">
-                                  <Star className="w-3 h-3 mr-1 fill-amber-400" /> {vet.rating}
-                                </span>
+                                {vet.rating !== null && (
+                                  <span className="text-xs text-amber-500 flex items-center font-medium">
+                                    <Star className="w-3 h-3 mr-1 fill-amber-400" /> {vet.rating}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>
                           <div className="mt-3 grid grid-cols-3 gap-2">
-                            <button className="p-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl hover:shadow-lg hover:shadow-emerald-500/20 flex items-center justify-center transition-all">
+                            <a href={`tel:${vet.phone}`} aria-label={`Phone ${vet.name}`} className="p-2.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-white rounded-xl hover:shadow-lg hover:shadow-emerald-500/20 flex items-center justify-center transition-all">
                               <Phone className="w-4 h-4" />
-                            </button>
+                            </a>
                             <a
-                              href="/video-conference?code=mmw-qwdc-mex"
+                              href={`/video-conference?code=${HMS_ROOM_CODE || 'demo'}`}
+                              aria-label={`Video call ${vet.name}`}
                               target="_blank"
                               className="p-2.5 bg-gradient-to-r from-teal-500 to-cyan-500 text-white rounded-xl hover:shadow-lg hover:shadow-teal-500/20 flex items-center justify-center transition-all"
                             >
@@ -966,6 +925,7 @@ const AIVet = () => {
                             </a>
                             <button
                               onClick={() => openChat(vet)}
+                              aria-label={`Message ${vet.name}`}
                               className="p-2.5 bg-gradient-to-r from-slate-600 to-slate-700 text-white rounded-xl hover:shadow-lg hover:shadow-slate-500/20 flex items-center justify-center transition-all"
                             >
                               <MessageSquare className="w-4 h-4" />
@@ -1040,6 +1000,7 @@ const AIVet = () => {
             </div>
             <button
               onClick={closeChat}
+              aria-label="Close chat"
               className="w-8 h-8 flex items-center justify-center hover:bg-white/20 rounded-lg transition-colors"
             >
               <X className="w-5 h-5" />
@@ -1101,6 +1062,7 @@ const AIVet = () => {
               />
               <button
                 onClick={sendMessage}
+                aria-label="Send message"
                 disabled={!chatInput.trim() || isSendingMessage}
                 className={cn(
                   'w-12 h-12 rounded-xl flex items-center justify-center transition-all',
