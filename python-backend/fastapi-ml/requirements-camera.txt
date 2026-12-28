@@ -1,0 +1,6 @@
+# For the offline camera scripts (huddler.py, train_yolo.py), best with a GPU
+ultralytics
+deep-sort-realtime
+opencv-python-headless
+scipy
+numpy
