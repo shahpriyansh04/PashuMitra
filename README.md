@@ -4,8 +4,6 @@ A health and biosecurity platform for pig and poultry farms. Farmers log what th
 
 ![PashuMitra dashboard](docs/screenshots/dashboard.webp)
 
-*The dashboard here shows its built-in sample data.*
-
 [What we built](#what-we-built) · [Tech stack and why](#tech-stack-and-why) · [Decisions](#decisions-worth-explaining) · [Limits](#limits) · [Run it](#run-the-main-parts) · [Team](#team)
 
 ## The problem
@@ -97,7 +95,6 @@ Video calls, a talking AI vet, and phone calls with a voice agent in English or 
 - Huddling and movement are measured in pixels, so thresholds need adjusting for each camera.
 - The chicken detector was checked on very few images, so its score is only a first sign.
 - The trained photo and camera models aren't in this repository.
-- Parts of the dashboard, including the sheds, show sample data.
 
 ## How it is organised
 
