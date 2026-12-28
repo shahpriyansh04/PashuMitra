@@ -30,7 +30,7 @@ flowchart LR
 
 ![Activity logs](docs/screenshots/logs.webp)
 
-Fourteen kinds of daily record, such as visitors, feed, deaths and disinfection. They can be typed, spoken or read from handwritten notes. Gemini rates how much each entry affects biosecurity.
+Fourteen kinds of daily record, such as visitors, feed, deaths and disinfection. They can be typed, spoken or read from handwritten notes. Fixed rules rate how good each entry is for biosecurity and add up to the compliance score.
 
 ### 2. Expert system
 
@@ -78,15 +78,15 @@ Video calls, a talking AI vet, and phone calls with a voice agent in English or 
 | **Node.js, Express** | Main API | Mostly database work and calls to other services, with the same language as the frontends |
 | **MongoDB** | Farmers, logs, alerts | Each of the 14 log types has different fields, which fits documents better than one wide table |
 | **FastAPI, Flask** | AI and model services | The AI libraries are in Python. Separate services keep them out of the main API |
-| **LangChain, Chroma, MiniLM** | Search in the guides | The embeddings run on an ordinary CPU, and the index is a local folder instead of a paid service |
-| **GPT-4o mini, Gemini** | Routing, answers, reading notes | Small, fast models are enough, because rules and documents supply the facts |
+| **LangChain, Chroma, MiniLM** | Search in the guides | The embeddings run on an ordinary CPU, and the index is a local folder instead of a paid service. On small servers a keyword search replaces them |
+| **OpenAI, Gemini** | Routing, answers, reading notes | Small, fast models are enough, because rules and documents supply the facts. Built with GPT-4o mini and Gemini 2.5 Flash; both are retired or about to be, so the model names are settings now |
 | **EfficientNetB3** | Photo diagnosis | Starts from ImageNet training, which helps when labelled farm photos are scarce |
 | **YOLOv8, Deep SORT** | Camera monitoring | YOLO finds animals in one frame. Deep SORT gives each an identity across frames, which "has not moved" depends on |
 | **Twilio, Vapi, 100ms, HeyGen** | Messages, calls, video, avatar | Telephony and video are hard to build and weren't the problem we set out to solve |
 
 ## Decisions worth explaining
 
-- **Rules diagnose, the model only translates.** A language model can sound certain and be wrong. Here Gemini turns free text, including Hindi written in English letters, into medical terms, and fixed rules do the scoring. A vet can check every step. If Gemini is unavailable, a keyword list takes over.
+- **Rules diagnose, the model only translates.** A language model can sound certain and be wrong. Here Gemini turns free text, including Hindi written in English letters, into medical terms, and fixed rules do the scoring. A vet can check every step. If Gemini is unavailable, a keyword list takes over and the page says so.
 - **Answers show their source.** Advice about disease should be checkable, so guide answers carry the file and page.
 - **Voice first.** Typing a long form in a shed is slow, so logs can be spoken.
 - **Huddling must last.** One frame of animals standing close means little. The alert needs 15 frames in a row.
@@ -96,7 +96,10 @@ Video calls, a talking AI vet, and phone calls with a voice agent in English or 
 - The disease weights were set by hand and haven't been tested against confirmed cases. This doesn't replace a vet.
 - Huddling and movement are measured in pixels, so thresholds need adjusting for each camera.
 - The chicken detector was checked on very few images, so its score is only a first sign.
-- The trained photo and camera models aren't in this repository.
+- The trained photo and camera models aren't in this repository. Photos get a sample result that is marked as one, and the camera page shows our detector's saved run on a recorded clip.
+- The disease forecast is read live from ICAR-NIVEDI. When that site can't be reached, saved copies exist only for Maharashtra (November, December), Kerala and Punjab (December).
+- The community feed is a sample: posts are not sent to anyone.
+- HeyGen retired the streaming API behind the talking AI vet in March 2026. Without a working HeyGen session the consultation runs as text and browser voice.
 
 ## How it is organised
 
@@ -112,31 +115,49 @@ Video calls, a talking AI vet, and phone calls with a voice agent in English or 
 
 ## Run the main parts
 
-**API.** Create `node-backend/.env` with `PORT=3000`, `CONNECTION_STRING`, `DB_NAME`, `JWTSECRET` and `GEMINI_API_KEY`. Twilio, Cloudinary, Vapi and weather features need their own keys.
+You need Node 20+, Python 3.12 and MongoDB. Each folder has a `.env.example`: copy it to `.env`. Only the API needs values to start: `CONNECTION_STRING` and `JWTSECRET`.
 
-```sh
-cd node-backend
-npm install
-npm run server
-```
+| Part | Folder | Start | Port |
+|---|---|---|---|
+| API | `node-backend` | `npm install && npm run seed && npm start` | 3000 |
+| AI service | `python-backend/ai-agents` | `pip install -r requirements.txt && python main.py` | 8000 |
+| Expert system | `python-backend/vedica-python` | `pip install -r requirements.txt && python app.py` | 5001 |
+| Photo check | `python-backend/fastapi-ml` | `pip install -r requirements.txt && python api.py` | 8001 |
+| Web app | `web-frontend` | `npm install && npm run dev` | 5173 |
 
-**AI service.** Create `python-backend/ai-agents/.env` with `OPENAI_API_KEY`, `GOOGLE_API_KEY` and `OPENWEATHER_API_KEY`. It runs on port 8000.
+`npm run seed` adds a fictional farm with two weeks of logs. Sign in with phone `9000000001` and password `demo1234`. Don't run it against a real database.
 
-```sh
-cd python-backend/ai-agents
-pip install -r requirements.txt
-python main.py
-```
+**Search by meaning.** `requirements-embeddings.txt` adds Chroma and MiniLM to the AI service. It needs about 1 GB of memory.
 
-**Web app.**
+**Your own photo models.** Install `requirements-models.txt` and set `PIG_WEIGHTS` and `CHICKEN_WEIGHTS`.
 
-```sh
-cd web-frontend
-npm install
-npm run dev
-```
+## Keys and demo mode
 
-The expert system runs separately on port 5001 with `python app.py`. The trained image models are not in this repository, so image diagnosis needs your own weights.
+Everything runs without keys. For real AI answers, open **Settings** in the account menu and paste your own keys, or set them on the server.
+
+- The order is: your key from Settings, then the server's key, then demo mode.
+- Your keys stay in your browser. They are sent with each request that needs them, and the server doesn't store or log them.
+- Demo results are marked in the app. A rejected key shows an error, never a demo result.
+
+| Without a key | You still get |
+|---|---|
+| Gemini | Real disease scores. Voice logs are read with keyword rules; the handwritten note is a sample |
+| OpenAI | Matching sentences from the guides with their page, and a standard vaccine plan |
+| WeatherAPI, OpenWeather | Sample weather for the season |
+| Twilio, Vapi | The sign-up code on screen, and a sample of the phone call |
+| 100ms, HeyGen | Your own camera with no vet, and an AI vet by text and browser voice |
+| Google Maps | OpenStreetMap |
+
+## Deploy
+
+**Backends on Render.** `render.yaml` describes the four services. Each uses less than 200 MB, so the free plan is enough. Free services sleep after 15 minutes, and the next visit waits up to a minute. No disk is needed. You also need a MongoDB database, for example a free Atlas cluster.
+
+**Web app on Vercel.** Set the root directory to `web-frontend` and add `VITE_API_URL`, `VITE_AI_AGENTS_URL` and `VITE_ML_API_URL`. Then put the Vercel address in `CORS_ORIGINS` of every backend.
+
+**Before you open it to real farmers**
+
+- Set up Twilio, or leave `ALLOW_DEMO_OTP` off. With it on, anyone can register any phone number.
+- `GET /farmer/get-by-id/:id` and the phone agent's `/vapi/lookup-by-phone` and `/vapi/create-log` work without a login. Protect them first.
 
 ## Team
 
