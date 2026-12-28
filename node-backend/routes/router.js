@@ -17,6 +17,9 @@ const farmerRoutes = require("./farmerRoutes");
 const activityRoutes = require('./activityRoutes');
 const vapiRoutes = require('./vapiRoutes');
 const schemeRoutes = require('./schemeRoutes');
+const aiVetRoutes = require('./aiVetRoutes');
+const { serverKeyStatus } = require('../helper/requestKeys');
+const { isPhoneAgentConfigured } = require('../helper/vapiService');
 
 
 //code here
@@ -35,6 +38,19 @@ router.use('/farmer', farmerRoutes);
 router.use('/activity', activityRoutes);
 router.use('/vapi', vapiRoutes);
 router.use('/schemes', schemeRoutes);
+router.use('/ai-vet', aiVetRoutes);
+
+// Which providers the server itself has keys for. Only true/false, never the keys.
+router.get('/config/status', (req, res) => {
+  res.json({
+    success: true,
+    data: {
+      ...serverKeyStatus(),
+      phone_agent: isPhoneAgentConfigured(),
+      sms: Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_PHONE_NUMBER)
+    }
+  });
+});
 router.get("/health-check", (req,res)=>{
   res.json("Server Health: OK");
 })

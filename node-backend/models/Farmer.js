@@ -27,7 +27,10 @@ const LocationSchema = new mongoose.Schema({
   village: { type: String },
   district: { type: String },
   state: { type: String },
-  pincode: { type: String }
+  pincode: { type: String },
+  // Boundary drawn on the farm map: [lat, lng] points, and its area in hectares
+  farm_boundary: { type: [[Number]], default: [] },
+  calculated_area: { type: Number, default: 0 }
 }, { _id: false });
 
 /* ----------------------------- 4️⃣ Species & Production ----------------------------- */
@@ -97,6 +100,11 @@ const FarmerSchema = new mongoose.Schema({
   species: { type: SpeciesSchema, required: true },
   monitoring: { type: MonitoringSchema, default: {} },
   financial_profile: { type: FinancialProfileSchema, default: {} },
+  // Result of the biosecurity questionnaire in the sign-up form
+  biosecurity: {
+    score: { type: Number, default: null },
+    compliance_level: { type: String, default: null }
+  },
   password: { type: String, required: true },
 
   role: { type: String, default: 'farmer' },
@@ -199,7 +207,8 @@ class Farmer {
   async getById(id) {
     if (!id) return null;
     try {
-      return FarmerModel.findById(id).lean();
+      // never return the password hash or identity-card data
+      return await FarmerModel.findById(id).select('-password -aadhar_fields').lean();
     } catch (err) {
       return null;
     }
@@ -207,12 +216,12 @@ class Farmer {
 
   async updateById(id, data) {
     const update = { ...data, updatedAt: new Date() };
-    const result = await FarmerModel.findByIdAndUpdate(id, update, { new: true }).lean();
+    const result = await FarmerModel.findByIdAndUpdate(id, update, { new: true }).select('-password -aadhar_fields').lean();
     return result;
   }
 
   async getAllFarmers() {
-    return FarmerModel.find({}).lean();
+    return FarmerModel.find({}).select('-password -aadhar_fields').lean();
   }
 
   async deleteById(id) {

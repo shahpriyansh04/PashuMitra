@@ -28,6 +28,16 @@ exports.verifyToken = function (req, res, next) {
       authorizationFailed: true,
     };
     res.locals.message = error.message || error;
+    res.locals.status_code = 401;
     new JsonResponse(req, res).jsonError();
   }
+};
+
+/** The record in the URL must belong to the signed-in user. Use after verifyToken. */
+exports.ownRecordOnly = function (req, res, next) {
+  if (String(req.apiUser._id) === String(req.params.id)) return next();
+  res.locals.data = { isValid: false };
+  res.locals.message = 'You can only change your own account';
+  res.locals.status_code = 403;
+  new JsonResponse(req, res).jsonError();
 };

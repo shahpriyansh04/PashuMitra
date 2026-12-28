@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const twilio = require('twilio');
 const OTPVerification = require('../models/OTPVerification');
 
@@ -5,14 +6,21 @@ const accountSid = process.env.TWILIO_ACCOUNT_SID;
 const authToken = process.env.TWILIO_AUTH_TOKEN;
 const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
 
-const client = twilio(accountSid, authToken);
+const smsConfigured = Boolean(accountSid && authToken && twilioPhoneNumber);
+const client = smsConfigured ? twilio(accountSid, authToken) : null;
+
+// Without Twilio the code is shown on screen instead of sent. That proves nothing
+// about who owns the number, so in production it must be switched on explicitly.
+const demoOtpAllowed = process.env.ALLOW_DEMO_OTP
+  ? process.env.ALLOW_DEMO_OTP === 'true'
+  : process.env.NODE_ENV !== 'production';
 
 /**
  * Generate a random 6-digit OTP
  * @returns {string} Random 6-digit OTP
  */
 function generateOTP() {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return crypto.randomInt(100000, 1000000).toString();
 }
 
 /**
@@ -54,22 +62,21 @@ async function sendOTP(phone) {
       };
     }
 
-    console.log('[OTP] Generating OTP for phone:', phone);
+    if (!smsConfigured && !demoOtpAllowed) {
+      return { success: false, message: 'Text messages are not set up on this server yet.' };
+    }
 
     // Generate OTP
     const otp = generateOTP();
     const formattedPhone = formatPhoneNumber(phone);
 
-    console.log('[OTP] Generated OTP:', otp, 'for phone:', formattedPhone);
-
-    // Send SMS via Twilio
-    const message = await client.messages.create({
-      body: `Your OTP for SIH Pig App registration is: ${otp}. Valid for 10 minutes. Do not share this OTP.`,
-      from: twilioPhoneNumber,
-      to: formattedPhone
-    });
-
-    console.log('[OTP] SMS sent successfully. Message SID:', message.sid);
+    if (smsConfigured) {
+      await client.messages.create({
+        body: `Your OTP for PashuMitra registration is: ${otp}. Valid for 10 minutes. Do not share this OTP.`,
+        from: twilioPhoneNumber,
+        to: formattedPhone
+      });
+    }
 
     // Store OTP in database (will auto-delete after 10 minutes)
     // First, delete any existing OTP for this phone
@@ -82,8 +89,10 @@ async function sendOTP(phone) {
       createdAt: new Date()
     });
 
-    console.log('[OTP] OTP saved to database for phone:', phone);
 
+    if (!smsConfigured) {
+      return { success: true, message: 'Demo mode: no text message was sent', demo_otp: otp };
+    }
     return {
       success: true,
       message: 'OTP sent successfully to your phone number'
@@ -112,13 +121,11 @@ async function verifyOTP(phone, otp) {
       };
     }
 
-    console.log('[OTP] Verifying OTP for phone:', phone);
 
     // Find OTP record
     const otpRecord = await OTPVerification.findOne({ phone });
 
     if (!otpRecord) {
-      console.log('[OTP] No OTP found for phone:', phone);
       return {
         success: false,
         message: 'OTP not found or has expired. Please request a new OTP.'
@@ -127,7 +134,6 @@ async function verifyOTP(phone, otp) {
 
     // Check if OTP matches
     if (otpRecord.otp !== otp.toString()) {
-      console.log('[OTP] OTP mismatch for phone:', phone);
       return {
         success: false,
         message: 'Invalid OTP. Please try again.'
@@ -140,7 +146,6 @@ async function verifyOTP(phone, otp) {
     const elapsedSeconds = (currentTime - createdTime) / 1000;
 
     if (elapsedSeconds > 600) {
-      console.log('[OTP] OTP expired for phone:', phone);
       await OTPVerification.deleteOne({ phone });
       return {
         success: false,
@@ -148,7 +153,6 @@ async function verifyOTP(phone, otp) {
       };
     }
 
-    console.log('[OTP] OTP verified successfully for phone:', phone);
 
     // Delete OTP after successful verification
     await OTPVerification.deleteOne({ phone });

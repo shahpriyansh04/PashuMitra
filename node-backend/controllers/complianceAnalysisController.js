@@ -4,7 +4,8 @@ const SavedAnalysis = require('../models/SavedAnalysis');
 const Farmer = require('../models/Farmer');
 const JsonResponse = require('../helper/JsonResponse');
 const { generateComplianceRecommendations } = require('../helper/geminiHelper');
-const mongoose = require('mongoose');
+const { biosecurityQuality } = require('../helper/activityMetrics');
+const models = require('../config/gemini');
 
 /**
  * Calculate grade based on compliance score
@@ -33,6 +34,9 @@ function getSeverityFromImpactScore(score) {
   return 'LOW'; // 4-5
 }
 
+/** Add the biosecurity quality (0 severe - 5 excellent) the compliance score is built on. */
+const withQuality = (logs) => logs.map((log) => ({ ...log, quality: biosecurityQuality(log) }));
+
 /**
  * Get compliance analysis for a farmer
  * Generates comprehensive dashboard with all-time historical data
@@ -52,7 +56,7 @@ async function getComplianceAnalysis(req, res) {
     console.log('[COMPLIANCE] Generating fresh analysis');
 
     // 1. Fetch all activities for farmer (all-time, entire history)
-    const allActivities = await ActivityLog.find({ farmer_id }).sort({ entryDate: -1 });
+    const allActivities = withQuality(await ActivityLog.find({ farmer_id }).sort({ entryDate: -1 }).lean());
     console.log('[COMPLIANCE] Total activities:', allActivities.length);
 
     if (allActivities.length === 0) {
@@ -103,7 +107,7 @@ async function getComplianceAnalysis(req, res) {
       activityTypeGroups[activity.activity_type].push(activity);
 
       // Update impact scores
-      impactScores.push(activity.impact_score);
+      impactScores.push(activity.quality);
 
       // Track achievements by category
       if (achievements[category]) {
@@ -116,7 +120,7 @@ async function getComplianceAnalysis(req, res) {
       }
 
       // Track risk incidents (low impact scores: 0-2 = CRITICAL/HIGH)
-      if (activity.impact_score <= 2) {
+      if (activity.quality <= 2) {
         const incidentType = activity.activity_type;
         if (!riskIncidents[incidentType]) {
           riskIncidents[incidentType] = { count: 0, last_incident: null, examples: [] };
@@ -138,15 +142,15 @@ async function getComplianceAnalysis(req, res) {
     // 4. Identify areas requiring attention (impact score 0-2)
     const areasRequiringAttention = [];
     Object.entries(activityTypeGroups).forEach(([actType, activities]) => {
-      const lowScoreActivities = activities.filter(a => a.impact_score <= 2);
+      const lowScoreActivities = activities.filter(a => a.quality <= 2);
       if (lowScoreActivities.length > 0) {
-        const severity = getSeverityFromImpactScore(lowScoreActivities[0].impact_score);
+        const severity = getSeverityFromImpactScore(Math.min(...lowScoreActivities.map(a => a.quality)));
         areasRequiringAttention.push({
           activity_type: actType,
           severity,
           count: lowScoreActivities.length,
           examples: lowScoreActivities.slice(-3).map(a => a.description || a.value),
-          description: `${lowScoreActivities.length} instances of ${actType} with concerning impact scores`
+          description: `${lowScoreActivities.length} ${actType.replace(/_/g, ' ')} entries that weaken biosecurity`
         });
       }
     });
@@ -156,7 +160,7 @@ async function getComplianceAnalysis(req, res) {
     // 5. Extract key achievements (impact score 4-5)
     const keyAchievements = [];
     Object.entries(activityTypeGroups).forEach(([actType, activities]) => {
-      const highScoreActivities = activities.filter(a => a.impact_score >= 4);
+      const highScoreActivities = activities.filter(a => a.quality >= 4);
       if (highScoreActivities.length > 0) {
         const daysActive = new Set(highScoreActivities.map(a => a.entryDate.toISOString().split('T')[0])).size;
         const consistency = Math.round((daysActive / Math.ceil(allActivities.length / activities.length)) * 100);
@@ -164,7 +168,7 @@ async function getComplianceAnalysis(req, res) {
           activity_type: actType,
           streak_days: daysActive,
           consistency_percentage: Math.min(consistency, 100),
-          description: `Consistent ${actType} management with high compliance`
+          description: `Good practice recorded in ${highScoreActivities.length} of ${activities.length} ${actType.replace(/_/g, ' ')} entries`
         });
       }
     });
@@ -183,7 +187,14 @@ async function getComplianceAnalysis(req, res) {
       }))
     };
 
-    const aiRecommendations = await generateComplianceRecommendations(problemsForAI);
+    let aiRecommendations = [];
+    let recommendationsError = null;
+    try {
+      aiRecommendations = await generateComplianceRecommendations(problemsForAI);
+    } catch (error) {
+      // The score is calculated from the logs, so keep it and show the failure
+      recommendationsError = error.message;
+    }
     console.log('[COMPLIANCE] Generated AI recommendations:', aiRecommendations.length);
 
     // 7. Convert achievements days_active Sets to arrays
@@ -201,7 +212,7 @@ async function getComplianceAnalysis(req, res) {
       incident_type: type,
       count: data.count,
       last_incident: data.last_incident,
-      description: `${data.count} incidents of ${type} detected`
+      description: `${data.count} ${type.replace(/_/g, ' ')} entries need attention`
     }));
 
     // 9. Prepare compliance data for response
@@ -216,7 +227,9 @@ async function getComplianceAnalysis(req, res) {
       risk_incidents: riskIncidentsForResponse,
       recommendations: aiRecommendations,
       total_activities: allActivities.length,
-      compliance_rate: complianceScore
+      compliance_rate: complianceScore,
+      recommendations_error: recommendationsError,
+      demo_recommendations: !models.isAvailable()
     };
 
     console.log('[COMPLIANCE] Analysis generated successfully');
@@ -289,7 +302,7 @@ async function getComplianceTrend(req, res) {
     console.log('[COMPLIANCE] Fetching trend for farmer:', farmer_id);
 
     // Fetch all activities for farmer
-    const allActivities = await ActivityLog.find({ farmer_id }).sort({ entryDate: 1 });
+    const allActivities = withQuality(await ActivityLog.find({ farmer_id }).sort({ entryDate: 1 }).lean());
 
     if (allActivities.length === 0) {
       return res.status(200).json(new JsonResponse(true, 'No trend data available', { trends: [] }));
@@ -313,12 +326,12 @@ async function getComplianceTrend(req, res) {
       }
 
       monthlyTrends[monthKey].total_activities++;
-      monthlyTrends[monthKey].impact_scores.push(activity.impact_score);
+      monthlyTrends[monthKey].impact_scores.push(activity.quality);
 
-      if (activity.impact_score <= 2) {
+      if (activity.quality <= 2) {
         monthlyTrends[monthKey].areas_requiring_attention++;
       }
-      if (activity.impact_score >= 4) {
+      if (activity.quality >= 4) {
         monthlyTrends[monthKey].achievements++;
       }
     });
@@ -366,7 +379,7 @@ async function getSavedAnalysis(req, res) {
       .exec();
 
     if (!latestSavedAnalysis) {
-      return res.status(404).json(new JsonResponse(false, 'No saved analysis found', {}));
+      return res.status(200).json(new JsonResponse(true, 'No saved analysis yet', null));
     }
 
     console.log('[COMPLIANCE] Latest saved analysis found, created at:', new Date(latestSavedAnalysis.created_at));

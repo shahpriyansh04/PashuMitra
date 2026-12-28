@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const TryCatch = require('../helper/TryCatch');
+const AuthHelper = require('../helper/JWTAuthHelper');
 const upload = require('../helper/multerConfig');
 const vapiController = require('../controllers/vapiController');
 
@@ -10,11 +11,14 @@ router.get('/ping', new TryCatch(vapiController.ping).tryCatchGlobe());
 // Call agent endpoint - accepts JSON or form-data (no files)
 router.post('/call', upload.none(), new TryCatch(vapiController.callAgent).tryCatchGlobe());
 
-// Start a therapy call via VAPI
-router.post('/therapy-call', upload.none(), new TryCatch(vapiController.startTherapyCall).tryCatchGlobe());
+// Call the signed-in farmer (web app phone button)
+router.post('/call-me', AuthHelper.verifyToken, new TryCatch(vapiController.callMe).tryCatchGlobe());
+
+// Outbound calls cost money: signed-in users only
+router.post('/therapy-call', AuthHelper.verifyToken, upload.none(), new TryCatch(vapiController.startTherapyCall).tryCatchGlobe());
 
 // Make a squad call - bilingual support (English + Hindi)
-router.post('/make-squad-call', upload.none(), new TryCatch(vapiController.makeSquadCall).tryCatchGlobe());
+router.post('/make-squad-call', AuthHelper.verifyToken, upload.none(), new TryCatch(vapiController.makeSquadCall).tryCatchGlobe());
 
 // Lookup a user by phone (public)
 router.post('/lookup-by-phone', upload.none(), new TryCatch(vapiController.getUserByPhone).tryCatchGlobe());

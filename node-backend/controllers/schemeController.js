@@ -34,7 +34,6 @@ exports.suggestForPhone = async function (req, res) {
     let aiMessage = null;
     try {
       const result = await models.generateContent({
-        model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
         contents: [{ parts: [{ text: prompt }] }]
       });
       aiMessage = (result.text || result.output_text || '').trim();

@@ -1,11 +1,12 @@
 const JsonResponse = require('../helper/JsonResponse');
 const Messages = require('../constants/Message');
-const { makeTherapyCall, makeSquadCall } = require('../helper/vapiService');
+const { makeTherapyCall, makeSquadCall, isPhoneAgentConfigured } = require('../helper/vapiService');
 const { scoreActivity, extractEntryExitTimes, normalizeActivityData } = require('../helper/geminiHelper');
 const ActivityLog = require('../models/ActivityLog');
 const mongoose = require('mongoose');
 const axios = require('axios');
 const Farmer = require('../models/Farmer');
+const { getKey } = require('../helper/requestKeys');
 
 // Helper function to get current time in HH:MM:SS format
 function getCurrentTimeString() {
@@ -114,6 +115,39 @@ exports.startTherapyCall = async function (req, res) {
 };
 
 /**
+ * POST /vapi/call-me - the phone button of the web app.
+ * Calls only the signed-in farmer's own number. Without Vapi and Twilio it
+ * returns a sample of the conversation instead of placing a call.
+ */
+exports.callMe = async function (req, res) {
+  const farmer = await new Farmer().getById(req.apiUser._id);
+  if (!farmer) throw new Error('Farmer not found');
+  const name = farmer.personal_details?.name || '';
+  const phone = farmer.personal_details?.phone || '';
+
+  if (!isPhoneAgentConfigured()) {
+    const place = `${farmer.location?.district || ''}, ${farmer.location?.state || ''}`;
+    const species = farmer.species?.species_type === 'pig' ? 'pigs' : 'poultry';
+    const feed = { feed_given_percent: 100, feed_consumed_percent: 90 };
+    return new JsonResponse(req, res).jsonSuccess({
+      demo: true,
+      phone,
+      transcript: [
+        { speaker: 'agent', text: `Great! I found your profile, ${name}. I see you're raising ${species} in ${place}. How can I help you with your farm today?` },
+        { speaker: 'farmer', text: 'I gave the full feed this morning and they ate about ninety percent.' },
+        { speaker: 'agent', text: getActivityConversation('feed_check', feed) },
+        { speaker: 'farmer', text: 'आज फुटबाथ भी साफ कर दिया है।' },
+        { speaker: 'agent', text: getActivityConversationHindi('footbath_disinfection') }
+      ]
+    }, 'Demo call: no phone call was placed');
+  }
+
+  const digits = phone.replace(/\D/g, '');
+  const result = await makeTherapyCall(digits.length === 10 ? `+91${digits}` : `+${digits}`, name);
+  new JsonResponse(req, res).jsonSuccess({ demo: false, phone, status: result.status || 'queued' }, 'Your phone will ring shortly');
+};
+
+/**
  * Make a call using VAPI Squad (bilingual support for farmers)
  * Uses Twilio for phone integration with squad ID for collaborative agents
  */
@@ -128,7 +162,7 @@ exports.makeSquadCall = async function (req, res) {
     }
 
     // Squad ID for bilingual farmer support (English + Hindi)
-    const SQUAD_ID = 'eaab420a-7848-43ce-9801-6a5772b9c749';
+    const SQUAD_ID = process.env.VAPI_SQUAD_ID;
     
     console.log('=== [VAPI-SQUAD] makeSquadCall START ===');
     console.log('Phone:', phoneNumber, 'Name:', name || 'Not provided');
@@ -362,7 +396,7 @@ exports.getWeatherAndNews = async function (req, res) {
     const { District: city, State: state } = pinRes.data[0].PostOffice[0];
 
     // 2️⃣ Fetch weather
-    const weatherUrl = `https://api.weatherapi.com/v1/current.json?key=${process.env.WEATHER_API_KEY}&q=${city}`;
+    const weatherUrl = `https://api.weatherapi.com/v1/current.json?key=${getKey('weather')}&q=${encodeURIComponent(city)}`;
     const weatherRes = await axios.get(weatherUrl);
 
     const weatherData = {
@@ -425,7 +459,7 @@ exports.getWeatherAndNews = async function (req, res) {
     });
 
   } catch (err) {
-    console.error(err);
+    console.error('weather-news failed:', err.message);
     return res.status(500).json({ msg: "Something went wrong" });
   }
 };

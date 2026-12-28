@@ -1,16 +1,11 @@
 const multer = require('multer');
-const path = require('path');
+const os = require('os');
 
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, path.join(__dirname, '..', 'public', 'uploads'));
-  },
-  filename: function (req, file, cb) {
-    const unique = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    cb(null, unique + '-' + file.originalname);
-  }
+// Uploads (notes, identity cards) are only read once, so they go to the temp
+// folder and each controller deletes them. They must never be served publicly.
+const upload = multer({
+  dest: os.tmpdir(),
+  limits: { fileSize: 10 * 1024 * 1024 }
 });
-
-const upload = multer({ storage: storage });
 
 module.exports = upload;

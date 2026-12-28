@@ -16,6 +16,7 @@ const bcrypt = require("bcryptjs");
                 alertType: this.data.alertType,
                 alertDesc: this.data.alertDesc,
                 riskImpactScore: Number(this.data.riskImpactScore),
+                farmer_id: this.data.farmer_id,
                 //predfined start
                 createdAt: new Date(),
                 //predefined end

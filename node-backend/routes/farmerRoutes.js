@@ -39,7 +39,7 @@ router.post('/does-phone-exist', upload.none(), AuthHelper.verifyToken, new TryC
 // CRUD
 router.get('/get-by-id/:id', new TryCatch(farmerController.getById).tryCatchGlobe());
 router.get('/get-all', AuthHelper.verifyToken, new TryCatch(farmerController.getAllFarmers).tryCatchGlobe());
-router.post('/update-by-id/:id', upload.none(), AuthHelper.verifyToken, new TryCatch(farmerController.updateById).tryCatchGlobe());
-router.delete('/delete-by-id/:id', AuthHelper.verifyToken, new TryCatch(farmerController.deleteById).tryCatchGlobe());
+router.post('/update-by-id/:id', upload.none(), AuthHelper.verifyToken, AuthHelper.ownRecordOnly, new TryCatch(farmerController.updateById).tryCatchGlobe());
+router.delete('/delete-by-id/:id', AuthHelper.verifyToken, AuthHelper.ownRecordOnly, new TryCatch(farmerController.deleteById).tryCatchGlobe());
 
 module.exports = router;

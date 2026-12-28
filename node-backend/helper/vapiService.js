@@ -79,4 +79,8 @@ async function makeSquadCall(phoneNumber, name, squadId) {
   }
 }
 
-module.exports = { makeTherapyCall, makeSquadCall };
+const isPhoneAgentConfigured = () =>
+  ['VAPI_API_KEY', 'VAPI_ASSISTANT_ID', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_PHONE_NUMBER']
+    .every((name) => process.env[name]);
+
+module.exports = { makeTherapyCall, makeSquadCall, isPhoneAgentConfigured };

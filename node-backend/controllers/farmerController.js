@@ -3,9 +3,36 @@ const JsonResponse = require('../helper/JsonResponse');
 const Farmer = require('../models/Farmer');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const axios = require('axios');
+const fs = require('fs');
 const { sendOTP, verifyOTP } = require('../helper/otpService');
 
 const tokenLasts = '365d';
+const AI_AGENTS_URL = (process.env.AI_AGENTS_URL || 'http://localhost:8000').replace(/\/$/, '');
+
+// Form-data sends lists as JSON text
+const toList = (value) => {
+  if (Array.isArray(value)) return value;
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+};
+
+/** District and state of an Indian pincode, or null */
+async function lookupPincode(pincode) {
+  try {
+    const { data } = await axios.get(`${AI_AGENTS_URL}/pincode/${encodeURIComponent(pincode)}`, { timeout: 8000 });
+    return data.data;
+  } catch (e) {
+    return null;
+  }
+}
+
+const removeUploads = (files = []) =>
+  files.forEach((file) => file && fs.promises.unlink(file.path).catch(() => {}));
 
 exports.apiRegister = async function (req, res) {
   try {
@@ -39,15 +66,17 @@ exports.apiRegister = async function (req, res) {
     // extract fields from aadhar using external helper
     const extracted = await extractAadharFields(filePath);
 
-    // Debug: Log extracted data
-    console.log('Extracted Aadhaar data:', {
-      name: extracted.name,
-      aadhaar_number: extracted.aadhaar_number,
-      phone: extracted.phone,
-      district: extracted.district,
-      state: extracted.state,
-      pincode: extracted.pincode
-    });
+    if (extracted.demo) {
+      // The card was not read. Use what the farmer typed in the form, and keep no card data.
+      Object.assign(extracted, {
+        name: req.body.name || extracted.name,
+        phone: req.body.phone || extracted.phone,
+        pincode: req.body.pincode || extracted.pincode,
+        aadhaar_number: ''
+      });
+      const place = await lookupPincode(extracted.pincode);
+      if (place) Object.assign(extracted, { district: place.district, state: place.state });
+    }
 
     // Validate that name, phone, district, state were extracted from Aadhaar
     if (!extracted.name || !extracted.phone || !extracted.district || !extracted.state) {
@@ -65,7 +94,6 @@ exports.apiRegister = async function (req, res) {
       return new JsonResponse(req, res).jsonError();
     }
 
-   
     // Build farmer data with new nested schema structure
     // Using ONLY extracted Aadhaar data for name, phone, district, state, pincode
     // NOTE: password will be hashed by pre-save hook in Farmer model
@@ -91,7 +119,9 @@ exports.apiRegister = async function (req, res) {
         village: req.body.village || '',
         district: extracted.district,
         state: extracted.state,
-        pincode: extracted.pincode || ''
+        pincode: extracted.pincode || '',
+        farm_boundary: toList(req.body.farm_boundary),
+        calculated_area: Number(req.body.calculated_area) || 0
       },
       species: {
         species_type: species_type,
@@ -108,8 +138,8 @@ exports.apiRegister = async function (req, res) {
         }
       },
       monitoring: {
-        sensors: Array.isArray(req.body.sensors) ? req.body.sensors : [],
-        monitoring_equipment: Array.isArray(req.body.monitoring_equipment) ? req.body.monitoring_equipment : []
+        sensors: toList(req.body.sensors),
+        monitoring_equipment: toList(req.body.monitoring_equipment)
       },
       financial_profile: {
         has_loan: req.body.has_loan === 'true' || req.body.has_loan === true || false,
@@ -117,29 +147,19 @@ exports.apiRegister = async function (req, res) {
         loan_type: req.body.loan_type || null,
         insurance_type: req.body.insurance_type || null
       },
+      biosecurity: {
+        score: Number(req.body.biosecurity_score) || null,
+        compliance_level: req.body.biosecurity_compliance_level || null
+      },
       password: rawPassword,
       role: 'farmer'
     };
 
-    // Save to database using Mongoose model
-    // Create a new Farmer instance using Farmer class
-    let newFarmer = new Farmer();
-    Object.assign(newFarmer, farmerData);
-    
-    // Debug: Log what we're about to save
-    console.log('Extracted phone:', extracted.phone);
-    console.log('Extracted aadhaar_number:', extracted.aadhaar_number);
-    console.log('FarmerData personal_details.phone:', farmerData.personal_details.phone);
-    console.log('FarmerData aadhar_fields.aadhaar_number:', farmerData.aadhar_fields.aadhaar_number);
-    
     // Call the save method from FarmerModel directly
     // Get the underlying Mongoose model
     const mongoose = require('mongoose');
     const FarmerModel = mongoose.model('Farmer');
     const mongooseFarmer = new FarmerModel(farmerData);
-    
-    // Debug: Log the document before saving
-    console.log('Document to save - aadhar_fields:', JSON.stringify(mongooseFarmer.toObject().aadhar_fields, null, 2));
     
     const saved = await mongooseFarmer.save();
 
@@ -154,11 +174,6 @@ exports.apiRegister = async function (req, res) {
     const tokenData = { token, id: saved._id, name: saved.personal_details.name, role: 'farmer' };
     new JsonResponse(req, res).jsonSuccess(tokenData, 'Register success');
   } catch (error) {
-    console.log('Full error:', error);
-    console.log('Error code:', error.code);
-    console.log('Error keyPattern:', error.keyPattern);
-    console.log('Error keyValue:', error.keyValue);
-    
     // Handle duplicate key error specifically
     if (error.code === 11000) {
       // Check if it's the phone field causing the issue
@@ -178,6 +193,8 @@ exports.apiRegister = async function (req, res) {
     res.locals.data = { isValid: false };
     res.locals.message = error.message || error;
     new JsonResponse(req, res).jsonError();
+  } finally {
+    removeUploads(req.files);
   }
 };
 
@@ -292,6 +309,8 @@ exports.uploadAadhar = async function (req, res) {
     res.locals.data = { isValid: false };
     res.locals.message = error.message || error;
     new JsonResponse(req, res).jsonError();
+  } finally {
+    removeUploads([req.file]);
   }
 };
 
@@ -419,7 +438,6 @@ exports.registerByPhone = async function (req, res) {
       return new JsonResponse(req, res).jsonError();
     }
 
-    console.log('[REGISTER_BY_PHONE] Registering farmer with phone:', phone);
 
     // Build farmer data without Aadhar fields
     const farmerData = {
@@ -453,14 +471,18 @@ exports.registerByPhone = async function (req, res) {
         }
       },
       monitoring: {
-        sensors: Array.isArray(req.body.sensors) ? req.body.sensors : [],
-        monitoring_equipment: Array.isArray(req.body.monitoring_equipment) ? req.body.monitoring_equipment : []
+        sensors: toList(req.body.sensors),
+        monitoring_equipment: toList(req.body.monitoring_equipment)
       },
       financial_profile: {
         has_loan: req.body.has_loan === 'true' || req.body.has_loan === true || false,
         has_insurance: req.body.has_insurance === 'true' || req.body.has_insurance === true || false,
         loan_type: req.body.loan_type || null,
         insurance_type: req.body.insurance_type || null
+      },
+      biosecurity: {
+        score: Number(req.body.biosecurity_score) || null,
+        compliance_level: req.body.biosecurity_compliance_level || null
       },
       password: rawPassword,
       role: 'farmer'
@@ -471,10 +493,8 @@ exports.registerByPhone = async function (req, res) {
     const FarmerModel = mongoose.model('Farmer');
     const mongooseFarmer = new FarmerModel(farmerData);
 
-    console.log('[REGISTER_BY_PHONE] Saving farmer data...');
     const saved = await mongooseFarmer.save();
 
-    console.log('[REGISTER_BY_PHONE] Farmer registered successfully with ID:', saved._id);
 
     // Generate JWT token
     const token = jwt.sign({ _id: saved._id, name: saved.personal_details.name }, process.env.JWTSECRET, { expiresIn: tokenLasts });
@@ -490,10 +510,6 @@ exports.registerByPhone = async function (req, res) {
     const tokenData = { token, id: saved._id, name: saved.personal_details.name, role: 'farmer' };
     new JsonResponse(req, res).jsonSuccess(tokenData, 'Register success');
   } catch (error) {
-    console.log('[REGISTER_BY_PHONE] Full error:', error);
-    console.log('[REGISTER_BY_PHONE] Error code:', error.code);
-    console.log('[REGISTER_BY_PHONE] Error keyPattern:', error.keyPattern);
-    console.log('[REGISTER_BY_PHONE] Error keyValue:', error.keyValue);
 
     // Handle duplicate key error specifically
     if (error.code === 11000) {
@@ -533,7 +549,6 @@ exports.sendOtpForRegistration = async function (req, res) {
       return new JsonResponse(req, res).jsonError();
     }
 
-    console.log('[OTP_REGISTRATION] Sending OTP to phone:', phone);
 
     // Check if phone already exists
     let farmerModel = new Farmer({ personal_details: { phone: cleanedPhone } });
@@ -548,10 +563,8 @@ exports.sendOtpForRegistration = async function (req, res) {
     const result = await sendOTP(cleanedPhone);
 
     if (result.success) {
-      console.log('[OTP_REGISTRATION] OTP sent successfully to phone:', phone);
-      return new JsonResponse(req, res).jsonSuccess({ phone: cleanedPhone }, result.message);
+      return new JsonResponse(req, res).jsonSuccess({ phone: cleanedPhone, demo_otp: result.demo_otp }, result.message);
     } else {
-      console.log('[OTP_REGISTRATION] Error sending OTP:', result.message);
       res.locals.data = { isValid: false };
       res.locals.message = result.message;
       return new JsonResponse(req, res).jsonError();
@@ -598,7 +611,6 @@ exports.verifyOtpAndRegister = async function (req, res) {
       return new JsonResponse(req, res).jsonError();
     }
 
-    console.log('[OTP_REGISTRATION] Verifying OTP for phone:', cleanedPhone);
 
     // Verify OTP
     const verifyResult = await verifyOTP(cleanedPhone, otp);
@@ -608,7 +620,6 @@ exports.verifyOtpAndRegister = async function (req, res) {
       return new JsonResponse(req, res).jsonError();
     }
 
-    console.log('[OTP_REGISTRATION] OTP verified successfully. Proceeding with registration for phone:', cleanedPhone);
 
     // OTP verified! Now proceed with registration
     // Use the registerByPhone logic here with cleaned phone
@@ -675,14 +686,18 @@ exports.verifyOtpAndRegister = async function (req, res) {
         }
       },
       monitoring: {
-        sensors: Array.isArray(req.body.sensors) ? req.body.sensors : [],
-        monitoring_equipment: Array.isArray(req.body.monitoring_equipment) ? req.body.monitoring_equipment : []
+        sensors: toList(req.body.sensors),
+        monitoring_equipment: toList(req.body.monitoring_equipment)
       },
       financial_profile: {
         has_loan: req.body.has_loan === 'true' || req.body.has_loan === true || false,
         has_insurance: req.body.has_insurance === 'true' || req.body.has_insurance === true || false,
         loan_type: req.body.loan_type || null,
         insurance_type: req.body.insurance_type || null
+      },
+      biosecurity: {
+        score: Number(req.body.biosecurity_score) || null,
+        compliance_level: req.body.biosecurity_compliance_level || null
       },
       password: password,
       role: 'farmer'
@@ -693,10 +708,8 @@ exports.verifyOtpAndRegister = async function (req, res) {
     const FarmerModel = mongoose.model('Farmer');
     const mongooseFarmer = new FarmerModel(farmerData);
 
-    console.log('[OTP_REGISTRATION] Saving farmer data...');
     const saved = await mongooseFarmer.save();
 
-    console.log('[OTP_REGISTRATION] Farmer registered successfully via OTP with ID:', saved._id);
 
     // Return success message - ask user to login
     return new JsonResponse(req, res).jsonSuccess(

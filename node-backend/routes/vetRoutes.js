@@ -19,9 +19,9 @@ router.post('/does-email-exists', AuthHelper.verifyToken, new TryCatch(vetContro
 router.get('/get-by-id/:id', AuthHelper.verifyToken, new TryCatch(vetController.getById).tryCatchGlobe());
 router.get('/get-by-email/:email', AuthHelper.verifyToken, new TryCatch(vetController.getByEmail).tryCatchGlobe());
 router.get('/get-all', AuthHelper.verifyToken, new TryCatch(vetController.getAllVets).tryCatchGlobe());
-router.delete('/delete-by-id/:id', AuthHelper.verifyToken, new TryCatch(vetController.deleteById).tryCatchGlobe());
-router.post("/update-by-id/:id", AuthHelper.verifyToken, new TryCatch(vetController.updateById).tryCatchGlobe());
-router.post("/update-by-email/:email", new TryCatch(vetController.updateByEmail).tryCatchGlobe());
+router.delete('/delete-by-id/:id', AuthHelper.verifyToken, AuthHelper.ownRecordOnly, new TryCatch(vetController.deleteById).tryCatchGlobe());
+router.post("/update-by-id/:id", AuthHelper.verifyToken, AuthHelper.ownRecordOnly, new TryCatch(vetController.updateById).tryCatchGlobe());
+router.post("/update-by-email/:email", AuthHelper.verifyToken, new TryCatch(vetController.updateByEmail).tryCatchGlobe());
 //Entity - Vet - End
 
 module.exports = router;

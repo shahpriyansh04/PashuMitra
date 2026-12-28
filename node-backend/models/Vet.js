@@ -20,6 +20,8 @@ Vet.prototype.cleanUp = function () {
     contactNumber: this.data.contactNumber,
     address: this.data.address,
     city: this.data.city,
+    pincode: this.data.pincode,
+    specialty: this.data.specialty,
     role: "vet",
     createdAt: new Date(),
 //predefined end
@@ -46,7 +48,8 @@ Vet.prototype.register =async function  () {
  
       let salt = bcrypt.genSaltSync(10);
       this.data.password = bcrypt.hashSync(this.data.password, salt);
-      await vetsCollection.insertOne(this.data);
+      const { insertedId } = await vetsCollection.insertOne(this.data);
+      this.data._id = insertedId;
       return true
     
 };
@@ -68,7 +71,7 @@ Vet.prototype.doesEmailExist = async function (email) {
   }
 
 Vet.prototype.getById = async function (id){
-  let vetDoc = await vetsCollection.findOne({_id: new ObjectId(id)})
+  let vetDoc = await vetsCollection.findOne({_id: new ObjectId(id)}, { projection: { password: 0 } })
   return vetDoc
 }
 
@@ -114,7 +117,7 @@ Vet.prototype.updateByEmail = async function (email, data) {
 
 
 Vet.prototype.getAllVets = async function (){
-  let vetDoc = await vetsCollection.find({}).toArray()
+  let vetDoc = await vetsCollection.find({}, { projection: { password: 0 } }).toArray()
   return vetDoc
 }
 
