@@ -2,7 +2,7 @@
 
 A health and biosecurity platform for pig and poultry farms. Farmers log what they see, and PashuMitra turns it into early warnings, advice and a path to a vet.
 
-`React` `Node.js` `FastAPI` `YOLOv8`
+`React` `TypeScript` `React Native` `Expo` `Tailwind CSS` `Node.js` `Express` `MongoDB` `Socket.IO` `FastAPI` `Flask` `LangChain` `Chroma` `GPT-4o mini` `Gemini` `TensorFlow` `YOLOv8` `OpenCV` `Twilio` `100ms`
 
 ![PashuMitra dashboard](docs/screenshots/dashboard.webp)
 
