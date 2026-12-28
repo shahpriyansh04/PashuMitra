@@ -24,7 +24,7 @@ const NONE: never[] = [];
 
 const dot = L.divIcon({
   className: '',
-  html: '<div style="width:14px;height:14px;border-radius:50%;background:#059669;border:2px solid #fff;box-shadow:0 0 3px #0008"></div>',
+  html: '<div style="width:14px;height:14px;border-radius:50%;background:#9A4536;border:2px solid #fff;box-shadow:0 0 3px #0008"></div>',
   iconSize: [14, 14],
   iconAnchor: [7, 7],
 });
@@ -69,7 +69,7 @@ export const LeafletMap = ({ center, zoom, label, markers = NONE, polygon = NONE
       popup.textContent = text;
       L.marker(position, { icon: dot, title: text }).bindPopup(popup).addTo(layer);
     });
-    if (polygon.length > 1) L.polygon(polygon, { color: '#059669', weight: 3, fillOpacity: 0.3 }).addTo(layer);
+    if (polygon.length > 1) L.polygon(polygon, { color: '#9A4536', weight: 3, fillOpacity: 0.3 }).addTo(layer);
     polygon.forEach((point, index) => {
       const marker = L.marker(point, { icon: dot, draggable: isEditable, title: `Point ${index + 1}` }).addTo(layer);
       marker.on('dragend', () => {
@@ -79,5 +79,5 @@ export const LeafletMap = ({ center, zoom, label, markers = NONE, polygon = NONE
     });
   }, [markers, polygon, isEditable]);
 
-  return <div ref={containerRef} role="application" aria-label={label} className="z-0 h-full w-full bg-slate-200" />;
+  return <div ref={containerRef} role="application" aria-label={label} className="z-0 h-full w-full bg-[#F2F3F4]" />;
 };

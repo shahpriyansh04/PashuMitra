@@ -48,7 +48,7 @@ export const GoogleSatelliteMap = ({ apiKey, center, zoom, polygon, onClick, onD
     const path = polygon.map(([lat, lng]) => ({ lat, lng }));
     shapesRef.current.forEach((shape) => shape.setMap(null));
     shapesRef.current = [
-      new maps.Polygon({ map: mapRef.current, paths: path, fillColor: '#10B981', fillOpacity: 0.4, strokeWeight: 3, strokeColor: '#059669', clickable: false }),
+      new maps.Polygon({ map: mapRef.current, paths: path, fillColor: '#9A4536', fillOpacity: 0.4, strokeWeight: 3, strokeColor: '#9A4536', clickable: false }),
       ...path.map((position, index) => {
         const marker = new maps.Marker({ map: mapRef.current, position, draggable: true, title: `Point ${index + 1}` });
         marker.addListener('dragend', () => handlers.current.onMovePoint(index, [marker.getPosition().lat(), marker.getPosition().lng()]));
@@ -85,5 +85,5 @@ export const GoogleSatelliteMap = ({ apiKey, center, zoom, polygon, onClick, onD
 
   useEffect(draw, [polygon]);
 
-  return <div ref={containerRef} aria-label="Satellite map of your farm" className="h-full w-full bg-slate-200" />;
+  return <div ref={containerRef} aria-label="Satellite map of your farm" className="h-full w-full bg-[#F2F3F4]" />;
 };
