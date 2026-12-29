@@ -6,7 +6,13 @@ A health and biosecurity platform for pig and poultry farms. Farmers log what th
 
 ![PashuMitra dashboard](docs/screenshots/dashboard.webp)
 
-[What we built](#what-we-built) · [Tech stack and why](#tech-stack-and-why) · [Decisions](#decisions-worth-explaining) · [Limits](#limits) · [Run it](#run-the-main-parts) · [Team](#team)
+[Demo](#demo) · [What we built](#what-we-built) · [Tech stack and why](#tech-stack-and-why) · [Decisions](#decisions-worth-explaining) · [Limits](#limits) · [Run it](#run-the-main-parts) · [Team](#team)
+
+## Demo
+
+[![PashuMitra demo, looping preview](docs/demo/preview.webp)](docs/demo/pashumitra-demo.mp4)
+
+[Watch the full demo](docs/demo/pashumitra-demo.mp4) (4 min 9 s, 1440p, no sound). Recorded without API keys: the logs, disease scoring, nearby alerts, scheme matching, vet chat and guide search are real. Weather, the AI vet and the photo result are simulated and labelled. The farm is fictional.
 
 ## The problem
 
