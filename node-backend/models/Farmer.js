@@ -27,7 +27,10 @@ const LocationSchema = new mongoose.Schema({
   village: { type: String },
   district: { type: String },
   state: { type: String },
-  pincode: { type: String }
+  pincode: { type: String },
+  // Boundary drawn on the farm map: [lat, lng] points, and its area in hectares
+  farm_boundary: { type: [[Number]], default: [] },
+  calculated_area: { type: Number, default: 0 }
 }, { _id: false });
 
 /* ----------------------------- 4️⃣ Species & Production ----------------------------- */
@@ -35,16 +38,16 @@ const SpeciesSchema = new mongoose.Schema({
   species_type: { type: String, enum: ['poultry', 'pig', 'both'], required: true },
 
   poultry_details: {
-    production_type: { type: String, enum: ['broilers', 'layers', null], default: null },
+    production_type: { type: String, enum: ['broilers', 'layers', 'breeders', 'desi', 'backyard', null], default: null },
     flock_size: { type: Number, default: null },
     housing_type: { type: String, enum: ['open', 'closed', null], default: null },
-    batching_system: { type: String, enum: ['all-in-all-out', 'continuous', null], default: null }
+    batching_system: { type: String, enum: ['all-in-all-out', 'continuous', 'multi-age', null], default: null }
   },
 
   pig_details: {
-    production_type: { type: String, enum: ['breeding', 'fattening', null], default: null },
+    production_type: { type: String, enum: ['breeding', 'fattening', 'farrow-to-finish', 'farrow_to_finish', 'backyard', null], default: null },
     herd_size: { type: Number, default: null },
-    housing_type: { type: String, enum: ['open', 'closed', null], default: null }
+    housing_type: { type: String, enum: ['open', 'closed', 'indoor', 'outdoor', 'mixed', 'traditional', null], default: null }
   }
 }, { _id: false });
 
@@ -75,7 +78,13 @@ const MonitoringSchema = new mongoose.Schema({
       'smart_door',
       'rfid_gate',
       'smoke_detector',
-      'gas_leak_detector'
+      'gas_leak_detector',
+      // names used by the web sign-up form
+      'temperature_sensor',
+      'humidity_sensor',
+      'ultrasonic_sensor',
+      'cctv',
+      'microphones'
     ]
   }]
 }, { _id: false });
@@ -97,6 +106,11 @@ const FarmerSchema = new mongoose.Schema({
   species: { type: SpeciesSchema, required: true },
   monitoring: { type: MonitoringSchema, default: {} },
   financial_profile: { type: FinancialProfileSchema, default: {} },
+  // Result of the biosecurity questionnaire in the sign-up form
+  biosecurity: {
+    score: { type: Number, default: null },
+    compliance_level: { type: String, default: null }
+  },
   password: { type: String, required: true },
 
   role: { type: String, default: 'farmer' },
@@ -199,7 +213,8 @@ class Farmer {
   async getById(id) {
     if (!id) return null;
     try {
-      return FarmerModel.findById(id).lean();
+      // never return the password hash or identity-card data
+      return await FarmerModel.findById(id).select('-password -aadhar_fields').lean();
     } catch (err) {
       return null;
     }
@@ -207,12 +222,12 @@ class Farmer {
 
   async updateById(id, data) {
     const update = { ...data, updatedAt: new Date() };
-    const result = await FarmerModel.findByIdAndUpdate(id, update, { new: true }).lean();
+    const result = await FarmerModel.findByIdAndUpdate(id, update, { new: true }).select('-password -aadhar_fields').lean();
     return result;
   }
 
   async getAllFarmers() {
-    return FarmerModel.find({}).lean();
+    return FarmerModel.find({}).select('-password -aadhar_fields').lean();
   }
 
   async deleteById(id) {

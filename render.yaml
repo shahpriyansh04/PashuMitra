@@ -1,0 +1,87 @@
+# Render blueprint for the four backend services. The web app goes on Vercel.
+# Each service was measured below 200 MB, so each fits a free instance (512 MB).
+# None needs a disk. Values marked `sync: false` are asked for when you create the blueprint.
+services:
+  - type: web
+    name: pashumitra-api
+    runtime: node
+    plan: free
+    rootDir: node-backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: CONNECTION_STRING # MongoDB Atlas
+        sync: false
+      - key: DB_NAME
+        value: pashumitra
+      - key: JWTSECRET
+        generateValue: true
+      - key: CORS_ORIGINS # https://your-app.vercel.app
+        sync: false
+      - key: EXPERT_SYSTEM_URL # https://pashumitra-expert.onrender.com
+        sync: false
+      - key: AI_AGENTS_URL # https://pashumitra-ai.onrender.com
+        sync: false
+      # Set to "true" only for a public demo without Twilio: the sign-up code is
+      # then shown on screen, so phone numbers are not verified.
+      - key: ALLOW_DEMO_OTP
+        value: "false"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: WEATHER_API_KEY
+        sync: false
+
+  - type: web
+    name: pashumitra-ai
+    runtime: python
+    plan: free
+    rootDir: python-backend/ai-agents
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: NODEJS_API_BASE_URL # https://pashumitra-api.onrender.com
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENWEATHER_API_KEY
+        sync: false
+
+  - type: web
+    name: pashumitra-expert
+    runtime: python
+    plan: free
+    rootDir: python-backend/vedica-python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 1 --threads 4 --timeout 60 --bind 0.0.0.0:$PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: CORS_ORIGINS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+
+  # Photo diagnosis. Returns marked sample results until you add trained weights,
+  # which also needs requirements-models.txt and a plan with 2 GB of memory.
+  - type: web
+    name: pashumitra-photos
+    runtime: python
+    plan: free
+    rootDir: python-backend/fastapi-ml
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: CORS_ORIGINS
+        sync: false

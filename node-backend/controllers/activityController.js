@@ -5,7 +5,12 @@ const TrustedSupplier = require('../models/TrustedSupplier');
 const Farmer = require('../models/Farmer');
 const Messages = require('../constants/Message');
 const mongoose = require('mongoose');
-const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData, analyzeComplianceWithGemini } = require('../helper/geminiHelper');
+const fs = require('fs');
+const { calculateMetricsFromActivityJson } = require('../helper/activityMetrics');
+const { analyzeWithExpertSystem } = require('../helper/expertSystem');
+const { getKey } = require('../helper/requestKeys');
+const { demoWeather, demoNoteEntries } = require('../helper/demoAi');
+const { scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData } = require('../helper/geminiHelper');
 
 // Helper function to get current time in HH:MM:SS format
 function getCurrentTimeString() {
@@ -26,6 +31,10 @@ function getTodayDateString() {
   const day = String(now.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
+
+const requiredActivities = (checklist) =>
+  ['mortality', 'morbidity', 'footbath_disinfection', 'feed_check', 'egg_production']
+    .filter((type) => checklist.animal_type !== 'pig' || type !== 'egg_production');
 
 /**
  * Update daily checklist when an activity is logged
@@ -103,110 +112,6 @@ async function updateDailyChecklist(farmer_id, activity_type, activity_id, anima
     console.error('Error updating daily checklist:', error);
     return null;
   }
-}
-
-/**
- * Calculate impact_score, weight, confidence, and generate value from activity_json
- * Used for quick entry mode where user provides structured data directly
- */
-function calculateMetricsFromActivityJson(activity_type, activity_json) {
-  let impact_score = 2;
-  let weight = 1;
-  let confidence = 0.95; // High confidence since user provided exact data
-  let value = '';
-
-  // Generate descriptive value from activity_json based on type
-  switch (activity_type) {
-    case 'visitor_entry':
-      value = `Visitor ${activity_json.visitor_name} entered for ${activity_json.purpose} at ${activity_json.entry_time} on ${activity_json.entry_date}, exited at ${activity_json.exit_time}`;
-      impact_score = activity_json.ppe_used === 'no' || activity_json.footbath_used === 'no' ? 4 : 2;
-      weight = 2;
-      break;
-
-    case 'vehicle_entry':
-      value = `Vehicle ${activity_json.vehicle_number} entered for ${activity_json.purpose} at ${activity_json.entry_time} on ${activity_json.entry_date}, exited at ${activity_json.exit_time}`;
-      impact_score = activity_json.vehicle_disinfected === 'no' ? 4 : 2;
-      weight = 2;
-      break;
-
-    case 'vaccination':
-      value = `${activity_json.vaccination_name} vaccination administered in ${activity_json.location} on ${activity_json.date} at ${activity_json.time}`;
-      impact_score = 3;
-      weight = 3;
-      break;
-
-    case 'mortality':
-      value = `${activity_json.count} bird(s) died (${activity_json.mortality_percent}% of population) on ${activity_json.date}. Disposed via ${activity_json.disposal_method}`;
-      impact_score = activity_json.count > 5 ? 5 : 4;
-      weight = 3;
-      break;
-
-    case 'footbath_disinfection':
-      value = `Footbath in ${activity_json.location} ${activity_json.status === 'yes' ? 'disinfected' : 'checked'} on ${activity_json.date} at ${activity_json.time}`;
-      impact_score = 2;
-      weight = 2;
-      break;
-
-    case 'shed_disinfection':
-      value = `Shed ${activity_json.location} ${activity_json.status === 'yes' ? 'disinfected' : 'checked'} on ${activity_json.date} at ${activity_json.time}`;
-      impact_score = 3;
-      weight = 2;
-      break;
-
-    case 'water_disinfection':
-      value = `Water ${activity_json.chlorine_added === 'yes' ? 'disinfected with chlorine' : 'disinfection checked'} on ${activity_json.date} at ${activity_json.time}`;
-      impact_score = 2;
-      weight = 2;
-      break;
-
-    case 'waste_disposal':
-      value = `${activity_json.waste_type} waste from ${activity_json.location} disposed via ${activity_json.disposal_method} on ${activity_json.date} at ${activity_json.time}`;
-      impact_score = 2;
-      weight = 1;
-      break;
-
-    case 'disease_report':
-      value = `${activity_json.disease_name} reported in ${activity_json.location} on ${activity_json.date} at ${activity_json.time}`;
-      impact_score = 5;
-      weight = 3;
-      break;
-
-    case 'morbidity':
-      value = `Morbidity reported: ${activity_json.morbidity_reported.join(', ')}`;
-      impact_score = 4;
-      weight = 3;
-      break;
-
-    case 'egg_production':
-      value = `Egg production status: ${activity_json.count_status}${activity_json.defect_noticed ? ', defects noticed' : ''}`;
-      impact_score = activity_json.count_status === 'low' ? 3 : 1;
-      weight = 1;
-      break;
-
-    case 'feed_check':
-      value = `Feed check in ${activity_json.location}: ${activity_json.feed_given_percent}% given, ${activity_json.feed_consumed_percent}% consumed on ${activity_json.date} at ${activity_json.time}`;
-      impact_score = activity_json.feed_consumed_percent < 50 ? 3 : 2;
-      weight = 2;
-      break;
-
-    case 'general_note':
-      value = `Note: ${activity_json.note} (${activity_json.location}) on ${activity_json.date} at ${activity_json.time}`;
-      impact_score = 1;
-      weight = 1;
-      break;
-
-    default:
-      value = JSON.stringify(activity_json);
-      break;
-  }
-
-  return {
-    value,
-    description: value, // Use generated value as description
-    impact_score: Math.max(0, Math.min(5, impact_score)),
-    weight: Math.max(1, Math.min(3, weight)),
-    confidence
-  };
 }
 
 exports.createLog = async function (req, res) {
@@ -287,7 +192,7 @@ exports.createLog = async function (req, res) {
       entryTime: entryTime || getCurrentTimeString(),
       exitDate: exitDate ? new Date(exitDate) : null,
       exitTime: exitTime || '',
-      meta: { ...(req.body.meta || {}) }
+      meta: { ...(req.body.meta || {}), ...(normalized.demo && { source: 'keyword-rules' }) }
     };
 
     const created = await ActivityLog.create(doc);
@@ -303,7 +208,8 @@ exports.createLog = async function (req, res) {
     // Build response with daily checklist info
     const response = {
       activity: created,
-      daily_checklist: dailyChecklistStatus
+      daily_checklist: dailyChecklistStatus,
+      demo: Boolean(normalized.demo)
     };
 
     new JsonResponse(req, res).jsonSuccess(response, 'Activity logged');
@@ -335,8 +241,18 @@ exports.createFromNote = async function (req, res) {
       return new JsonResponse(req, res).jsonError();
     }
 
+    // Without a Gemini key the photo cannot be read. Show the sample note's
+    // entries, marked as demo and not saved, so no invented record enters the log.
+    if (!getKey('gemini')) {
+      const activities = demoNoteEntries();
+      return new JsonResponse(req, res).jsonSuccess(
+        { count: activities.length, activities, demo: true },
+        'Demo reading of the sample note (not saved)'
+      );
+    }
+
     // Extract text from image
-    const extractedText = await extractTextFromImage(req.file.path);
+    const extractedText = await extractTextFromImage(req.file.path, req.file.mimetype);
 
     // Try to detect if this is tabular data (contains multiple rows with dates/times)
     // Heuristic: if text contains multiple date/time patterns or line breaks with structure
@@ -395,6 +311,7 @@ exports.createFromNote = async function (req, res) {
             const created = await ActivityLog.create(doc);
             createdActivities.push(created);
           } catch (entryError) {
+            if (entryError.provider) throw entryError;
             console.error('Error creating individual activity:', entryError.message);
             // Continue with next entry if one fails
           }
@@ -459,6 +376,8 @@ exports.createFromNote = async function (req, res) {
     res.locals.data = { isValid: false };
     res.locals.message = error.message || error;
     new JsonResponse(req, res).jsonError();
+  } finally {
+    if (req.file?.path) fs.promises.unlink(req.file.path).catch(() => {});
   }
 };
 
@@ -504,6 +423,7 @@ exports.updateById = async function (req, res) {
   try {
     // Parse activity_json if it's provided and is a string
     const updateData = { ...req.body };
+    delete updateData.farmer_id;
     if (updateData.activity_json) {
       try {
         updateData.activity_json = typeof updateData.activity_json === 'string'
@@ -515,7 +435,7 @@ exports.updateById = async function (req, res) {
       }
     }
 
-    const updated = await ActivityLog.findByIdAndUpdate(req.params.id, { $set: updateData }, { new: true }).exec();
+    const updated = await ActivityLog.findOneAndUpdate({ _id: req.params.id, farmer_id: req.apiUser._id }, { $set: updateData }, { new: true }).exec();
     new JsonResponse(req, res).jsonSuccess(updated, new Messages().SUCCESSFULLY_UPDATED);
   } catch (error) {
     res.locals.data = { isValid: false };
@@ -526,7 +446,7 @@ exports.updateById = async function (req, res) {
 
 exports.deleteById = async function (req, res) {
   try {
-    await ActivityLog.findByIdAndDelete(req.params.id).exec();
+    await ActivityLog.findOneAndDelete({ _id: req.params.id, farmer_id: req.apiUser._id }).exec();
     new JsonResponse(req, res).jsonSuccess(true, new Messages().SUCCESSFULLY_DELETED);
   } catch (error) {
     res.locals.data = { isValid: false };
@@ -549,7 +469,8 @@ exports.getComplianceReport = async function (req, res) {
       return new JsonResponse(req, res).jsonError();
     }
 
-    const { start_date, end_date } = req.body || {};
+    // scores_only: rule scores without any Gemini call (dashboard summary)
+    const { start_date, end_date, scores_only } = req.body || {};
 
     // Validate dates
     if (!start_date || !end_date) {
@@ -590,14 +511,14 @@ exports.getComplianceReport = async function (req, res) {
 
     logs.forEach(log => {
       const activityJson = log.activity_json || {};
-      const logDate = activityJson.date ? new Date(activityJson.date) : null;
+      // Morbidity and egg entries carry no date of their own: use the day they were logged
+      const dateStr = activityJson.date || log.entryDate?.toISOString().split('T')[0];
+      const logDate = dateStr ? new Date(dateStr) : null;
 
       // Check if log date falls within range
       if (!logDate || logDate < startDate || logDate > endDate) {
         return;
       }
-
-      const dateStr = activityJson.date;
 
       // Categorize by activity type
       if (log.activity_type === 'mortality') {
@@ -626,7 +547,7 @@ exports.getComplianceReport = async function (req, res) {
         egg_production.push({
           date: dateStr,
           count_status: activityJson.count_status || 'NA',
-          defect_noticed: activityJson.defect_noticed !== undefined ? activityJson.defect_noticed : 'NA'
+          defect_noticed: activityJson.defect_noticed === true || activityJson.defect_noticed === 'yes'
         });
       }
     });
@@ -637,12 +558,12 @@ exports.getComplianceReport = async function (req, res) {
       observations: morbidity_map[date]
     }));
 
-    // Generate hardcoded sensor data for the date range
-    const sensor_data = generateSensorData(startDate, endDate);
+    // Readings sent by the farm's devices. Empty when the farm has none.
+    const { sensor_data, cctv_activity, microphone_audio } = await getDeviceReadings(req.apiUser._id, start_date, end_date);
 
-    // Generate hardcoded CCTV and microphone data
-    const cctv_activity = generateCCTVData(startDate, endDate);
-    const microphone_audio = generateMicrophoneData(startDate, endDate);
+    // The engine compares days in order
+    const byDate = (a, b) => a.date.localeCompare(b.date);
+    [mortality, disease_report, morbidity, egg_production].forEach((list) => list.sort(byDate));
 
     // Calculate days
     const days = Math.floor((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
@@ -664,8 +585,8 @@ exports.getComplianceReport = async function (req, res) {
       microphone_audio
     };
 
-    // Send report to Gemini for disease risk analysis
-    const diseaseAnalysis = await analyzeComplianceWithGemini(report);
+    // Fixed rules score the diseases; Gemini only words the result when a key is present
+    const diseaseAnalysis = await analyzeWithExpertSystem(report, { useGemini: !scores_only });
 
     // Build final response with both data and analysis
     const finalResponse = {
@@ -682,82 +603,24 @@ exports.getComplianceReport = async function (req, res) {
 };
 
 /**
- * Generate hardcoded sensor data for date range
+ * Sensor, camera and microphone readings of one farm between two dates.
+ * Devices post them to /sensor/create with farmer_id, kind, date and time.
  */
-function generateSensorData(startDate, endDate) {
-  const data = [];
-  const current = new Date(startDate);
+async function getDeviceReadings(farmer_id, start_date, end_date) {
+  const readings = await require('../db').db().collection('sensor').find({
+    'sensorData.farmer_id': String(farmer_id),
+    'sensorData.date': { $gte: start_date, $lte: end_date }
+  }).sort({ 'sensorData.date': 1, 'sensorData.time': 1 }).toArray();
 
-  while (current <= endDate) {
-    const dateStr = current.toISOString().split('T')[0];
+  const ofKind = (kind) => readings
+    .filter((reading) => reading.sensorData.kind === kind)
+    .map(({ sensorData: { farmer_id: _owner, kind: _kind, ...reading } }) => reading);
 
-    // Morning reading (08:00)
-    data.push({
-      date: dateStr,
-      time: '08:00',
-      temperature: 39 + Math.random() * 1.5,
-      humidity: 70 + Math.random() * 10,
-      water_level: 92 - Math.random() * 15
-    });
-
-    // Evening reading (18:00)
-    data.push({
-      date: dateStr,
-      time: '18:00',
-      temperature: 39.5 + Math.random() * 1.5,
-      humidity: 72 + Math.random() * 10,
-      water_level: 88 - Math.random() * 15
-    });
-
-    current.setDate(current.getDate() + 1);
-  }
-
-  return data;
-}
-
-/**
- * Generate hardcoded CCTV activity data
- */
-function generateCCTVData(startDate, endDate) {
-  const data = [];
-  const current = new Date(startDate);
-
-  while (current <= endDate) {
-    const dateStr = current.toISOString().split('T')[0];
-
-    data.push({
-      date: dateStr,
-      time: '14:00',
-      activity_detected: 'normal'
-    });
-
-    current.setDate(current.getDate() + 1);
-  }
-
-  return data;
-}
-
-/**
- * Generate hardcoded microphone audio data
- */
-function generateMicrophoneData(startDate, endDate) {
-  const data = [];
-  const current = new Date(startDate);
-  const patterns = ['noisy_coughing', 'normal', 'distress_call', 'wheezing'];
-
-  while (current <= endDate) {
-    const dateStr = current.toISOString().split('T')[0];
-
-    data.push({
-      date: dateStr,
-      time: '14:00',
-      audio_pattern: patterns[Math.floor(Math.random() * patterns.length)]
-    });
-
-    current.setDate(current.getDate() + 1);
-  }
-
-  return data;
+  return {
+    sensor_data: ofKind('environment'),
+    cctv_activity: ofKind('cctv'),
+    microphone_audio: ofKind('microphone')
+  };
 }
 
 /**
@@ -945,10 +808,10 @@ exports.getTodayChecklist = async function (req, res) {
       checklist_completed: checklist.checklist_completed,
       completed_at: checklist.completed_at,
       activities: checklist.activities,
-      pending_activities: Object.keys(checklist.activities).filter(
+      pending_activities: requiredActivities(checklist).filter(
         type => !checklist.activities[type].completed
       ),
-      completed_activities: Object.keys(checklist.activities).filter(
+      completed_activities: requiredActivities(checklist).filter(
         type => checklist.activities[type].completed
       )
     };
@@ -1001,10 +864,10 @@ exports.getChecklistByDate = async function (req, res) {
       checklist_completed: checklist.checklist_completed,
       completed_at: checklist.completed_at,
       activities: checklist.activities,
-      pending_activities: Object.keys(checklist.activities).filter(
+      pending_activities: requiredActivities(checklist).filter(
         type => !checklist.activities[type].completed
       ),
-      completed_activities: Object.keys(checklist.activities).filter(
+      completed_activities: requiredActivities(checklist).filter(
         type => checklist.activities[type].completed
       )
     };
@@ -1560,10 +1423,20 @@ exports.getWeatherByPincode = async (req, res) => {
 
     console.log('[WEATHER] Farmer location - Pincode:', pincode, 'District:', district, 'State:', state);
 
+    const weatherKey = getKey('weather');
+    if (!weatherKey) {
+      return new JsonResponse(req, res).jsonSuccess({
+        farmer_profile: { pincode, district, state, village },
+        weather: demoWeather(district || pincode),
+        last_updated: new Date().toISOString(),
+        demo: true
+      }, 'Sample weather (no weather key configured)');
+    }
+
     // 2. Fetch weather using district (more reliable than pincode)
     const axios = require('axios');
     const locationQuery = district || pincode; // Use district if available, else pincode
-    const weatherUrl = `https://api.weatherapi.com/v1/current.json?key=${process.env.WEATHER_API_KEY}&q=${locationQuery}`;
+    const weatherUrl = `https://api.weatherapi.com/v1/current.json?key=${weatherKey}&q=${encodeURIComponent(locationQuery)}`;
 
     console.log('[WEATHER] Fetching from API with location:', locationQuery);
     

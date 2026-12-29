@@ -27,12 +27,13 @@ class WhatsappNotification {
             'Content-Type': 'application/json',
         };
 
-        axios.post(url, data, { headers })
+        return axios.post(url, data, { headers })
             .then(response => {
                 return response.data;
             })
             .catch(error => {
-                return error.response.data;
+                console.error('WhatsApp message failed:', error.message);
+                return null;
             });
     }
 }

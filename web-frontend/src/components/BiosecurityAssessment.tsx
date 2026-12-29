@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { Shield, Check, X, AlertTriangle, ArrowRight, ChevronLeft } from 'lucide-react';
-import { GlowCard } from './ui/glow-card';
+import { Check, X, AlertTriangle, ArrowRight } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { Toaster, toast } from 'react-hot-toast';
+import { toast } from 'react-hot-toast';
 import { questionnaireAPI } from '../services/api';
 
 interface Question {
@@ -89,7 +88,7 @@ const questions: Question[] = [
 ];
 
 interface BiosecurityAssessmentProps {
-  onComplete: (score: number, complianceLevel: string, answers: Record<number, boolean | null>) => void;
+  onComplete: (score: number, complianceLevel: string, answers: Record<number, boolean | null>) => void | Promise<void>;
   onBack?: () => void;
 }
 
@@ -120,10 +119,10 @@ const BiosecurityAssessment: React.FC<BiosecurityAssessmentProps> = ({ onComplet
   };
 
   const getComplianceLevel = (score: number) => {
-    if (score >= 85) return { label: 'Excellent Infrastructure Compliance', color: 'text-emerald-600', icon: Check };
-    if (score >= 70) return { label: 'Good Compliance', color: 'text-yellow-600', icon: AlertTriangle };
-    if (score >= 50) return { label: 'Moderate Risk', color: 'text-orange-600', icon: AlertTriangle };
-    return { label: 'High Risk - Urgent Action Required', color: 'text-red-600', icon: X };
+    if (score >= 85) return { label: 'Excellent Infrastructure Compliance', color: 'text-leaf', icon: Check };
+    if (score >= 70) return { label: 'Good Compliance', color: 'text-ochre', icon: AlertTriangle };
+    if (score >= 50) return { label: 'Moderate Risk', color: 'text-ochre', icon: AlertTriangle };
+    return { label: 'High Risk - Urgent Action Required', color: 'text-brick', icon: X };
   };
 
   const handleSubmit = () => {
@@ -155,9 +154,8 @@ const BiosecurityAssessment: React.FC<BiosecurityAssessmentProps> = ({ onComplet
           )
       );
       toast.success('Questionnaire responses saved');
-      onComplete(calculatedScore, level);
-      // Redirect to login after completion
-      window.location.href = '/login';
+      // The sign-up form creates the account and moves on. Leaving the page here would cancel that request.
+      await onComplete(calculatedScore, level, answers);
     } catch (error) {
       console.error('Error saving questionnaire', error);
       toast.error('Could not save questionnaire responses. Please try again.');
@@ -173,118 +171,60 @@ const BiosecurityAssessment: React.FC<BiosecurityAssessmentProps> = ({ onComplet
     const LevelIcon = level.icon;
 
     return (
-      <GlowCard>
-        <div className="p-8 text-center space-y-6">
-          <div className="w-20 h-20 rounded-full bg-slate-50 flex items-center justify-center mx-auto mb-6">
-            <Shield className={cn("w-10 h-10", level.color)} />
-          </div>
-
-          <h2 className="text-3xl font-bold text-slate-800">Assessment Complete</h2>
-
-          <div className="py-6">
-            <div className="text-6xl font-bold text-slate-800 mb-2">{score}<span className="text-2xl text-slate-400">/100</span></div>
-            <div className={cn("flex items-center justify-center gap-2 font-semibold text-lg", level.color)}>
-              <LevelIcon className="w-5 h-5" />
-              {level.label}
-            </div>
-          </div>
-
-          <p className="text-slate-600 max-w-md mx-auto">
-            Your biosecurity compliance score has been calculated. This will help us provide better recommendations for your farm safety.
-          </p>
-
-          <button
-            onClick={handleContinue}
-            disabled={isSaving}
-            className={cn(
-              "w-full py-4 rounded-xl font-semibold text-white bg-gradient-to-r from-emerald-500 to-teal-600 shadow-lg shadow-emerald-500/25 hover:shadow-xl hover:shadow-emerald-500/30 transition-all flex items-center justify-center gap-2",
-              isSaving && "opacity-70 cursor-not-allowed"
-            )}
-          >
-            {isSaving ? 'Saving...' : 'Complete Registration'}
-            {!isSaving && <ArrowRight className="w-5 h-5" />}
-          </button>
-        </div>
-      </GlowCard>
+      <div className="pt-8">
+        <h2 className="font-display text-[30px] font-medium leading-tight">Assessment Complete</h2>
+        <p className="mt-4 font-display text-[64px] leading-none">{score}<span className="text-2xl text-stone">/100</span></p>
+        <div aria-hidden className="mt-3 h-1.5 max-w-md bg-rule"><div className="h-full bg-ink" style={{ width: `${score}%` }} /></div>
+        <p className={cn('mt-3 flex items-center gap-2 text-lg font-semibold', level.color)}>
+          <LevelIcon className="h-5 w-5" aria-hidden /> {level.label}
+        </p>
+        <p className="mb-6 mt-2 max-w-[60ch] leading-relaxed">
+          Your biosecurity compliance score has been calculated. This will help us provide better recommendations for your farm safety.
+        </p>
+        <button onClick={handleContinue} disabled={isSaving} className="btn-primary min-h-[48px]">
+          {isSaving ? 'Saving...' : <>Complete Registration <ArrowRight className="h-[18px] w-[18px]" aria-hidden /></>}
+        </button>
+      </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <GlowCard>
-        <div className="p-6">
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold text-slate-800 mb-2">Biosecurity Assessment</h2>
-            <p className="text-slate-500">Please answer these questions to assess your farm's biosecurity level.</p>
-          </div>
+    <div className="pt-8">
+      <h2 className="font-display text-[26px] font-medium leading-tight">Biosecurity Assessment</h2>
+      <p className="text-stone">Please answer these questions to assess your farm's biosecurity level.</p>
 
-          <div className="space-y-8">
-            {questions.map((q, index) => (
-              <div key={q.id} className="pb-6 border-b border-slate-100 last:border-0 last:pb-0">
-                <div className="flex gap-4">
-                  <span className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-600 text-sm">
-                    {index + 1}
-                  </span>
-                  <div className="flex-1">
-                    <p className="font-semibold text-slate-800 mb-2 text-lg">{q.text}</p>
-                    <p className="text-xs text-slate-500 italic mb-4 bg-slate-50 p-2 rounded border border-slate-100 inline-block">
-                      Ref: "{q.documentRef}"
-                    </p>
-
-                    <div className="flex gap-4">
-                      <button
-                        onClick={() => handleAnswer(q.id, true)}
-                        className={cn(
-                          "flex-1 py-3 px-4 rounded-lg border-2 font-medium transition-all flex items-center justify-center gap-2",
-                          answers[q.id] === true
-                            ? "border-emerald-500 bg-emerald-50 text-emerald-700"
-                            : "border-slate-200 hover:border-slate-300 text-slate-600"
-                        )}
-                      >
-                        <Check className="w-4 h-4" /> Yes
-                      </button>
-                      <button
-                        onClick={() => handleAnswer(q.id, false)}
-                        className={cn(
-                          "flex-1 py-3 px-4 rounded-lg border-2 font-medium transition-all flex items-center justify-center gap-2",
-                          answers[q.id] === false
-                            ? "border-red-500 bg-red-50 text-red-700"
-                            : "border-slate-200 hover:border-slate-300 text-slate-600"
-                        )}
-                      >
-                        <X className="w-4 h-4" /> No
-                      </button>
-                    </div>
-                  </div>
-                </div>
+      <ol className="mt-5 border-b border-rule">
+        {questions.map((q, index) => (
+          <li key={q.id} className="grid grid-cols-[2.25rem_minmax(0,1fr)] border-t border-rule py-5">
+            <span className="font-display text-2xl leading-tight">{index + 1}</span>
+            <div>
+              <p id={`question-${q.id}`} className="text-lg font-semibold leading-snug">{q.text}</p>
+              <p className="mb-3.5 mt-1.5 leading-normal text-stone">Ref: "{q.documentRef}"</p>
+              <div role="group" aria-labelledby={`question-${q.id}`} className="flex max-w-xs gap-3">
+                <button
+                  onClick={() => handleAnswer(q.id, true)}
+                  aria-pressed={answers[q.id] === true}
+                  className={cn('flex min-h-[48px] flex-1 items-center justify-center gap-2 border font-medium transition-colors', answers[q.id] === true ? 'border-ink bg-ink text-white' : 'border-stone hover:border-ink')}
+                >
+                  <Check className="h-[18px] w-[18px]" aria-hidden /> Yes
+                </button>
+                <button
+                  onClick={() => handleAnswer(q.id, false)}
+                  aria-pressed={answers[q.id] === false}
+                  className={cn('flex min-h-[48px] flex-1 items-center justify-center gap-2 border font-medium transition-colors', answers[q.id] === false ? 'border-brick bg-brick text-white' : 'border-stone hover:border-ink')}
+                >
+                  <X className="h-[18px] w-[18px]" aria-hidden /> No
+                </button>
               </div>
-            ))}
-          </div>
-        </div>
-      </GlowCard>
+            </div>
+          </li>
+        ))}
+      </ol>
 
-      <div className="flex gap-3 sticky bottom-4 bg-white/80 backdrop-blur-sm p-4 rounded-2xl border border-slate-200 shadow-lg">
-        {onBack && (
-          <button
-            onClick={onBack}
-            className="flex-1 py-3 rounded-xl font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors flex items-center justify-center gap-2"
-          >
-            <ChevronLeft className="w-5 h-5" />
-            Back
-          </button>
-        )}
-        <button
-          onClick={handleSubmit}
-          disabled={!allAnswered}
-          className={cn(
-            "flex-1 py-3 rounded-xl font-semibold text-white transition-all flex items-center justify-center gap-2",
-            allAnswered
-              ? "bg-gradient-to-r from-blue-500 to-cyan-500 shadow-lg shadow-blue-500/25 hover:shadow-xl"
-              : "bg-slate-300 cursor-not-allowed"
-          )}
-        >
-          Calculate Score
-          <ArrowRight className="w-5 h-5" />
+      <div className="sticky bottom-0 -mx-4 flex justify-between gap-3 border-t border-ink bg-white px-4 py-3 sm:mx-0 sm:px-0">
+        {onBack ? <button onClick={onBack} className="btn-outline">Back</button> : <span />}
+        <button onClick={handleSubmit} disabled={!allAnswered} className="btn-primary">
+          Calculate Score <ArrowRight className="h-[18px] w-[18px]" aria-hidden />
         </button>
       </div>
     </div>

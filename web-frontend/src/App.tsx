@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { Loading } from './components/shared/Loading';
 import Layout from './components/Layout';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
@@ -17,6 +18,7 @@ import VideoConference from './pages/VideoConference';
 import QRScan from './pages/QRScan';
 import ExpertSystem from './pages/ExpertSystem';
 import RiskAnalysis from './pages/RiskAnalysis';
+import Settings from './pages/Settings';
 import { useEffect } from 'react';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -25,8 +27,8 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   // Wait for auth state to load from localStorage before checking
   if (isInitializing) {
     return (
-      <div className="h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div className="flex h-screen items-center justify-center">
+        <Loading>Loading...</Loading>
       </div>
     );
   }
@@ -233,6 +235,16 @@ const AppContent = () => {
         }
       />
       <Route
+        path="/settings"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <Settings />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/video-conference"
         element={
           <ProtectedRoute>
@@ -244,6 +256,7 @@ const AppContent = () => {
         path="/qr-scan"
         element={<QRScan />}
       />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 };

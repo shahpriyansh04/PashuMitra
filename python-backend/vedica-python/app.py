@@ -3,88 +3,95 @@ PRISM-Vet Disease Detection System
 Flask API for the Expert System
 """
 
-from flask import Flask, request, jsonify
-from flask_cors import CORS
-from disease_engine import PRISMVetEngine
+import os
 from datetime import datetime
-import traceback
+
+from dotenv import load_dotenv
+from flask import Flask, jsonify, request
+from flask_cors import CORS
+
+load_dotenv()
+
+from disease_engine import PRISMVetEngine  # noqa: E402  (reads its settings from the environment)
 
 app = Flask(__name__)
-CORS(app)  # Enable CORS for frontend integration
+CORS(
+    app,
+    origins=[o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()],
+    allow_headers=["Content-Type", "x-gemini-key"],
+)
 
 # Initialize the disease detection engine
 engine = PRISMVetEngine()
+
+
+def request_key():
+    """The user's Gemini key, then the server's. Only passed on, never stored or logged."""
+    return request.headers.get("x-gemini-key", "").strip() or os.getenv("GEMINI_API_KEY", "")
+
 
 @app.route('/health')
 def health_check():
     """Health check endpoint"""
     return jsonify({
         "status": "healthy",
+        "gemini": bool(os.getenv("GEMINI_API_KEY")),
         "timestamp": datetime.now().isoformat()
     })
+
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
     """
     Main disease analysis endpoint
     """
-    try:
-        if not request.is_json:
-            return jsonify({"error": "Content-Type must be application/json", "status": "failed"}), 400
-        
-        input_data = request.get_json()
-        
-        # Basic validation
-        if "animal_type" not in input_data:
-            return jsonify({"error": "Missing required field: animal_type", "status": "failed"}), 400
-        
-        # Run analysis
-        result = engine.analyze(input_data)
-        
-        # Add recommendation text to the primary suspect if present
-        if result.get("primary_suspect"):
-            suspect = result["primary_suspect"]
-            suspect["recommendation"] = get_action_plan(suspect["disease_id"], suspect["confidence"])
-            
-            # Format symptoms for frontend display
-            # The engine returns [{'desc': '...', 'weight': ...}]
-            # We want just the strings
-            suspect["display_symptoms"] = [i["desc"] for i in suspect["triggered_indicators"]]
+    input_data = request.get_json(silent=True)
+    if not isinstance(input_data, dict):
+        return jsonify({"error": "Content-Type must be application/json", "status": "failed"}), 400
+    if "animal_type" not in input_data:
+        return jsonify({"error": "Missing required field: animal_type", "status": "failed"}), 400
 
-        return jsonify(result), 200
-        
-    except Exception as e:
-        error_trace = traceback.format_exc()
-        print(f"ERROR: {error_trace}")
-        return jsonify({
-            "error": str(e),
-            "status": "failed",
-            "timestamp": datetime.now().isoformat()
-        }), 500
+    result = engine.analyze(input_data, request_key())
+    if result["status"] == "failed":
+        return jsonify(result), 400
+
+    # Flatten the top disease and add what to do about it
+    if result.get("primary_suspect"):
+        disease_id, suspect = result["primary_suspect"]
+        result["primary_suspect"] = {
+            "disease_id": disease_id,
+            **suspect,
+            "recommendation": get_action_plan(suspect["confidence"]),
+            "display_symptoms": [i["description"] for i in suspect["triggered_indicators"]],
+        }
+    return jsonify(result), 200
+
 
 @app.route('/batch-analyze', methods=['POST'])
 def batch_analyze():
-    try:
-        data = request.get_json()
-        analyses = data.get("analyses", [])
-        results = []
-        for idx, item in enumerate(analyses):
-            try:
-                res = engine.analyze(item)
-                res["index"] = idx
-                results.append(res)
-            except Exception as e:
-                results.append({"index": idx, "status": "failed", "error": str(e)})
-        
-        return jsonify({
-            "status": "success",
-            "results": results,
-            "timestamp": datetime.now().isoformat()
-        }), 200
-    except Exception as e:
-         return jsonify({"error": str(e), "status": "failed"}), 500
+    data = request.get_json(silent=True) or {}
+    results = []
+    for idx, item in enumerate(data.get("analyses", [])):
+        try:
+            results.append({**engine.analyze(item, request_key()), "index": idx})
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
+            results.append({"index": idx, "status": "failed", "error": f"Invalid farm log: {error}"})
+    return jsonify({
+        "status": "success",
+        "results": results,
+        "timestamp": datetime.now().isoformat()
+    }), 200
 
-def get_action_plan(disease_id, confidence):
+
+@app.errorhandler(Exception)
+def unexpected_error(error):
+    code = getattr(error, "code", 500)
+    if code == 500:
+        app.logger.exception("Analysis failed")
+    return jsonify({"error": "Invalid farm log or internal error" if code == 500 else str(error), "status": "failed"}), code
+
+
+def get_action_plan(confidence):
     """Simple rule-based action plan based on confidence"""
     if confidence >= 70:
         return "CRITICAL: Immediate isolation and veterinary notification required."
@@ -93,5 +100,6 @@ def get_action_plan(disease_id, confidence):
     else:
         return "MONITOR: Continue observation and maintain biosecurity."
 
+
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5001)
+    app.run(host='0.0.0.0', port=int(os.getenv("PORT", "5001")))

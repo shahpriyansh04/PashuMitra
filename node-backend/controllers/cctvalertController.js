@@ -5,7 +5,7 @@ const Messages = require("../constants/Message");
 const jwt = require("jsonwebtoken");
 
 exports.createCctvAlert = async function(req, res){
-  let cctvalert = new CctvAlert(req.body)
+  let cctvalert = new CctvAlert({ ...req.body, farmer_id: String(req.apiUser._id) })
  let cctvalertDoc = await cctvalert.createCctvAlert();
  new JsonResponse(req, res).jsonSuccess(cctvalertDoc, "Created")
 }
@@ -26,6 +26,8 @@ exports.updateById = async function (req, res) {
 exports.getAllCctvAlerts = async function (req, res) {
   let cctvalert = new CctvAlert ()
 let cctvalerts = await cctvalert.getAllCctvAlerts()
+// older alerts have no owner; show the rest only to the farm they belong to
+cctvalerts = cctvalerts.filter((a) => !a.farmer_id || a.farmer_id === String(req.apiUser._id))
 new JsonResponse(req, res).jsonSuccess(cctvalerts, new Messages().SUCCESSFULLY_RECEIVED)
 return cctvalerts
 }

@@ -1,19 +1,13 @@
-const { ai } = require('../config/gemini');
+// Lists the Gemini models your key can use. Needs GEMINI_API_KEY in .env
+require('dotenv').config();
+const { GoogleGenAI } = require('@google/genai');
 
 async function listModels() {
-  try {
-    if (!ai || !ai.models || !ai.models.list) {
-      console.error('ai client does not expose models.list(). Check your SDK version and config.');
-      process.exit(1);
-    }
-
-    const res = await ai.models.list();
-    console.log('ListModels result:', JSON.stringify(res, null, 2));
-  } catch (err) {
-    console.error('Error listing models:', err && err.message ? err.message : err);
-    if (err && err.response && err.response.data) console.error('Response data:', JSON.stringify(err.response.data, null, 2));
-    process.exit(1);
-  }
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  for await (const model of await ai.models.list()) console.log(model.name);
 }
 
-listModels();
+listModels().catch((err) => {
+  console.error('Error listing models:', err.message);
+  process.exit(1);
+});

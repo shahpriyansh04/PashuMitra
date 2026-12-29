@@ -1,12 +1,9 @@
 const { default: axios } = require("axios");
 const Messages = require("../constants/Message");
-const IP = require("../constants/ip");
 const JsonResponse = require("../helper/JsonResponse");
 const TryCatch = require("../helper/TryCatch");
 const Farmer = require("../models/Farmer");
 const SosDiseaseAlerts = require("../models/SosDiseaseAlerts");
-const jwt = require("jsonwebtoken");
-const { datetime } = require("moment");
 const WhatsappNotification = require("../helper/WhatsappNotification");
 
 
@@ -20,9 +17,11 @@ exports.createSosDiseaseAlerts = async function (req, res) {
   }
   req.body.speciesType = farmerDoc.species.species_type;
   req.body.pincode = farmerDoc.location.pincode;
-  console.log(req.body);
-  let whatsappNotification = new WhatsappNotification("919930990504", `Alert: Disease Type: ${req.body.diseaseType} and Severity: ${req.body.severity} Reported near pincode: ${farmerDoc.location.pincode} for farm type: ${farmerDoc.species.species_type}`);
-  await whatsappNotification.sendWhatsappNotification();
+  // Optional: tell the district contact on WhatsApp. A failed message must not block the report.
+  if (process.env.WHATSAPP_ALERT_NUMBER) {
+    const whatsappNotification = new WhatsappNotification(process.env.WHATSAPP_ALERT_NUMBER, `Alert: Disease Type: ${req.body.diseaseType} and Severity: ${req.body.severity} Reported near pincode: ${farmerDoc.location.pincode} for farm type: ${farmerDoc.species.species_type}`);
+    await whatsappNotification.sendWhatsappNotification();
+  }
   let sosdiseasealerts = new SosDiseaseAlerts(req.body)
   let sosdiseasealertsDoc = await sosdiseasealerts.createSosDiseaseAlerts();
   new JsonResponse(req, res).jsonSuccess(sosdiseasealertsDoc, "Created")
@@ -60,13 +59,9 @@ exports.deleteById = async function (req, res) {
 exports.getAlerts30d = async function (req, res) {
   let sosdiseasealerts = new SosDiseaseAlerts()
   let allAlerts = await sosdiseasealerts.getAllSosDiseaseAlerts();
-  console.log(allAlerts)
-  console.log(req.apiUser._id)
   let farmer = new Farmer();
   let farmerDoc = await farmer.getById(req.apiUser._id);
-  //  console.log(farmerDoc)
-  console.log(IP.pythonServerBaseURL)
-  let response = await axios.post(`${IP.pythonServerBaseURL}/nearby_alerts`, {
+  let response = await axios.post(`${process.env.AI_AGENTS_URL || "http://localhost:8000"}/nearby_alerts`, {
     "db_records": allAlerts,
     "current_farmer": {
       user_id: req.apiUser._id,

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Languages, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '../lib/utils';
 
 interface Language {
@@ -345,61 +345,39 @@ const LanguageSelector = () => {
     <div className="relative notranslate" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={cn(
-          "flex items-center gap-2 px-3 py-2 rounded-xl border transition-all",
-          "text-sm font-medium",
-          isOpen
-            ? "border-emerald-500 bg-emerald-50 text-emerald-700"
-            : "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-slate-50"
-        )}
+        aria-expanded={isOpen}
+        className="flex min-h-[44px] items-center gap-1 px-1.5 text-ink sm:gap-1.5 sm:px-2 transition-colors hover:text-brick"
       >
-        <Languages className="w-4 h-4" />
         <span className="hidden sm:inline notranslate">{currentLanguage.nativeName}</span>
         <span className="sm:hidden notranslate">{currentLanguage.code.toUpperCase()}</span>
-        <ChevronDown className={cn("w-4 h-4 transition-transform", isOpen && "rotate-180")} />
+        <ChevronDown className={cn('h-4 w-4 transition-transform', isOpen && 'rotate-180')} aria-hidden />
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-200 z-50 max-h-80 overflow-y-auto notranslate">
-          <div className="p-2">
-            {languages.map((lang) => (
+        <div className="notranslate fixed inset-x-4 z-50 mt-2 max-h-[70dvh] overflow-y-auto border border-ink bg-white sm:absolute sm:inset-x-auto sm:right-0 sm:w-64">
+          {languages.map((lang) => {
+            const isCurrent = currentLanguage.code === lang.code;
+            // The name in the current language, or in the language itself when browsing in English
+            const localName = currentLanguage.code === 'en' || isCurrent
+              ? lang.nativeName
+              : languageTranslations[currentLanguage.code]?.[lang.name] || lang.nativeName;
+            return (
               <button
                 key={lang.code}
                 onClick={() => changeLanguage(lang.code)}
                 className={cn(
-                  "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm transition-colors text-left notranslate",
-                  "hover:bg-emerald-50 hover:text-emerald-700",
-                  currentLanguage.code === lang.code
-                    ? "bg-emerald-50 text-emerald-700 font-medium"
-                    : "text-slate-700"
+                  'notranslate flex min-h-[44px] w-full items-center gap-3 border-b border-rule px-4 py-2 text-left transition-colors last:border-b-0 hover:bg-brick-wash',
+                  isCurrent && 'font-semibold text-brick'
                 )}
               >
-                <div className="flex items-center gap-2 flex-1 min-w-0 notranslate">
-                  <span className="font-medium notranslate">{lang.name}</span>
-                  {currentLanguage.code !== 'en' && (
-                    <>
-                      <span className="text-xs text-slate-400 notranslate">•</span>
-                      <span className="text-xs text-slate-500 notranslate">
-                        {lang.code === currentLanguage.code 
-                          ? lang.nativeName 
-                          : languageTranslations[currentLanguage.code]?.[lang.name] || lang.nativeName
-                        }
-                      </span>
-                    </>
-                  )}
-                  {currentLanguage.code === 'en' && lang.code !== 'en' && (
-                    <>
-                      <span className="text-xs text-slate-400 notranslate">•</span>
-                      <span className="text-xs text-slate-500 notranslate">{lang.nativeName}</span>
-                    </>
-                  )}
-                </div>
-                {currentLanguage.code === lang.code && (
-                  <div className="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0 ml-2" />
+                <span className="notranslate">{lang.name}</span>
+                {!(currentLanguage.code === 'en' && lang.code === 'en') && (
+                  <span className="notranslate text-stone">{localName}</span>
                 )}
+                {isCurrent && <Check className="ml-auto h-4 w-4" aria-hidden />}
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
       )}
     </div>
@@ -407,4 +385,3 @@ const LanguageSelector = () => {
 };
 
 export default LanguageSelector;
-

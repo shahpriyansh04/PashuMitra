@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { HMSPrebuilt } from '@100mslive/roomkit-react';
+import { lazy, Suspense } from 'react';
+import { Loading } from '../components/shared/Loading';
+import { DemoVideoCall } from '../components/shared/DemoVideoCall';
+
+// The call kit is large, so it is loaded only for a real call
+const VetCall = lazy(() => import('../components/VetCall'));
 
 const VideoConference = () => {
   const [searchParams] = useSearchParams();
@@ -19,17 +24,12 @@ const VideoConference = () => {
     // Use whichever one is available
     const code = codeFromUrl || codeFromRouter;
 
-    console.log('VideoConference - Full URL:', window.location.href);
-    console.log('VideoConference - Code from URL:', codeFromUrl);
-    console.log('VideoConference - Code from Router:', codeFromRouter);
-    console.log('VideoConference - Final code:', code);
 
     if (code) {
       setRoomCode(code);
       setIsLoading(false);
     } else {
       // No code found - redirect after a delay
-      console.log('VideoConference - No room code found');
       setIsLoading(false);
       const timer = setTimeout(() => {
         navigate('/dashboard', { replace: true });
@@ -41,35 +41,30 @@ const VideoConference = () => {
 
   if (isLoading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-slate-50">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-slate-600">Loading video conference...</p>
-        </div>
+      <div className="flex h-screen items-center justify-center bg-white">
+        <Loading>Loading video conference...</Loading>
       </div>
     );
   }
 
   if (!roomCode) {
     return (
-      <div className="h-screen flex items-center justify-center bg-slate-50">
-        <div className="text-center">
-          <p className="text-red-600 mb-4">No room code provided</p>
-          <p className="text-slate-400 text-sm">Redirecting to dashboard...</p>
+      <div className="flex h-screen items-center justify-center bg-white p-6 text-center">
+        <div>
+          <p className="font-display text-2xl font-medium text-brick">No room code provided</p>
+          <p className="mt-2 text-stone">Redirecting to dashboard...</p>
         </div>
       </div>
     );
   }
 
+  if (roomCode === 'demo') return <DemoVideoCall onLeave={() => navigate('/dashboard')} />;
+
   return (
     <div className="h-screen w-screen flex flex-col items-center justify-center">
-      <HMSPrebuilt
-        roomCode={roomCode}
-        onLeave={() => {
-          console.log('Leaving room');
-          navigate('/dashboard');
-        }}
-      />
+      <Suspense fallback={<Loading>Loading video conference...</Loading>}>
+        <VetCall roomCode={roomCode} onLeave={() => navigate('/dashboard')} />
+      </Suspense>
     </div>
   );
 };

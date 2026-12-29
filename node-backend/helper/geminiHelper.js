@@ -1,7 +1,9 @@
 const fs = require("fs");
 const models = require("../config/gemini");
+const demo = require("./demoAi");
 
-async function extractAadharFields(filePath) {
+async function extractAadharFields(filePath, mimeType = "image/jpeg") {
+  if (!models.isAvailable()) return demo.demoAadhaar();
   try {
     const imageBuffer = fs.readFileSync(filePath);
     const imageBase64 = imageBuffer.toString("base64");
@@ -12,14 +14,13 @@ Format:
 {"name":"","aadhaar_number":"","phone":"","district":"","state":"","pincode":""}`;
 
     const result = await models.generateContent({
-      model: "gemini-2.5-flash",
       contents: [
         {
           parts: [
             { text: prompt },
             {
               inlineData: {
-                mimeType: "image/jpeg",
+                mimeType,
                 data: imageBase64,
               },
             },
@@ -46,7 +47,6 @@ Format:
 
     const jsonString = cleaned.substring(jsonStart, jsonEnd + 1);
     const data = JSON.parse(jsonString);
-    console.log("Extracted Aadhaar data:", data);
     // Ensure all fields exist, support common name keys
     const name = data.name || data.full_name || data.fullname || data.aadhaar_name || "";
     return {
@@ -120,7 +120,6 @@ activity_type: ${activity_type}
 value: ${value}`;
 
     const result = await models.generateContent({
-      model: "gemini-2.5-flash",
       contents: [{ parts: [{ text: prompt }] }],
       // optional: you may add timeout/other params depending on SDK
     });
@@ -166,13 +165,11 @@ value: ${value}`;
   }
 }
 
-module.exports = { extractAadharFields, scoreActivity };
-
 /**
  * Extract plain text from an image using the generative model's multimodal input.
  * Returns a string with the extracted text.
  */
-async function extractTextFromImage(filePath) {
+async function extractTextFromImage(filePath, mimeType = 'image/jpeg') {
   try {
     const imageBuffer = fs.readFileSync(filePath);
     const imageBase64 = imageBuffer.toString('base64');
@@ -180,8 +177,7 @@ async function extractTextFromImage(filePath) {
     const prompt = `Extract the handwritten or printed text from the provided image. Return ONLY the raw extracted text, no JSON, no explanations.`;
 
     const result = await models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: 'image/jpeg', data: imageBase64 } }] }]
+      contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType, data: imageBase64 } }] }]
     });
 
     const text = result.text || result.output_text || '';
@@ -197,11 +193,11 @@ async function extractTextFromImage(filePath) {
  * This is a lightweight classifier that asks the model to return a single keyword matching the known activity types.
  */
 async function inferActivityFromText(text) {
+  if (!models.isAvailable()) return demo.inferActivityType(text);
   try {
-    const prompt = `Given the following free-form note, return ONLY one keyword identifying the activity type from this list: cleaning, feed_check, water_check, visitor_entry, footbath_change, waste_disposal, vaccination, disease_report, temperature_check, general_note. If none match, return general_note.\n\nNote:\n${text}`;
+    const prompt = `Given the following free-form note, return ONLY one keyword identifying the activity type from this list: visitor_entry, vehicle_entry, vaccination, mortality, footbath_disinfection, shed_disinfection, water_disinfection, waste_disposal, disease_report, morbidity, egg_production, feed_check, general_note. If none match, return general_note.\n\nNote:\n${text}`;
 
     const result = await models.generateContent({
-      model: 'gemini-2.5-flash',
       contents: [{ parts: [{ text: prompt }] }]
     });
 
@@ -209,9 +205,10 @@ async function inferActivityFromText(text) {
     // Clean and reduce to single word
     const cleaned = out.replace(/[^a-zA-Z_\s]/g, '').split(/\s+/)[0];
     const candidate = cleaned && cleaned.toLowerCase();
-    const allowed = new Set(['cleaning', 'feed_check', 'water_check', 'visitor_entry', 'footbath_change', 'waste_disposal', 'vaccination', 'disease_report', 'temperature_check', 'general_note']);
+    const allowed = new Set(['visitor_entry', 'vehicle_entry', 'vaccination', 'mortality', 'footbath_disinfection', 'shed_disinfection', 'water_disinfection', 'waste_disposal', 'disease_report', 'morbidity', 'egg_production', 'feed_check', 'general_note']);
     return allowed.has(candidate) ? candidate : 'general_note';
   } catch (error) {
+    if (error.provider) throw error;
     // on failure fallback to general_note
     return 'general_note';
   }
@@ -223,6 +220,11 @@ async function inferActivityFromText(text) {
  * All values default to null/empty string if not found.
  */
 async function extractEntryExitTimes(text) {
+  if (!models.isAvailable()) {
+    const [entryTime = null, exitTime = null] = demo.findTimes(text);
+    const date = demo.findDate(text);
+    return { entryDate: date, entryTime, exitDate: exitTime && date, exitTime };
+  }
   try {
     const prompt = `From the following activity note, extract the entry and exit date/time information.
 Return ONLY a JSON object with no markdown, no explanation:
@@ -237,7 +239,6 @@ Activity Note:
 ${text}`;
 
     const result = await models.generateContent({
-      model: 'gemini-2.5-flash',
       contents: [{ parts: [{ text: prompt }] }]
     });
 
@@ -258,6 +259,7 @@ ${text}`;
       exitTime: parsed.exitTime || null
     };
   } catch (error) {
+    if (error.provider) throw error;
     // On failure, return all nulls
     return { entryDate: null, entryTime: null, exitDate: null, exitTime: null };
   }
@@ -295,7 +297,6 @@ Handwritten Data:
 ${text}`;
 
     const result = await models.generateContent({
-      model: 'gemini-2.5-flash',
       contents: [{ parts: [{ text: prompt }] }]
     });
 
@@ -323,6 +324,7 @@ ${text}`;
       activity_type: entry.activity_type || 'general_note'
     }));
   } catch (error) {
+    if (error.provider) throw error;
     console.error('Tabular data parsing error:', error.message);
     // On failure, return empty array
     return [];
@@ -339,6 +341,7 @@ ${text}`;
  * @param {object} preExtractedData - Optional pre-extracted dates: { date, time, entryDate, entryTime, exitDate, exitTime }
  */
 async function normalizeActivityData(activity_type, value, preExtractedData = null) {
+  if (!models.isAvailable()) return demo.demoNormalize(activity_type, value);
   try {
     // Define structured schema for each activity type
     const schemas = {
@@ -529,7 +532,6 @@ Guidelines:
 ${specificGuidelines}`;
 
     const result = await models.generateContent({
-      model: 'gemini-2.5-flash',
       contents: [{ parts: [{ text: prompt }] }]
     });
 
@@ -595,6 +597,7 @@ ${specificGuidelines}`;
       confidence: Math.max(0, Math.min(1, parsed.confidence || 0.5))
     };
   } catch (error) {
+    if (error.provider) throw error;
     console.error('Activity normalization error:', error.message);
     // Return minimal structure on error with default date/time
     const defaultSchema = getDefaultSchema(activity_type);
@@ -658,6 +661,7 @@ function getDefaultSchema(activity_type) {
  * @returns {Promise<Array>} Array of AI-generated recommendations
  */
 async function generateComplianceRecommendations(problems) {
+  if (!models.isAvailable()) return demo.demoRecommendations(problems);
   try {
     const prompt = `You are an expert agricultural compliance advisor for livestock farms. Based on the following compliance issues found in farm logs, generate actionable, priority-based recommendations.
 
@@ -683,7 +687,6 @@ Return ONLY valid JSON array, no markdown, no explanation. Example structure:
 ]`;
 
     const result = await models.generateContent({
-      model: "gemini-2.5-flash",
       contents: [
         {
           parts: [{ text: prompt }],
@@ -713,113 +716,57 @@ Return ONLY valid JSON array, no markdown, no explanation. Example structure:
     console.log("[COMPLIANCE] Generated recommendations:", recommendations.length);
     return recommendations;
   } catch (error) {
+    if (error.provider) throw error;
     console.error("[COMPLIANCE] Error generating recommendations:", error.message);
     return [];
   }
 }
 
-async function analyzeComplianceWithGemini(reportData) {
+/**
+ * Word the result of the expert system for the farmer. The diseases and their
+ * scores come from the rules; Gemini may only explain them, never change them.
+ */
+async function explainExpertResult(report, rankedDiseases) {
   try {
     const prompt = `You are an expert veterinary epidemiology assistant for poultry and pigs.
 
-The farm will send you 3–7 days of logs in JSON format.  
-These logs can contain:
-- sensor_data (temperature, humidity, water intake),
-- mortality logs,
-- morbidity observations (free-text, including Hindi-English mix),
-- egg production defects,
-- CCTV activity,
-- microphone respiratory audio.
-
-Your job is to strictly analyze risk ONLY among these 8 diseases:
-
-Poultry:
-1. Avian Influenza
-2. Newcastle Disease
-3. Chronic Respiratory Disease
-4. Coccidiosis
-
-Pigs:
-5. African Swine Fever
-6. Classical Swine Fever
-7. Foot and Mouth Disease
-8. PRRS
-
-The JSON sent by the farmer contains animal_type: ${reportData.animal_type || 'unknown'}.
-Analyze only diseases relevant to that animal type.
+A rule-based expert system has scored a farm's logs. Explain its result to the farmer.
 
 CRITICAL INSTRUCTIONS:
-- Do NOT diagnose anything outside the 8 diseases.
-- If multiple diseases match, explain differential diagnosis.
+- Do NOT add, remove or re-rank diseases, and do not change the scores.
+- If several diseases match, explain what separates them.
 - Treat Hindi-English morbidity observations normally.
-- Keep detailed_reasons EXTREMELY SHORT and precise (max 10-12 words per point, 3-5 points total).
 - Make implications_for_farmer descriptive but focused (3-4 sentences covering severity, risk, and urgency).
 - Provide ONLY ONE action plan (immediate_action_plan) with 5-7 clear steps.
 - Provide exactly 2 additional_measures for ongoing prevention.
+- Remind the farmer that a vet must confirm the disease.
 
 Return ONLY valid JSON with NO markdown, NO code blocks, NO explanations:
 
 {
-  "diseases_at_risk": [
-    {
-      "disease_name": "string",
-      "confidence_level": "high | medium | low",
-      "disease_details": "1-2 sentence description of the disease"
-    }
-  ],
-  
-  "detailed_reasons": [
-    "Short precise point (max 10-12 words)",
-    "Another short point",
-    "Keep it brief and to the point"
-  ],
-
-  "implications_for_farmer": "3-4 descriptive sentences covering: severity level, mortality/spread risk, production impact, and why immediate action is critical.",
-
-  "immediate_action_plan": [
-    "Step 1: Clear, actionable instruction",
-    "Step 2: ...",
-    "Step 3: ...",
-    "Step 4: ...",
-    "Step 5: ..."
-  ],
-
-  "additional_measures": [
-    "First preventive measure for ongoing protection",
-    "Second preventive measure for long-term biosecurity"
-  ]
+  "implications_for_farmer": "3-4 descriptive sentences",
+  "immediate_action_plan": ["Step 1: Clear, actionable instruction", "Step 2: ..."],
+  "additional_measures": ["First preventive measure", "Second preventive measure"]
 }
 
-Now analyze the following farm log:
+Expert system result:
+${JSON.stringify(rankedDiseases, null, 2)}
 
-${JSON.stringify(reportData, null, 2)}`;
+Farm log:
+${JSON.stringify(report, null, 2)}`;
 
-    const result = await models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [{ parts: [{ text: prompt }] }]
-    });
-
-    const responseText = (result.text || result.output_text || '').trim();
-
-    // Extract JSON from response
-    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-
-    if (!jsonMatch) {
-      throw new Error('No valid JSON found in Gemini response');
-    }
-
+    const result = await models.generateContent({ contents: [{ parts: [{ text: prompt }] }] });
+    const jsonMatch = (result.text || '').match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error('No valid JSON found in Gemini response');
     const parsed = JSON.parse(jsonMatch[0]);
-
     return {
-      diseases_at_risk: parsed.diseases_at_risk || [],
-      detailed_reasons: parsed.detailed_reasons || [],
       implications_for_farmer: parsed.implications_for_farmer || '',
       immediate_action_plan: parsed.immediate_action_plan || [],
       additional_measures: parsed.additional_measures || []
     };
   } catch (error) {
-    throw new Error(`Disease risk analysis failed: ${error.message}`);
+    throw new Error(`Explaining the result failed: ${error.message}`);
   }
 }
 
-module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData, generateComplianceRecommendations, analyzeComplianceWithGemini };
+module.exports = { extractAadharFields, scoreActivity, extractTextFromImage, inferActivityFromText, extractEntryExitTimes, parseTabularActivityData, normalizeActivityData, generateComplianceRecommendations, explainExpertResult };

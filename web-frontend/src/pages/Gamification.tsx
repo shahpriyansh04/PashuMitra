@@ -1,35 +1,138 @@
-import { useState } from 'react';
-import { Camera, AlertCircle, ExternalLink } from 'lucide-react';
+import { ChangeEvent, useEffect, useRef, useState } from 'react';
+import { DemoBadge } from '../components/shared/DemoBadge';
+import { Loading } from '../components/shared/Loading';
+import { PageHead } from '../components/shared/PageHead';
+import { Notice } from '../components/shared/Notice';
+import { Animal, describeDiagnosis, diagnosePhoto, Diagnosis, reportDiagnosis } from '../services/photoApi';
+import { errorMessage } from '../services/api';
+import { Camera, ExternalLink } from 'lucide-react';
+
+interface PhotoOptionsProps {
+  animal: Animal;
+  onAnimalChange: (animal: Animal) => void;
+  onUpload: (event: ChangeEvent<HTMLInputElement>) => void;
+}
+
+const PhotoOptions = ({ animal, onAnimalChange, onUpload }: PhotoOptionsProps) => (
+  <div className="mt-6 grid gap-5 border-t border-rule pt-5 sm:grid-cols-2">
+    <label>
+      <span className="field-label">Photo of</span>
+      <select value={animal} onChange={(event) => onAnimalChange(event.target.value as Animal)} className="field">
+        <option value="chicken">Chicken droppings</option>
+        <option value="pig">Pig skin</option>
+      </select>
+    </label>
+    <label>
+      <span className="field-label">Or upload a photo</span>
+      <input type="file" accept="image/*" onChange={onUpload} className="field file-field" />
+    </label>
+  </div>
+);
+
+const HOW_IT_WORKS = [
+  'Real-time video analysis using computer vision',
+  'Detection of visual symptoms like discoloration, swelling',
+  'Behavioral analysis for lethargy or distress signs',
+  'Instant recommendations based on detected conditions',
+  'Integration with vet consultation for confirmation',
+];
+const VR_FEATURES = [
+  'Virtual farm environment for hands-on practice',
+  'Interactive biosecurity protocol training',
+  'Simulated disease outbreak scenarios',
+  'Vaccination technique demonstrations',
+  'Multiplayer learning with other farmers',
+];
+
+const PlainList = ({ title, items }: { title: string; items: string[] }) => (
+  <section>
+    <h3 className="section-title mb-2">{title}</h3>
+    <ul>
+      {items.map((item) => <li key={item} className="border-t border-rule py-2">{item}</li>)}
+    </ul>
+  </section>
+);
 
 const Gamification = () => {
   const [cameraActive, setCameraActive] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
-  const [analysisResult, setAnalysisResult] = useState<any>(null);
+  const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
+  const [animal, setAnimal] = useState<Animal>('chicken');
+  const [photoUrl, setPhotoUrl] = useState('');
+  const [error, setError] = useState('');
+  const [reportStatus, setReportStatus] = useState('');
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const analysisResult = diagnosis && describeDiagnosis(diagnosis);
 
-  const handleOpenCamera = () => {
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+  };
+
+  useEffect(() => stopCamera, []);
+  useEffect(() => () => URL.revokeObjectURL(photoUrl), [photoUrl]);
+
+  const handleOpenCamera = async () => {
     setCameraActive(true);
-    setTimeout(() => {
-      setAnalyzing(true);
-      setTimeout(() => {
-        setAnalyzing(false);
-        setAnalysisResult({
-          disease: 'Avian Influenza (Suspected)',
-          confidence: 78,
-          symptoms: [
-            'Swollen purple comb',
-            'Mild eye irritation',
-            'Lethargic behavior',
-          ],
-          recommendations: [
-            'Isolate the affected chicken immediately',
-            'Monitor body temperature every 2 hours',
-            'Provide supportive care with clean water and feed',
-            'Consult a veterinarian for confirmation and treatment',
-            'Increase biosecurity measures for the entire flock',
-          ],
-        });
-      }, 3000);
-    }, 1000);
+    setError('');
+    try {
+      streamRef.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      if (videoRef.current) videoRef.current.srcObject = streamRef.current;
+    } catch {
+      setError('The camera could not be opened. Allow access in your browser, or upload a photo.');
+    }
+  };
+
+  const analyzePhoto = async (photo: Blob) => {
+    stopCamera();
+    setPhotoUrl(URL.createObjectURL(photo));
+    setDiagnosis(null);
+    setReportStatus('');
+    setError('');
+    setAnalyzing(true);
+    try {
+      setDiagnosis(await diagnosePhoto(animal, photo));
+    } catch (reason) {
+      setError(errorMessage(reason, 'The photo could not be analysed.'));
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const takePhoto = () => {
+    const video = videoRef.current;
+    if (!video?.videoWidth) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d')?.drawImage(video, 0, 0);
+    canvas.toBlob((blob) => blob && analyzePhoto(blob), 'image/jpeg', 0.9);
+  };
+
+  const uploadPhoto = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setCameraActive(true);
+    analyzePhoto(file);
+  };
+
+  const closeCamera = () => {
+    stopCamera();
+    setCameraActive(false);
+    setDiagnosis(null);
+    setPhotoUrl('');
+    setError('');
+  };
+
+  const handleReport = async () => {
+    if (!diagnosis) return;
+    try {
+      await reportDiagnosis(diagnosis);
+      setReportStatus('Saved to your disease concerns. Contact a vet from the Vet page.');
+    } catch (reason) {
+      setError(errorMessage(reason, 'The report could not be saved.'));
+    }
   };
 
   const handleFrameVR = () => {
@@ -37,227 +140,111 @@ const Gamification = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-slate-800">AR & Immersive Learning</h1>
-        <p className="text-slate-600 mt-1">Advanced disease detection and virtual reality training</p>
-      </div>
+    <div>
+      <PageHead title="AR & Immersive Learning" note="Advanced disease detection and virtual reality training" />
 
-      <div className="bg-gradient-to-r from-blue-600 to-cyan-600 rounded-lg shadow-lg p-6 text-white">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-2xl font-bold mb-2">Immersive VR Experience</h2>
-            <p className="text-blue-100">Learn biosecurity practices in a virtual farm environment</p>
-          </div>
-          <button
-            onClick={handleFrameVR}
-            className="flex items-center space-x-2 px-6 py-3 bg-white text-blue-600 rounded-lg hover:bg-blue-50 font-medium transition-colors"
-          >
-            <ExternalLink className="w-5 h-5" />
-            <span>Launch Metaverse</span>
-          </button>
-        </div>
-      </div>
+      <section className="pt-6">
+        <h2 className="section-title">AR Disease Detection</h2>
+        <p className="mt-0.5 text-stone">Use your camera to scan animals for signs of disease</p>
 
-      <div className="bg-white rounded-lg shadow-md border border-slate-200">
-        <div className="p-6 border-b border-slate-200">
-          <h2 className="text-xl font-bold text-slate-800">AR Disease Detection</h2>
-          <p className="text-sm text-slate-600 mt-1">
-            Use your camera to scan animals for signs of disease
-          </p>
-        </div>
-
-        <div className="p-6">
-          {!cameraActive && (
-            <div className="text-center py-12">
-              <Camera className="w-24 h-24 text-slate-300 mx-auto mb-6" />
-              <h3 className="text-2xl font-bold text-slate-800 mb-3">
-                AR Disease Inspection
-              </h3>
-              <p className="text-slate-600 mb-6 max-w-2xl mx-auto">
+        {!cameraActive ? (
+          <div className="mt-5 grid border border-ink lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+            <div className="flex min-h-[13rem] items-center justify-center bg-[#F2F3F4] text-stone">
+              <Camera className="h-16 w-16" strokeWidth={1} aria-hidden />
+            </div>
+            <div className="p-5 sm:p-8">
+              <h3 className="font-display text-[26px] font-medium leading-tight">AR Disease Inspection</h3>
+              <p className="mb-5 mt-2 max-w-[60ch] leading-relaxed">
                 Activate your camera to scan chickens, pigs, or other livestock for visible signs
                 of disease. Our AI will analyze the video feed in real-time and provide detailed
                 health insights.
               </p>
-              <button
-                onClick={handleOpenCamera}
-                className="px-8 py-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg font-medium hover:from-green-700 hover:to-emerald-700 transition-all shadow-lg text-lg"
-              >
-                Open Camera
-              </button>
+              <button onClick={handleOpenCamera} className="btn-primary min-h-[48px] text-[17px]">Open Camera</button>
+              <PhotoOptions animal={animal} onAnimalChange={setAnimal} onUpload={uploadPhoto} />
             </div>
-          )}
-
-          {cameraActive && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2">
-                <div className="bg-slate-900 rounded-lg aspect-video flex items-center justify-center relative overflow-hidden">
-                  <div className="absolute inset-0 bg-gradient-to-br from-slate-800 to-slate-900"></div>
-                  <div className="relative z-10 text-center">
-                    {!analyzing && !analysisResult && (
-                      <>
-                        <Camera className="w-16 h-16 text-slate-400 mx-auto mb-4 animate-pulse" />
-                        <p className="text-slate-300 text-lg">Camera Feed Active</p>
-                        <p className="text-slate-500 text-sm mt-2">
-                          Point camera at animal for analysis
-                        </p>
-                      </>
-                    )}
-                    {analyzing && (
-                      <>
-                        <div className="w-16 h-16 border-4 border-green-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-                        <p className="text-green-400 text-lg">Analyzing...</p>
-                        <p className="text-slate-400 text-sm mt-2">
-                          Detecting symptoms and health indicators
-                        </p>
-                      </>
-                    )}
-                    {analysisResult && (
-                      <div className="text-left max-w-lg mx-auto">
-                        <img
-                          src="https://images.pexels.com/photos/1108099/pexels-photo-1108099.jpeg"
-                          alt="Chicken"
-                          className="w-full rounded-lg mb-4"
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="absolute top-4 left-4 flex items-center space-x-2">
-                    <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
-                    <span className="text-white text-sm font-medium">Live</span>
-                  </div>
-
-                  <div className="absolute top-4 right-4">
-                    <button
-                      onClick={() => {
-                        setCameraActive(false);
-                        setAnalysisResult(null);
-                        setAnalyzing(false);
-                      }}
-                      className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-medium"
-                    >
-                      Close Camera
-                    </button>
-                  </div>
-                </div>
+          </div>
+        ) : (
+          <div className="mt-5 grid border border-ink lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            <div className="flex flex-col">
+              <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-2">
+                <span className="font-semibold">{photoUrl ? 'Photo' : 'Live'}</span>
+                <button onClick={closeCamera} className="btn-outline">Close Camera</button>
               </div>
-
-              <div className="lg:col-span-1">
-                <div className="bg-slate-50 rounded-lg p-6 border border-slate-200 h-full">
-                  <h3 className="font-bold text-slate-800 mb-4 flex items-center">
-                    <AlertCircle className="w-5 h-5 mr-2 text-blue-600" />
-                    Analysis Panel
-                  </h3>
-
-                  {!analysisResult && !analyzing && (
-                    <div className="text-center py-8">
-                      <p className="text-slate-500 text-sm">
-                        Point your camera at an animal to begin real-time health analysis
-                      </p>
-                    </div>
-                  )}
-
-                  {analyzing && (
-                    <div className="space-y-4">
-                      <div className="animate-pulse">
-                        <div className="h-4 bg-slate-300 rounded mb-2"></div>
-                        <div className="h-4 bg-slate-300 rounded w-3/4 mb-2"></div>
-                        <div className="h-4 bg-slate-300 rounded w-1/2"></div>
-                      </div>
-                    </div>
-                  )}
-
-                  {analysisResult && (
-                    <div className="space-y-6">
-                      <div>
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-sm font-medium text-slate-700">
-                            Disease Detected
-                          </span>
-                          <span className="px-2 py-1 bg-red-100 text-red-700 text-xs rounded">
-                            {analysisResult.confidence}% confidence
-                          </span>
-                        </div>
-                        <p className="text-lg font-bold text-red-600">
-                          {analysisResult.disease}
-                        </p>
-                      </div>
-
-                      <div>
-                        <h4 className="text-sm font-medium text-slate-700 mb-2">
-                          Symptoms Observed
-                        </h4>
-                        <ul className="space-y-2">
-                          {analysisResult.symptoms.map((symptom: string, idx: number) => (
-                            <li
-                              key={idx}
-                              className="flex items-start text-sm text-slate-600"
-                            >
-                              <span className="text-red-500 mr-2">•</span>
-                              <span>{symptom}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div>
-                        <h4 className="text-sm font-medium text-slate-700 mb-2">
-                          Recommended Actions
-                        </h4>
-                        <ul className="space-y-2">
-                          {analysisResult.recommendations.map(
-                            (rec: string, idx: number) => (
-                              <li
-                                key={idx}
-                                className="flex items-start text-sm text-slate-600"
-                              >
-                                <span className="text-green-600 mr-2 font-bold">
-                                  {idx + 1}.
-                                </span>
-                                <span>{rec}</span>
-                              </li>
-                            )
-                          )}
-                        </ul>
-                      </div>
-
-                      <button className="w-full px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium">
-                        Save Report & Notify Vet
-                      </button>
-                    </div>
-                  )}
-                </div>
+              <div className="relative flex aspect-[4/3] items-center justify-center bg-ink sm:aspect-video lg:aspect-auto lg:min-h-[26rem] lg:flex-1">
+                {photoUrl ? (
+                  <img src={photoUrl} alt="Your photo" className="absolute inset-0 h-full w-full object-contain" />
+                ) : (
+                  <video ref={videoRef} autoPlay playsInline muted aria-label="Camera view" className="absolute inset-0 h-full w-full object-contain" />
+                )}
+                {analyzing && <p role="status" className="relative bg-white px-4 py-2 font-medium">Analyzing...</p>}
+                {!photoUrl && (
+                  <button onClick={takePhoto} className="btn-outline absolute bottom-4 left-1/2 min-h-[48px] -translate-x-1/2">Take photo</button>
+                )}
               </div>
             </div>
-          )}
-        </div>
-      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-lg border border-green-200 p-6">
-          <h3 className="text-lg font-bold text-green-800 mb-2">How AR Detection Works</h3>
-          <ul className="space-y-2 text-sm text-green-700">
-            <li>• Real-time video analysis using computer vision</li>
-            <li>• Detection of visual symptoms like discoloration, swelling</li>
-            <li>• Behavioral analysis for lethargy or distress signs</li>
-            <li>• Instant recommendations based on detected conditions</li>
-            <li>• Integration with vet consultation for confirmation</li>
-          </ul>
-        </div>
+            <section className="border-rule p-5 max-lg:border-t lg:border-l">
+              <h3 className="section-title mb-3">Analysis Panel</h3>
+              {error && <Notice>{error}</Notice>}
+              {!analysisResult && !analyzing && !error && (
+                <p className="leading-normal text-stone">Point your camera at an animal to begin real-time health analysis</p>
+              )}
+              {analyzing && <Loading>Analyzing...</Loading>}
 
-        <div className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-lg border border-blue-200 p-6">
-          <h3 className="text-lg font-bold text-blue-800 mb-2">
-            Immersive VR Training Features
-          </h3>
-          <ul className="space-y-2 text-sm text-blue-700">
-            <li>• Virtual farm environment for hands-on practice</li>
-            <li>• Interactive biosecurity protocol training</li>
-            <li>• Simulated disease outbreak scenarios</li>
-            <li>• Vaccination technique demonstrations</li>
-            <li>• Multiplayer learning with other farmers</li>
-          </ul>
+              {analysisResult && (
+                <div className="space-y-5">
+                  {analysisResult.demo && <DemoBadge>Sample result: your photo was not analysed. The trained model is not installed.</DemoBadge>}
+                  <div>
+                    <p className="flex flex-wrap justify-between gap-x-4 text-stone">
+                      <span>Disease Detected</span>
+                      <span>{analysisResult.confidence}% confidence</span>
+                    </p>
+                    <p className="font-display text-[26px] font-medium leading-tight text-brick">{analysisResult.disease}</p>
+                  </div>
+
+                  <div>
+                    <h4 className="mb-1 font-semibold">Symptoms Observed</h4>
+                    <ul>
+                      {analysisResult.symptoms.map((symptom: string) => <li key={symptom} className="border-t border-rule py-1.5 leading-snug">{symptom}</li>)}
+                    </ul>
+                  </div>
+
+                  <div>
+                    <h4 className="mb-1 font-semibold">Recommended Actions</h4>
+                    <ol>
+                      {analysisResult.recommendations.map((rec: string, idx: number) => (
+                        <li key={rec} className="flex gap-3 border-t border-rule py-1.5 leading-snug">
+                          <span className="font-display">{idx + 1}</span><span>{rec}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  {analysisResult.demo && <p className="text-stone">A sample result cannot be saved as a report.</p>}
+                  {reportStatus && <p role="status" className="font-medium text-leaf">{reportStatus}</p>}
+                  <button onClick={handleReport} disabled={analysisResult.demo || Boolean(reportStatus)} className="btn-primary w-full">
+                    Save Report & Notify Vet
+                  </button>
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+      </section>
+
+      <section className="mt-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 bg-brick-wash px-5 py-6 sm:px-8">
+        <div>
+          <h2 className="font-display text-2xl font-medium">Immersive VR Experience</h2>
+          <p className="mt-0.5">Learn biosecurity practices in a virtual farm environment</p>
         </div>
+        <button onClick={handleFrameVR} className="btn-outline">
+          Launch Metaverse <ExternalLink className="h-[18px] w-[18px]" aria-hidden />
+        </button>
+      </section>
+
+      <div className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
+        <PlainList title="How AR Detection Works" items={HOW_IT_WORKS} />
+        <PlainList title="Immersive VR Training Features" items={VR_FEATURES} />
       </div>
     </div>
   );

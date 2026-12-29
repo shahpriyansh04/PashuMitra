@@ -1,5 +1,7 @@
-import requests
 import json
+import os
+
+import requests
 
 # List of keywords to search
 keywords = ["poultry", "pig", "pigs", "chicken", "chickens", "animal husbandary"]
@@ -19,42 +21,45 @@ headers = {
   'sec-fetch-mode': 'cors',
   'sec-fetch-site': 'same-site',
   'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
-  'x-api-key': 'tYTy5eEhlu9rFjyxuCr7ra7ACp4dv1RH8gWuHTDc'
+  'x-api-key': os.getenv('MYSCHEME_API_KEY', '')
 }
 
-# Use a set to store unique slugs
-slug_set = set()
+def fetch_slugs():
+    """Unique slugs of all schemes that match the keywords"""
+    # Use a set to store unique slugs
+    slug_set = set()
 
-# Iterate through each keyword
-for keyword in keywords:
-    print(f"\nFetching schemes for keyword: '{keyword}'...")
+    # Iterate through each keyword
+    for keyword in keywords:
+        print(f"\nFetching schemes for keyword: '{keyword}'...")
     
-    # Build URL with current keyword
-    url = f"https://api.myscheme.gov.in/search/v6/schemes?lang=en&q=%5B%5D&keyword={keyword}&sort=&from=0&size=100"
+        # Build URL with current keyword
+        url = f"https://api.myscheme.gov.in/search/v6/schemes?lang=en&q=%5B%5D&keyword={keyword}&sort=&from=0&size=100"
     
-    try:
-        response = requests.get(url, headers=headers, data=payload)
-        response.raise_for_status()
+        try:
+            response = requests.get(url, headers=headers, data=payload)
+            response.raise_for_status()
         
-        # Parse the JSON response
-        response_data = response.json()
+            # Parse the JSON response
+            response_data = response.json()
         
-        # Extract slugs from data -> hits -> items
-        items = response_data.get('data', {}).get('hits', {}).get('items', [])
+            # Extract slugs from data -> hits -> items
+            items = response_data.get('data', {}).get('hits', {}).get('items', [])
         
-        for item in items:
-            slug = item.get('fields', {}).get('slug')
-            if slug:
-                slug_set.add(slug)
+            for item in items:
+                slug = item.get('fields', {}).get('slug')
+                if slug:
+                    slug_set.add(slug)
         
-        print(f"Found {len(items)} schemes for '{keyword}'")
+            print(f"Found {len(items)} schemes for '{keyword}'")
         
-    except Exception as e:
-        print(f"Error fetching data for keyword '{keyword}': {e}")
+        except Exception as e:
+            print(f"Error fetching data for keyword '{keyword}': {e}")
 
-print("\n" + "="*50)
-print(f"Total Unique Slugs Extracted: {len(slug_set)}")
-print("="*50)
+    print("\n" + "="*50)
+    print(f"Total Unique Slugs Extracted: {len(slug_set)}")
+    print("="*50)
+    return slug_set
 
 
 def extract_text_from_children(children_list):
@@ -203,7 +208,7 @@ def main():
 
     all_schemes_data = {}
 
-    for slug in slug_set:
+    for slug in fetch_slugs():
         print(f"\nScraping details for: {slug}")
         scheme_data = scrape_scheme_details(slug)
         if scheme_data:

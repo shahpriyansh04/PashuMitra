@@ -21,16 +21,11 @@ Chat.prototype.cleanUp = async function () {
 }
 
  Chat.prototype.sendChat = async function(){
-    this.cleanUp()
-    try {
-        await chatsCollection.insertOne(this.data);
-    } catch (error) {
-        console.error("Error storing message in the database:", error);
-    }
+    await this.cleanUp()
+    await chatsCollection.insertOne(this.data);
 };
 
 Chat.prototype.getChatConvo = async function(requesterId, chatContactId) {
-    try {
         let chats = await chatsCollection.find({
           $or: [
                 { senderId: new ObjectId(requesterId), receiverId:  new ObjectId(chatContactId) },
@@ -38,9 +33,6 @@ Chat.prototype.getChatConvo = async function(requesterId, chatContactId) {
             ]
         }).toArray();
         return chats;
-    } catch (error) {
-        console.error("Error retrieving chat conversation:", error);
-    }
 };
       
 module.exports = Chat

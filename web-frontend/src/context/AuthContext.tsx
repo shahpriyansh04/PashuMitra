@@ -1,7 +1,8 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Farmer } from '../types';
 import { authAPI } from '../services/api';
-import api from '../services/api';
+import api, { errorMessage } from '../services/api';
+import { clearResultCaches } from '../lib/providerKeys';
 
 interface AuthContextType {
   farmer: Farmer | null;
@@ -60,18 +61,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             const personalDetails = farmerProfile.personal_details || {};
             const species = farmerProfile.species || {};
             const monitoring = farmerProfile.monitoring || {};
-            const aadharFields = farmerProfile.aadhar_fields || {};
 
             // Create complete farmer object with all available data
             const farmerData: Farmer = {
               id: id || farmerProfile._id,
               name: name || personalDetails.name || '',
               phone: phone || personalDetails.phone || '',
-              aadharNumber: aadharFields.aadhaar_number || aadharFields.aadhar_phone || phone,
-              pincode: location.pincode || aadharFields.aadhar_pincode || '',
+              aadharNumber: '',
+              pincode: location.pincode || '',
               farmLocation: farmerProfile.farm_location || location.farm_location || { lat: 0, lng: 0 },
-              farmBoundary: farmerProfile.farm_boundary || location.farm_boundary || [],
-              calculatedArea: location.land_size_acres || farmerProfile.calculated_area || 0,
+              farmBoundary: location.farm_boundary || [],
+              calculatedArea: location.calculated_area || location.land_size_acres || 0,
               species: species.species_type || 'poultry',
               sensors: {
                 earTag: monitoring.sensors?.includes('ear_tag') || false,
@@ -79,8 +79,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 other: monitoring.sensors?.some((s: string) => s !== 'ear_tag' && s !== 'nfc') || false,
               },
               monitoring: {
-                cctv: monitoring.monitoring_equipment?.includes('cctv') || false,
-                microphones: monitoring.monitoring_equipment?.includes('microphones') || false,
+                cctv: monitoring.monitoring_equipment?.some((item: string) => item.startsWith('cctv')) || false,
+                microphones: monitoring.monitoring_equipment?.some((item: string) => item.startsWith('microphone')) || false,
               },
               createdAt: farmerProfile.createdAt || farmerProfile.created_at || new Date().toISOString(),
             };
@@ -93,7 +93,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               id,
               name,
               phone,
-              aadharNumber: phone,
+              aadharNumber: '',
               pincode: '',
               farmLocation: { lat: 0, lng: 0 },
               farmBoundary: [],
@@ -114,7 +114,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             id,
             name,
             phone,
-            aadharNumber: phone,
+            aadharNumber: '',
             pincode: '',
             farmLocation: { lat: 0, lng: 0 },
             farmBoundary: [],
@@ -137,7 +137,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       console.error('Login error:', error);
       return {
         success: false,
-        message: error.response?.data?.message || 'Network error. Please try again.'
+        message: errorMessage(error)
       };
     } finally {
       setIsLoading(false);
@@ -153,6 +153,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setFarmer(null);
     localStorage.removeItem('farmer');
     localStorage.removeItem('token');
+    localStorage.removeItem('pendingInventoryVerifications');
+    clearResultCaches();
     // The API interceptor will handle removing the auth header
   };
 

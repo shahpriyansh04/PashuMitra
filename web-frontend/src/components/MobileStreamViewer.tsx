@@ -1,10 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Monitor, User, AlertCircle, Video, Check, Loader2, Signal, Camera, Copy } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { Monitor, User, AlertCircle, Check, Loader2, Signal, Camera, Copy } from 'lucide-react';
 import io from 'socket.io-client';
-import { cn } from '../lib/utils';
-
-// Signaling server URL
-const SIGNALING_SERVER_URL = 'https://haematoxylic-kyndall-lightheadedly.ngrok-free.dev';
+import { API_URL } from '../lib/config';
 
 export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
   const [mode, setMode] = useState<'select' | 'camera' | 'viewer'>('select');
@@ -14,7 +11,6 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
   const [isConnected, setIsConnected] = useState(false);
   const [model, setModel] = useState<any>(null);
   const [modelLoading, setModelLoading] = useState(false);
-  const [detections, setDetections] = useState<any[]>([]);
   const [peopleCount, setPeopleCount] = useState(0);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -33,37 +29,12 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
       const loadModel = async () => {
         setModelLoading(true);
         try {
-          // Load TensorFlow.js
-          if (!(window as any).tf) {
-            await new Promise((resolve, reject) => {
-              const script = document.createElement('script');
-              script.src = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0/dist/tf.min.js';
-              script.onload = resolve;
-              script.onerror = reject;
-              document.body.appendChild(script);
-            });
-          }
-
-          // Load COCO-SSD
-          if (!(window as any).cocoSsd) {
-            await new Promise((resolve, reject) => {
-              const script = document.createElement('script');
-              script.src = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js';
-              script.onload = resolve;
-              script.onerror = reject;
-              document.body.appendChild(script);
-            });
-          }
-
-          // Load the model
-          if ((window as any).cocoSsd) {
-            const loadedModel = await (window as any).cocoSsd.load();
-            setModel(loadedModel);
-            console.log('Detection model loaded successfully');
-          }
+          // The detector is large, so it is loaded only here
+          const [tf, cocoSsd] = await Promise.all([import('@tensorflow/tfjs'), import('@tensorflow-models/coco-ssd')]);
+          await tf.ready();
+          setModel(await cocoSsd.load({ base: 'lite_mobilenet_v2' }));
         } catch (err: any) {
-          setError('Failed to load detection model: ' + err.message);
-          console.error('Model loading error:', err);
+          setError(`The video works, but people cannot be counted: the detection model did not load (${err.message}).`);
         } finally {
           setModelLoading(false);
         }
@@ -74,23 +45,13 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
 
   // Initialize Socket.io
   useEffect(() => {
-    socketRef.current = io(SIGNALING_SERVER_URL, {
-      transports: ['polling', 'websocket'],
-      transportOptions: {
-        polling: {
-          extraHeaders: {
-            "ngrok-skip-browser-warning": true
-          }
-        }
-      }
-    });
+    // The Node backend passes the connection messages between the two devices
+    socketRef.current = io(API_URL);
+    socketRef.current.on('connect_error', () => setError('The server cannot be reached.'));
 
-    socketRef.current.on('connect', () => {
-      console.log('Connected to signaling server');
-    });
+    socketRef.current.on('connect', () => setError(''));
 
     socketRef.current.on('disconnect', () => {
-      console.log('Disconnected from signaling server');
       setIsConnected(false);
     });
 
@@ -102,7 +63,6 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
   // Start object detection when streaming begins (Viewer Mode)
   useEffect(() => {
     if (isStreaming && model && mode === 'viewer') {
-      console.log('Starting object detection...');
       detectObjects();
     }
     return () => {
@@ -203,7 +163,6 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
 
       // Wait for viewer to join
       socketRef.current.on('user-connected', async () => {
-        console.log("Viewer joined, creating offer...");
         await setupPeerConnection(newRoomId, true, stream);
       });
 
@@ -243,7 +202,6 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
 
     // Wait for Offer from Camera
     socketRef.current.on('offer', async (offer: any) => {
-      console.log('Received offer, creating answer...');
       await setupPeerConnection(inputRoomId, false, null, offer);
     });
 
@@ -280,7 +238,6 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
         const predictions = await model.detect(video);
         const people = predictions.filter((pred: any) => pred.class === 'person');
 
-        setDetections(people);
         setPeopleCount(people.length);
 
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -323,55 +280,56 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
     setIsConnected(false);
     setRoomId('');
     setInputRoomId('');
+    ['user-connected', 'offer', 'answer', 'ice-candidate'].forEach((event) => socketRef.current?.off(event));
     setPeopleCount(0);
-    setDetections([]);
     setError('');
     iceCandidatesQueue.current = [];
   };
 
   return (
-    <div className="flex flex-col h-full bg-slate-900 rounded-xl overflow-hidden text-white">
+    <div className="flex flex-col h-full overflow-y-auto border border-rule bg-white text-ink">
 
       {/* SELECTION SCREEN */}
       {mode === 'select' && (
-        <div className="flex flex-col items-center justify-center h-full p-8 text-center">
-          <div className="mb-8">
-            <h1 className="text-2xl font-bold mb-2">Camera Streaming</h1>
-            <p className="text-slate-400">Select a mode to continue</p>
+        <div className="flex flex-col items-center justify-center min-h-full p-5 text-center">
+          <div className="mb-6">
+            <h4 className="mb-1 font-display text-2xl font-medium">Camera Streaming</h4>
+            <p className="text-stone">Select a mode to continue</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-2xl">
             {/* Camera Mode Button */}
             <button
               onClick={startCameraMode}
-              className="flex flex-col items-center p-6 bg-slate-800 rounded-xl border border-slate-700 hover:border-emerald-500 hover:bg-slate-750 transition-all group"
+              className="flex flex-col items-center border border-stone p-6 transition-colors hover:border-ink hover:bg-brick-wash"
             >
-              <div className="w-16 h-16 bg-emerald-500/20 text-emerald-500 rounded-full flex items-center justify-center mb-4 group-hover:bg-emerald-500 group-hover:text-white transition-colors">
+              <div className="mb-3">
                 <Camera className="w-8 h-8" />
               </div>
-              <h2 className="text-lg font-bold mb-1">Camera Device</h2>
-              <p className="text-sm text-slate-400">Stream video from this device</p>
+              <h5 className="text-lg font-semibold mb-1">Camera Device</h5>
+              <p className="text-stone">Stream video from this device</p>
             </button>
 
             {/* Viewer Mode Button */}
-            <div className="flex flex-col items-center p-6 bg-slate-800 rounded-xl border border-slate-700">
-              <div className="w-16 h-16 bg-blue-500/20 text-blue-500 rounded-full flex items-center justify-center mb-4">
+            <div className="flex flex-col items-center border border-stone p-6">
+              <div className="mb-3">
                 <Monitor className="w-8 h-8" />
               </div>
-              <h2 className="text-lg font-bold mb-4">Viewer Device</h2>
+              <h5 className="text-lg font-semibold mb-4">Viewer Device</h5>
               <div className="w-full flex gap-2">
                 <input
                   type="text"
                   placeholder="Room ID"
+                  aria-label="Room ID"
                   value={inputRoomId}
                   onChange={(e) => setInputRoomId(e.target.value.toUpperCase())}
-                  className="flex-1 px-3 py-2 bg-slate-900 border border-slate-600 rounded-lg text-center font-mono uppercase text-sm focus:outline-none focus:border-blue-500"
+                  className="field min-w-0 flex-1 text-center uppercase"
                   maxLength={6}
                 />
                 <button
                   onClick={startViewerMode}
                   disabled={!inputRoomId}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="btn-primary"
                 >
                   Join
                 </button>
@@ -380,13 +338,13 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
           </div>
 
           {onClose && (
-            <button onClick={onClose} className="mt-8 text-slate-500 hover:text-white text-sm">
+            <button onClick={onClose} className="btn-outline mt-6">
               Cancel
             </button>
           )}
 
           {error && (
-            <div className="mt-6 flex items-center gap-2 text-red-400 bg-red-500/10 px-4 py-2 rounded-lg text-sm border border-red-500/20">
+            <div className="mt-6 flex items-center gap-2 border border-brick bg-brick-wash px-4 py-2 text-brick">
               <AlertCircle className="w-4 h-4" />
               {error}
             </div>
@@ -398,14 +356,14 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
       {mode !== 'select' && (
         <div className="relative h-full flex flex-col">
           {/* Header */}
-          <div className="absolute top-0 left-0 right-0 z-20 p-4 flex justify-between items-start bg-gradient-to-b from-black/70 to-transparent">
+          <div className="absolute top-0 left-0 right-0 z-20 p-4 flex justify-between items-start ">
             <div className="flex gap-2">
-              <div className="px-2 py-1 bg-black/50 backdrop-blur-md rounded-lg text-white text-xs font-medium flex items-center gap-1.5 border border-white/10">
-                <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+              <div className="flex items-center gap-1.5 bg-white px-2 py-1 text-sm font-medium text-brick">
+                <div className="h-2 w-2 rounded-full bg-brick" />
                 {mode === 'camera' ? 'BROADCASTING' : 'LIVE VIEW'}
               </div>
               {isConnected && (
-                <div className="px-2 py-1 bg-black/50 backdrop-blur-md rounded-lg text-emerald-400 text-xs font-medium flex items-center gap-1.5 border border-white/10">
+                <div className="flex items-center gap-1.5 bg-white px-2 py-1 text-sm font-medium text-leaf">
                   <Signal className="w-3 h-3" />
                   Connected
                 </div>
@@ -413,30 +371,32 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
             </div>
 
             {mode === 'camera' && (
-              <div className="flex items-center gap-2 bg-blue-500/20 backdrop-blur-md border border-blue-500/30 px-3 py-1.5 rounded-lg">
-                <span className="text-xs text-blue-200">Room ID:</span>
-                <span className="font-mono font-bold text-sm text-white">{roomId}</span>
-                <button onClick={copyToClipboard} className="ml-2 text-white/80 hover:text-white">
+              <div className="flex items-center gap-2 bg-white px-2 py-1 text-ink">
+                <span className="text-sm">Room ID:</span>
+                <span className="font-mono text-sm font-bold">{roomId}</span>
+                <button onClick={copyToClipboard} aria-label="Copy room ID" className="p-1 hover:text-brick">
                   {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                 </button>
               </div>
             )}
 
             {mode === 'viewer' && (
-              <div className="px-2 py-1 bg-blue-500/20 backdrop-blur-md rounded-lg text-white text-xs font-medium flex items-center gap-1.5 border border-blue-500/30">
+              <div className="flex items-center gap-1.5 bg-white px-2 py-1 text-sm font-medium text-ink">
                 <User className="w-3 h-3" />
                 {peopleCount} Detected
               </div>
             )}
           </div>
 
+          {error && <p role="alert" className="absolute bottom-20 left-4 right-4 z-20 border border-brick bg-white p-3 text-brick">{error}</p>}
+
           {/* Video Area */}
           <div className="relative flex-1 bg-black overflow-hidden flex items-center justify-center">
             {!isStreaming && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center z-10 bg-slate-900 text-slate-400">
-                <Loader2 className="w-8 h-8 animate-spin mb-4 text-blue-500" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center z-10 bg-white text-stone">
+                <Loader2 className="w-8 h-8 animate-spin mb-4" />
                 <p>{mode === 'camera' ? 'Initializing Camera...' : 'Connecting to Stream...'}</p>
-                {mode === 'viewer' && modelLoading && <p className="text-xs mt-2">Loading AI Model...</p>}
+                {mode === 'viewer' && modelLoading && <p className="mt-2 text-sm">Loading AI Model...</p>}
               </div>
             )}
 
@@ -454,21 +414,21 @@ export const MobileStreamViewer = ({ onClose }: { onClose?: () => void }) => {
           </div>
 
           {/* Footer Controls */}
-          <div className="p-4 bg-slate-800 border-t border-slate-700 flex justify-between items-center">
-            <div className="text-xs text-slate-400">
+          <div className="p-4 border-t border-rule bg-white flex justify-between items-center">
+            <div className="text-stone">
               {mode === 'viewer' ? `Room: ${roomId}` : 'Broadcasting'}
             </div>
             <div className="flex gap-3">
               <button
                 onClick={stopEverything}
-                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition-colors"
+                className="btn-primary"
               >
                 Stop
               </button>
               {onClose && (
                 <button
                   onClick={onClose}
-                  className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium rounded-lg transition-colors"
+                  className="btn-outline"
                 >
                   Close
                 </button>

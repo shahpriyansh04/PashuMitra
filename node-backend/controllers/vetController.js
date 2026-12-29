@@ -40,13 +40,12 @@ exports.apiLogin = async function (req, res) {
 //REGISTER
 exports.apiRegister = async function (req, res) {
   let vet = new Vet(req.body);
-  console.log(req.body);
 
   let result = await vet.register();
   if (result) {
     let data = {
       token: jwt.sign(
-        { _id: vet.data._id, name: vet.data.fName, email: vet.data.email },
+        { _id: vet.data._id, name: vet.data.name, email: vet.data.email },
         process.env.JWTSECRET,
         { expiresIn: tokenLasts }
       ),
@@ -99,6 +98,12 @@ exports.updateById = async function (req, res) {
 };
 
 exports.updateByEmail = async function (req, res) {
+  if (req.apiUser.email !== req.params.email) {
+    res.locals.data = { isValid: false };
+    res.locals.message = 'You can only change your own account';
+    res.locals.status_code = 403;
+    return new JsonResponse(req, res).jsonError();
+  }
   let vet = new Vet();
   let vetDoc = await vet.updateByEmail(req.params.email, req.body);
   new JsonResponse(req, res).jsonSuccess(vetDoc, new Messages().SUCCESSFULLY_UPDATED);
@@ -114,6 +119,6 @@ exports.getAllVets = async function(req, res){
 
 exports.deleteById= async function(req, res){
  let vet = new Vet();
- await vet.deleteById()
+ await vet.deleteById(req.params.id)
  new JsonResponse(req, res).jsonSuccess(true, new Messages().SUCCESSFULLY_DELETED)
 }

@@ -30,6 +30,7 @@ yarn-error.*
 # local env files
 .env*.local
 .env
+!.env.example
 
 # typescript
 
@@ -45,3 +46,9 @@ __pycache__/
 *.pth
 *.mp4
 chroma_db/
+
+# uploads can contain identity documents: never commit them
+node-backend/public/uploads/
+
+# compressed demo clips used by the web app
+!web-frontend/public/videos/*.mp4

@@ -1,0 +1,5 @@
+# Only needed with your own trained weights (PIG_WEIGHTS / CHICKEN_WEIGHTS).
+# TensorFlow needs about 1.5 GB of memory.
+-r requirements.txt
+tensorflow-cpu>=2.16,<3
+numpy

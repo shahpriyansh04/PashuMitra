@@ -26,3 +26,9 @@ export interface SchemesResponse {
   total_schemes: number;
   data: Record<string, Scheme>;
 }
+
+export interface RecommendedScheme extends Pick<Scheme, '_id' | 'slug' | 'tags' | 'schemeName' | 'briefDescription'> {
+  score: number;
+  matching_criteria: string[];
+  missing_criteria: string[];
+}

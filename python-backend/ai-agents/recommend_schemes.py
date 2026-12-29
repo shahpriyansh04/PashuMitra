@@ -1,9 +1,23 @@
 import json
 import re
-from typing import Dict, List, Any
+from typing import Dict, List
+
+from config import Config
+from scrape_disease_data import STATE_MAPPING
 
 
-def load_schemes(json_file="government_schemes_detailed.json"):
+POULTRY_WORDS = ('poultry', 'chicken', 'broiler', 'layer', 'bird', 'hen', 'chick', 'backyard')
+PIG_WORDS = ('pig', 'swine', 'boar', 'sow', 'piggery', 'piggeries', 'pork')
+OTHER_ANIMAL_WORDS = ('goat', 'sheep', 'cattle', 'cow', 'buffalo', 'dairy', 'fish', 'fisheries', 'fishery', 'bull', 'calf', 'camel', 'horse', 'milk', 'duck', 'rabbit')
+STATES = tuple(s["state_name"].lower() for s in STATE_MAPPING)
+
+
+def has_word(text: str, *words: str) -> bool:
+    """Whole-word search: 'sc' must not match 'scheme', nor 'st' match 'state'."""
+    return any(re.search(rf"\b{re.escape(word)}s?\b", text) for word in words)
+
+
+def load_schemes(json_file=Config.SCHEMES_FILE):
     """Load schemes from JSON file"""
     with open(json_file, 'r', encoding='utf-8') as f:
         return json.load(f)
@@ -18,17 +32,18 @@ def calculate_scheme_score(scheme_data: Dict, user_profile: Dict) -> Dict:
     matching_criteria = []
     missing_criteria = []
     
-    eligibility = scheme_data.get('eligibilityDescription', '').lower()
-    tags = [tag.lower() for tag in scheme_data.get('tags', [])]
-    scheme_name = scheme_data.get('schemeName', '').lower()
+    eligibility = (scheme_data.get('eligibilityDescription') or '').lower()
+    tags = [tag.lower() for tag in scheme_data.get('tags') or []]
+    scheme_name = (scheme_data.get('schemeName') or '').lower()
+    text = ' '.join([eligibility, scheme_name, *tags])
     
     # Extract user profile data
-    state = user_profile.get('location', {}).get('state', '').lower()
-    category = user_profile.get('personal_details', {}).get('category', '').lower()
-    gender = user_profile.get('personal_details', {}).get('gender', '').lower()
+    state = (user_profile.get('location', {}).get('state') or '').lower()
+    category = (user_profile.get('personal_details', {}).get('category') or '').lower()
+    gender = (user_profile.get('personal_details', {}).get('gender') or '').lower()
     annual_income = user_profile.get('personal_details', {}).get('annual_income')
-    land_size = user_profile.get('location', {}).get('land_size_acres', 0)
-    species_type = user_profile.get('species', {}).get('species_type', '').lower()
+    land_size = user_profile.get('location', {}).get('land_size_acres') or 0
+    species_type = (user_profile.get('species', {}).get('species_type') or '').lower()
     has_loan = user_profile.get('financial_profile', {}).get('has_loan', False)
     seeking_loan = user_profile.get('financial_profile', {}).get('seeking_loan', False)
     
@@ -37,75 +52,70 @@ def calculate_scheme_score(scheme_data: Dict, user_profile: Dict) -> Dict:
     flock_size = None
     if species_type == 'poultry':
         poultry_details = user_profile.get('species', {}).get('poultry_details', {})
-        production_type = poultry_details.get('production_type', '').lower()
-        flock_size = poultry_details.get('flock_size', 0)
+        production_type = (poultry_details.get('production_type') or '').lower()
+        flock_size = poultry_details.get('flock_size') or 0
     
     # Pig-specific details
     herd_size = None
     if species_type == 'pig':
         pig_details = user_profile.get('species', {}).get('pig_details', {})
-        herd_size = pig_details.get('herd_size', 0)
+        herd_size = pig_details.get('herd_size') or 0
     
     
     # === CRITICAL CRITERIA (High Weight) ===
     
     # 1. Species Type Matching (30 points)
-    if species_type == 'poultry':
-        if any(keyword in eligibility or keyword in ' '.join(tags) or keyword in scheme_name 
-               for keyword in ['poultry', 'chicken', 'broiler', 'layer', 'bird']):
-            score += 30
-            matching_criteria.append(f"✓ Matches species: Poultry")
-        elif any(keyword in eligibility or keyword in ' '.join(tags) 
-                 for keyword in ['pig', 'swine', 'boar', 'sow']):
-            score -= 20  # Penalty for wrong species
-            missing_criteria.append("✗ Scheme is for pigs, user has poultry")
-            
-    elif species_type == 'pig':
-        if any(keyword in eligibility or keyword in ' '.join(tags) or keyword in scheme_name 
-               for keyword in ['pig', 'swine', 'boar', 'sow', 'piggery']):
-            score += 30
-            matching_criteria.append(f"✓ Matches species: Pig")
-        elif any(keyword in eligibility or keyword in ' '.join(tags) 
-                 for keyword in ['poultry', 'chicken', 'broiler', 'layer']):
-            score -= 20  # Penalty for wrong species
-            missing_criteria.append("✗ Scheme is for poultry, user has pigs")
-    
-    
+    own_words, other_words, own, other = (
+        (PIG_WORDS, POULTRY_WORDS, 'Pig', 'poultry') if species_type == 'pig' else
+        (POULTRY_WORDS, PIG_WORDS, 'Poultry', 'pigs') if species_type == 'poultry' else
+        (POULTRY_WORDS + PIG_WORDS, (), 'Poultry or pig', '')
+    )
+    if has_word(text, *own_words):
+        score += 30
+        matching_criteria.append(f"✓ Matches species: {own}")
+    elif has_word(text, *other_words):
+        score -= 20  # Penalty for wrong species
+        missing_criteria.append(f"✗ Scheme is for {other}")
+    elif has_word(f"{scheme_name} {' '.join(tags)}", *OTHER_ANIMAL_WORDS):
+        score -= 20
+        missing_criteria.append("✗ Scheme is for other animals")
+
     # 2. State/Central Scheme (25 points)
-    if 'central' in eligibility or 'all states' in eligibility or 'national' in scheme_name.lower():
-        score += 25
-        matching_criteria.append("✓ Central scheme (applicable nationwide)")
-    elif state and state in eligibility:
+    where = ' '.join([text, *((scheme_data.get(field) or '').lower() for field in ('detailedDescription', 'implementingAgency'))])
+    named_states = [name for name in STATES if has_word(where, name)]
+    if state and state in named_states:
         score += 25
         matching_criteria.append(f"✓ State-specific scheme for {state.title()}")
-    elif any(other_state in eligibility for other_state in ['chhattisgarh', 'arunachal', 'uttarakhand']):
-        score -= 15  # Penalty for state-specific scheme from different state
-        missing_criteria.append("✗ Scheme is state-specific (not applicable)")
-    
-    
+    elif named_states:
+        score -= 60  # The farmer cannot apply in another state
+        missing_criteria.append(f"✗ Only for {named_states[0].title()}")
+    elif 'central' in where or 'all states' in where or 'government of india' in where or 'national' in where:
+        score += 25
+        matching_criteria.append("✓ Central scheme (applicable nationwide)")
+
     # 3. Category Eligibility (20 points)
-    if 'scheduled caste' in eligibility or 'sc' in eligibility or 'scheduled tribe' in eligibility or 'st' in eligibility:
+    open_to_all = has_word(eligibility, 'general category', 'all categories', 'general')
+    if has_word(eligibility, 'scheduled caste', 'schedule caste', 'sc', 'scheduled tribe', 'schedule tribe', 'st') and not open_to_all:
         if category in ['sc', 'st', 'scheduled caste', 'scheduled tribe']:
             score += 20
             matching_criteria.append(f"✓ Category matches: {category.upper()}")
         else:
             score -= 25  # Strong penalty - scheme is ONLY for SC/ST
-            missing_criteria.append(f"✗ Scheme requires SC/ST category (user is {category.upper()})")
-    elif 'obc' in eligibility or 'other backward' in eligibility:
+            missing_criteria.append("✗ Scheme requires SC/ST category")
+    elif has_word(eligibility, 'obc', 'other backward') and not open_to_all:
         if category == 'obc':
             score += 20
             matching_criteria.append("✓ Category matches: OBC")
         else:
             score -= 10
-            missing_criteria.append(f"✗ Scheme prefers OBC category (user is {category.upper()})")
-    elif 'all' in eligibility and 'categor' in eligibility:
+            missing_criteria.append("✗ Scheme prefers OBC category")
+    elif open_to_all:
         score += 15
         matching_criteria.append("✓ Open to all categories")
     else:
         score += 10  # Neutral - no specific category restriction
         matching_criteria.append("✓ No category restriction")
-    
-    
+
     # 4. Income Eligibility (20 points)
     if annual_income is not None:
         # Check for income limits in eligibility
@@ -131,7 +141,7 @@ def calculate_scheme_score(scheme_data: Dict, user_profile: Dict) -> Dict:
             else:
                 score -= 20
                 missing_criteria.append("✗ Scheme requires BPL status")
-        else:
+        elif not income_limit_match:
             score += 10  # Bonus for schemes without income restriction
             matching_criteria.append("✓ No strict income restriction")
     
@@ -235,6 +245,8 @@ def calculate_scheme_score(scheme_data: Dict, user_profile: Dict) -> Dict:
     score = max(0, score)
     
     return {
+        # Points cannot make up for a rule the farmer does not meet
+        'eligible': not any(reason.startswith('✗') for reason in missing_criteria),
         'score': score,
         'matching_criteria': matching_criteria,
         'missing_criteria': missing_criteria
@@ -250,6 +262,8 @@ def recommend_schemes(user_profile: Dict, schemes_data: Dict, top_n: int = 8) ->
     
     for slug, scheme_data in schemes_data.items():
         scoring = calculate_scheme_score(scheme_data, user_profile)
+        if not scoring['eligible']:
+            continue
         
         recommendations.append({
             'slug': slug,
@@ -272,117 +286,3 @@ def recommend_schemes(user_profile: Dict, schemes_data: Dict, top_n: int = 8) ->
     
     # Return top N
     return recommendations[:top_n]
-
-
-def print_recommendations(recommendations: List[Dict]):
-    """Pretty print recommendations"""
-    print("\n" + "="*80)
-    print("TOP RECOMMENDED SCHEMES")
-    print("="*80)
-    
-    for i, rec in enumerate(recommendations, 1):
-        print(f"\n{'='*80}")
-        print(f"RANK #{i} | SCORE: {rec['score']} points")
-        print(f"{'='*80}")
-        print(f"Scheme: {rec['schemeName']}")
-        print(f"Slug: {rec['slug']}")
-        print(f"\nDescription: {rec['briefDescription']}")
-        
-        print(f"\n✓ MATCHING CRITERIA ({len(rec['matching_criteria'])}):")
-        for criterion in rec['matching_criteria']:
-            print(f"  {criterion}")
-        
-        if rec['missing_criteria']:
-            print(f"\n✗ MISSING CRITERIA ({len(rec['missing_criteria'])}):")
-            for criterion in rec['missing_criteria']:
-                print(f"  {criterion}")
-        
-        print(f"\nTags: {', '.join(rec['tags'])}")
-
-
-def main():
-    """Main function to test recommendation engine"""
-    
-    # Sample user profile (Vedica's profile)
-    user_profile = {
-        "personal_details": {
-            "name": "Vedica Naduvallappil Mrudul",
-            "phone": "8828250125",
-            "email": "",
-            "gender": "female",
-            "category": "General",  # Changed from OBC
-            "annual_income": 150000  # Set income
-        },
-        "aadhar_fields": {
-            "aadhaar_number": "",
-            "aadhar_name": "Vedica Naduvallappil Mrudul",
-            "aadhar_phone": "8828250125",
-            "aadhar_district": "Mumbai",
-            "aadhar_state": "Maharashtra",
-            "aadhar_pincode": "400066"
-        },
-        "location": {
-            "land_size_acres": 0.5,  # Changed from 0
-            "village": "Borivali",
-            "district": "Mumbai",
-            "state": "Maharashtra",
-            "pincode": "400066"
-        },
-        "species": {
-            "species_type": "poultry",
-            "poultry_details": {
-                "production_type": "broilers",
-                "flock_size": 1000,
-                "housing_type": "open",
-                "batching_system": "all-in-all-out"
-            },
-            "pig_details": {
-                "production_type": None,
-                "herd_size": None,
-                "housing_type": None
-            }
-        },
-        "monitoring": {
-            "sensors": [],
-            "monitoring_equipment": []
-        },
-        "financial_profile": {
-            "has_loan": False,
-            "has_insurance": False,
-            "loan_type": None,
-            "insurance_type": None,
-            "seeking_loan": True,  # Added
-            "can_provide_bank_guarantee": False  # Added
-        },
-        "role": "farmer"
-    }
-    
-    # Load schemes
-    schemes_data = load_schemes()
-    
-    print(f"\nAnalyzing {len(schemes_data)} schemes for user: {user_profile['personal_details']['name']}")
-    print(f"Species: {user_profile['species']['species_type'].title()}")
-    print(f"Production Type: {user_profile['species']['poultry_details']['production_type'].title()}")
-    print(f"State: {user_profile['location']['state']}")
-    print(f"Category: {user_profile['personal_details']['category']}")
-    
-    # Get recommendations
-    recommendations = recommend_schemes(user_profile, schemes_data, top_n=8)
-    
-    # Print recommendations
-    print_recommendations(recommendations)
-    
-    # Save to JSON
-    output_file = "recommended_schemes_vedica.json"
-    with open(output_file, 'w', encoding='utf-8') as f:
-        json.dump(recommendations, f, indent=2, ensure_ascii=False)
-    
-    print(f"\n{'='*80}")
-    print(f"✓ Recommendations saved to: {output_file}")
-    print(f"{'='*80}\n")
-    
-    return recommendations
-
-
-if __name__ == "__main__":
-    main()
