@@ -2,6 +2,8 @@
 
 A health and biosecurity platform for pig and poultry farms. Farmers log what they see, and PashuMitra turns it into early warnings, advice and a path to a vet.
 
+**Winner, Smart India Hackathon 2025** (Ministry of Fisheries, Animal Husbandry and Dairying, Government of India).
+
 `React` `TypeScript` `React Native` `Expo` `Tailwind CSS` `Node.js` `Express` `MongoDB` `Socket.IO` `FastAPI` `Flask` `LangChain` `Chroma` `GPT-4o mini` `Gemini` `TensorFlow` `YOLOv8` `OpenCV` `Twilio` `100ms`
 
 ![PashuMitra dashboard](docs/screenshots/dashboard.webp)

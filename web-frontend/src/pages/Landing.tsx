@@ -159,6 +159,9 @@ const Landing = () => (
             <Play className="h-4 w-4" aria-hidden /> Watch Demo
           </button>
         </div>
+        <p className="mt-4 text-[16px] leading-snug">
+          <strong className="font-semibold">Winner, Smart India Hackathon 2025</strong>, Ministry of Fisheries, Animal Husbandry and Dairying
+        </p>
       </SampleCalendar>
 
       <section className="pt-10 lg:px-4">
